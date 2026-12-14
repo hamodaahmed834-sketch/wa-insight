@@ -17,7 +17,7 @@ export function run(ctx) {
     const hot = m.conflict || m.reproach;
     if (hot) {
       if (!current) {
-        current = { from: m.index, to: m.index, startTs: m.ts, endTs: m.ts, messages: 1, intensity: 0, authors: new Set([m.author]), opener: m.text, trigger: triggerOf(m) };
+        current = { from: m.index, to: m.index, startTs: m.ts, endTs: m.ts, messages: 1, intensity: 0, authors: new Set([m.author]), openerWords: String(m.text || '').trim().split(/\s+/).filter(Boolean).length, trigger: triggerOf(m) };
       } else {
         current.to = m.index;
         current.endTs = m.ts;

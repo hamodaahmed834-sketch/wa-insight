@@ -127,6 +127,12 @@ const b36 = (n) => n.toString(36);
 const labelChar = (labels) => labels.reduce((acc, y, i) => acc + (y ? (1 << i) : 0), 0).toString(36);
 const packed = matrixRows.map((r) => labelChar(r.labels) + ':' + r.buckets.map(b36).join('.'));
 
+// privacy: published data carries numbers only - episodes keep a word count, never the message text
+for (const c of corpus) for (const e of c.engines || []) for (const ep of e.episodes || []) {
+  const op = ep.opener;
+  if (typeof op === 'string') { ep.openerWords = op.trim().split(/\s+/).filter(Boolean).length; delete ep.opener; }
+}
+
 fs.mkdirSync(OUT, { recursive: true });
 fs.writeFileSync(path.join(OUT, 'corpus.json'), JSON.stringify({ format: 'wa-insight/corpus/1', parties: PARTY, chats: corpus }));
 fs.writeFileSync(path.join(OUT, 'matrix.json'), JSON.stringify({
