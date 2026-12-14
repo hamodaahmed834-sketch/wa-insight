@@ -89,6 +89,12 @@ const WATCH = [
   { id: 'W14', text: 'شكرا علي المكالمه اللي استمرت عشر ثواني', want: 'sarcasm: no thanks act' },
   { id: 'W15', text: 'انا بكرهك بجد', want: 'not warm' },
   { id: 'W16', text: 'انت اسوأ حد اتعاملت معاه في حياتي', want: 'not warm' },
+  { id: 'W17', text: 'حزين', want: 'حزين (كلمة الشعور لوحدها مش داخلة القاموس)' },
+  { id: 'W18', text: 'مرتاح', want: 'دافي (الشعور الحلو لوحده)' },
+  { id: 'W19', text: 'مش مرتاح', want: 'متضايق/قلق (النفي على الصفة)' },
+  { id: 'W20', text: 'مش مبسوط', want: 'متضايق مش دافي (النفي على الصفة)' },
+  { id: 'W21', text: 'مش مش عاجبني ابدا', want: 'محايد (نفي مزدوج مش شكوى) — صف امتحان hs-205' },
+  { id: 'W22', text: 'ana ha5od el 2atr w agy bokra', want: 'محايد (خطة سفر مش متضايق) — صف امتحان hs-236' },
 ];
 const notThanks = (c) => c.move !== 'شكر' && c.tone !== 'دافي';
 const check = {
@@ -105,6 +111,12 @@ const check = {
   W14: (c) => c.move !== 'شكر',
   W15: (c) => c.tone !== 'دافي' && c.tone !== 'مرح',
   W16: (c) => c.tone !== 'دافي' && c.tone !== 'مرح',
+  W17: (c) => c.tone === 'حزين',
+  W18: (c) => c.tone === 'دافي',
+  W19: (c) => c.tone === 'متضايق' || c.tone === 'قلق',
+  W20: (c) => c.tone === 'متضايق',
+  W21: (c) => c.tone === 'محايد',
+  W22: (c) => c.tone === 'محايد',
 };
 let openCount = 0;
 for (const w of WATCH) {
