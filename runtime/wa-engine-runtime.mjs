@@ -1643,7 +1643,10 @@ export class Engine {
           const REPORT_HARM = /(قالي|قاله|قالت|بيقول|بتقول|يقول|تقول|قالوا|حد\s+قال|هو\s+قال)[\s\S]{0,25}(هيموتك|هيموتها|هيقتلك|هيقتلها|هيضربك|هيخلص\s+عليك|هيذبحك|هيحرقك|هيجيبك|هيكسرك|هيمسحك)/;
           const JOKE_EVID = /(هخطفك|هاختطفك|هاكلك|هكلك|هزعق\s+فيك|هوديك|هبيعك)[\s\S]{0,30}(الصحرا|الصحراء|البلد|للبابا|عضم|الشارع)|(لو|لما)\s*(مسكتك|امسكك|جيت\s+ناحيتي)\s*\S*\s*(هاكلك|هكلك|هخطفك|هزعق|هوديك)/;
           const _hasEvidence = HUMOUR_EVID.test(_h) || JOKE_EVID.test(_h);
-          const _hardBlock = WAIT_RE.test(_h) || REPORT_HARM.test(_h);
+          const WAIT_SHORT = /(مستنيك|مستنياك|مستنياكي|مستنيه|لسه\s+مستني|لسه\s+مستنيه|بستني|بستنى|هستناك|هستنيك|منتظرك|منتظر|مستني)/;
+          const _htoks = _h.split(/[\s،.:؛!؟\n]+/).filter(Boolean);
+          const _shortWait = _htoks.length <= 3 && WAIT_SHORT.test(_h) && !_hasEvidence;
+          const _hardBlock = WAIT_RE.test(_h) || REPORT_HARM.test(_h) || _shortWait;
           if (choice === "مرح" && _hardBlock) {
             const pr = (probs2 && typeof probs2 === "object") ? probs2 : {};
             let best = "محايد", bestP = -1;
