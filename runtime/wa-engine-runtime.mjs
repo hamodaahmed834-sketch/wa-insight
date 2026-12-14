@@ -1654,6 +1654,57 @@ export class Engine {
             choice = best; toneGuarded = true; shapeTone = true;
           }
         }
+        // ---- a third reading: the text says nothing about the mood ------------------------------------
+        // A person asked to name the mood of 100 short messages left 25 of them as «مش عارف» — no mood was
+        // there to name. محايد is not that: محايد is a message that says something real and carries no mood.
+        // The test is the six carriers of feeling, not "is the word known": an insult is feeling even as one
+        // word («عبيط»), and an answer or a refusal carries a stance even as one word («تمام»، «لا»). A name
+        // or a vocative carries none («الست»). A verb carries an action, and an action is a reading («هكسر
+        // البيضه» is محايد, not unclear). When none of them is there and the message is three words or fewer,
+        // the engine says it does not know instead of guessing.
+        {
+          const _u = String(text || "");
+          const MOOD_EMOJI = /[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{2B00}-\u{2BFF}\u{FE0F}]/u;
+          const MOOD_WORD = /(زعل|حزن|مبسوط|فرح|متضايق|ضايق|تعب|قرف|طفش|زهق|قلق|خوف|خايف|مكسور|مقهور|محبط|مخنوق|شكرا|متشكر|تسلم|ربنا يخليك|ربنا يكرمك|الله ينور|برافو|عاش|بطل|تحفه|جامد|ذكي|شاطر|عبقري|نجم|محترم|حبيب|حبيبي|وحشتني)/;
+          const VOCATIVE3 = /(?:^|[\s،.:؛!؟\n])يا(?![\u0621-\u064A])/;
+          const ANSWER = /(?:^|[\s،.:؛!؟\n])(?:ايوه|أيوه|ايوة|ايوا|اه|آه|لا|لأ|ماشي|ماشى|حاضر|تمام|اوك|أوك|ok|خلاص|طيب|طب|اكيد|أكيد|معلش|بس|كده|كدا|من\s+عينيا|من\s+عنيا)(?![\u0621-\u064A])/;
+          const _utoks = _u.split(/[\s،.:؛!؟\n]+/).filter(Boolean);
+          const _lexOf = (w) => { const L = this.actsLayer && this.actsLayer.lex; return L ? L[w] : undefined; };
+          // An insult is feeling even as one word, and the list is the layer's own lexicon (f = ذم), never a
+          // hand list: «خول» and «عبيط» are the same class and are fixed together.
+          const _insult = _utoks.some((w) => { const e = _lexOf(w); return e && e.f === "ذم"; });
+          // A direct imperative is an action aimed at the listener. The layer carries the forms the trainer
+          // read by hand (حدثي، دوسي، تعالى) as طلب; the verb shape catches the ones the lexicon has not seen.
+          const VERBISH = (w) => /^(?:ه|ب|ت|ي|ن)[\u0621-\u064A]{2,}$/.test(w);
+          const _imperative = _utoks.some((w) => { const e = _lexOf(w); return e && e.f === "طلب"; }) || _utoks.some(VERBISH);
+          // An interrogative word is a stance even when it is the whole message («ليه؟»); a bare question mark
+          // is not («؟» alone stays unclear).
+          const QUESTION_W = /(?:^|[\s،.:؛!؟\n])(?:ليه|لي|ازاي|إزاي|امتى|فين|مين|ايه|إيه|كام|هل)(?![\u0621-\u064A])/;
+          const _hasCarrier = MOOD_EMOJI.test(_u) || (acts || []).length > 0 || MOOD_WORD.test(_u) || VOCATIVE3.test(_u) || ANSWER.test(_u) || QUESTION_W.test(_u) || _insult || _imperative;
+          // No carrier and no predicate: a name, a bare noun, a shrug, a lone question mark. The decision is
+          // on the whole message, not its length; the three-word bound only keeps a real sentence out.
+          const ADDRESS = new Set(["الست","استاذ","استاذه","أستاذ","مدام","فندم","باشا","حضرتك","انسه","انسة","كابتن","حبيبي","حبيبتي","يا"]);
+          const FILLER3 = new Set(["و","او","أو","انا","أنا","انت","انتي","انتم","احنا","هو","هي","هم","كمان","برضو","برضه","من","في","على","علي","عن","مع","ليه","لي","امال","اماله","اها","اه","أه","نعم","طب","طيب","يعني","الله","يارب","ايه","ده","دي","كده","كدا","خلاص","ماشي","حاضر"]);
+          const _bareish = _utoks.length === 0 ? /^[\s؟?!.،\-—]+$/.test(_u) : _utoks.every((w) => FILLER3.has(w) || /^\[[^\]]+\]$/.test(w) || /^[؟?!.،\-—]+$/.test(w));
+          const _bareAddress = _utoks.length === 1 && ADDRESS.has(_utoks[0]);
+          if (!_hasCarrier && choice === "محايد" && ((_utoks.length <= 3 && _bareish) || _bareAddress)) { choice = "مش واضح"; toneGuarded = true; shapeTone = true; }
+        }
+        // ---- two structural shapes the pool exposed: a rhetorical accusation and a canned sarcasm -----
+        // Neither is a mood word. The first is a question that is not asking: «انتي لي كدا»، «ليه كده»،
+        // «ازاي تعمل كده». The second is a fixed phrase that only ever means the opposite: «اكسب ثواب»،
+        // «سوري اي بس»، «اه ماشي». Both are aimed at the listener — the phrase itself carries the second
+        // person or points at the act («كده»، «دلوقتي») — and an information question is never touched:
+        // «هتيجي امتى» and «انت فين» stay محايد.
+        {
+          const _q2 = String(text || "");
+          const ACCUSE_Q = /(انتي\s+لي\s+كدا|انتي\s+لي\s+كده|انت\s+لي\s+كدا|انت\s+لي\s+كده|انت\s+ليه|انتي\s+ليه|ليه\s+كده|ليه\s+كدا|ايه\s+الغلط\s+دلوقتي|ايه\s+الغلط\s+دلوقت|وبعدين\s+انت\s+عاوز\s+تعرف|ازاي\s+تعمل\s+كده|إزاي\s+تعمل\s+كده|ازاي\s+تعملي\s+كده|هو\s+انت\s+فاكر|هو\s+انتي\s+فاكرة|تفتكر\s+ده\s+عادي|تفتكري\s+ده\s+عادي)/;
+          const CANNED = /(طيب\s+ما?\s*توحفه|توحفه\s+اوي|اكسب\s+ثواب|اه\s+ماشي|ايوه\s+ماشي|أه\s+ماشي|سوري\s+اي\s+بس|اح\s+فعلا|أح\s+فعلا|ماشي\s+يا\s+فندم|طبعا\s+طبعا)/;
+          if (ACCUSE_Q.test(_q2) || CANNED.test(_q2)) {
+            if (!acts.includes("complaint")) acts = acts.concat(["complaint"]);
+            moveAct = "complaint"; move = ACT_AR["complaint"] || "شكوى";
+            choice = "متضايق"; toneGuarded = true; shapeTone = true;
+          }
+        }
         toneReported = choice;
         // The three support signals stay behind the scenes: they decide when the number should be low,
         // never whether to show a reading.

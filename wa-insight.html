@@ -5401,7 +5401,7 @@ bootSealed();
 // key input, no stored key and no request of any kind. The reading always says which layer spoke.
 // The guard stays for the day a layer that is not key-based fills it: the act decides which tones
 // may carry it, and the clarity number is relabelled when it belongs to another layer.
-const TONES = ['دافي', 'مرح', 'متضايق', 'غاضب', 'حزين', 'قلق', 'بارد', 'محايد'];
+const TONES = ['دافي', 'مرح', 'متضايق', 'غاضب', 'حزين', 'قلق', 'بارد', 'محايد', 'مش واضح'];
 let TONE_GUARD = null; // act -> the tones that act can carry, handed over by the runtime
 
 function applyToneLayer(res, r, root) {
@@ -5909,7 +5909,7 @@ function verdictBlock(text) {
   const isQ = qm ? !!qm.is_question : null;
   const gloss = {
     'دافي': 'كلام دافي وحنين', 'مرح': 'هزار وضحك', 'متضايق': 'ضيق وملل', 'غاضب': 'غضب',
-    'حزين': 'حزن', 'قلق': 'قلق وتوتر', 'بارد': 'برود', 'محايد': 'كلام عادي',
+    'حزين': 'حزن', 'قلق': 'قلق وتوتر', 'بارد': 'برود', 'محايد': 'كلام عادي', 'مش واضح': 'مفيش إشارة مزاج في الكلام',
   };
   const words = (ct && ct.top_words || []).map((w) => w.word).filter(Boolean).slice(0, 2);
   const readable = words.map((w) => `«${esc(w)}»`).join(' و');

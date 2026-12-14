@@ -54,4 +54,5 @@ for (const row of rows) {
 console.log(`rows ${rows.length} · moved(either) ${movedEither} · tone ${movedTone} · act ${movedAct}`);
 console.log(`accuracy on tone: before ${rightBefore} -> after ${rightAfter}`);
 console.log(`moved for gold ${forGold} · against gold ${againstGold} · rule_error non-null ${ruleErrors}`);
+console.log(`rows that moved ${movedEither} · of them were right before ${againstGold} · wrong before and right now ${forGold}`);
 lines.slice(0, 40).forEach(l => console.log('  ' + l));

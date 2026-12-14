@@ -109,6 +109,7 @@ const WATCH = [
   { id: 'W34', text: 'هي قالتلي هموتك', want: 'مش مرح (تهديد متنقول)' },
   { id: 'W35', text: 'قالي هيموتك', want: 'مش مرح (تهديد متنقول)' },
   { id: 'W36', text: 'واحد قاله هيموتك', want: 'مش مرح (تهديد متنقول)' },
+  { id: 'W37', text: 'انت فين', want: 'محايد (دين تقني: سؤال عادي مش متضايق)' },
 ];
 const notThanks = (c) => c.move !== 'شكر' && c.tone !== 'دافي';
 const notFunny = (c) => c.tone !== 'مرح';
@@ -137,6 +138,7 @@ const check = {
   W25: notFunny, W26: notFunny, W27: notFunny, W28: notFunny, W29: notFunny,
   W30: notFunny, W31: notFunny, W32: notFunny, W33: notFunny,
   W34: notFunny, W35: notFunny, W36: notFunny,
+  W37: (c) => c.tone === 'محايد',
 };
 let openCount = 0;
 for (const w of WATCH) {
