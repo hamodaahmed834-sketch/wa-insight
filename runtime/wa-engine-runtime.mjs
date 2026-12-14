@@ -159,6 +159,29 @@ const NEG_JOKE_RE = /(مش|ما|مب)\s*(بهزر|بهرز|بمزح|بمزاح|�
 // «ضحك» must not match inside «فضحك»: as a bare substring it fired on «هفضحك في الجروب» (to expose you), so a
 // threat was read as a joke and skipped every guard that defers to laughter. A lookbehind keeps «بيضحكني» and
 // «بتضحك» as humour and lets «فضحك» stay a threat.
+// A thank-you that is not a thank-you. «شكرا علي الواجب»، «تسلم علي الخذلان»، «شكرا انك سبتني» — the words
+// thank and the sentence accuses. Giving those a شكر headline is worse than giving them none: the card would
+// tell the reader the sender is grateful when he is being bitter.
+// The rule is deliberately narrow, because a real thank-you lost is worse than a sarcasm missed: the thanks is
+// one of the commonest things said in a WhatsApp group and the sarcasm is not.
+// «يعني» counts as sarcasm in two cases only: it ENDS the thanks («شكرا يعني»، «شكرا يعني.»، «شكرا يعني 😂»),
+// or what follows it is an accusation. It does not count at the start of the sentence («يعني شكرا على كل حال»)
+// and it does not count when the words after it finish the thanks («شكرا يعني مش عارف اقولك ايه»).
+// «تسلم يعني» is excluded by name: it is the embarrassed thank-you, and the difference is the word, not يعني.
+const THANKS_EGYPT = /^(شكرا|شكرًا|شكراً|متشكر|مشكور)$/;
+const THANKS_ACCUSATION = /(علي\s+(الواجب|الخذلان|الخذلآن|اللي\s+عملته|اللي\s+عملتوه|الزحمه|الزحمة|القرف|الخره|الطريقه)|انك\s+(سبتني|سيبتني|سبتنى|خربتها|كسرتني))/;
+const STRIP_END = /[.,،؛:!?؟…\u200f\u200e]+$/g;
+function isThanksSarcasm(t) {
+  const text = String(t || "");
+  if (THANKS_ACCUSATION.test(text)) return true;
+  const toks = text.trim().split(/\s+/).map((w) => w.replace(STRIP_END, ""));
+  const iTh = toks.findIndex((w) => THANKS_EGYPT.test(w));
+  if (iTh < 0) return false;
+  if (!/^(يعني|يعنى)$/.test(toks[iTh + 1] || "")) return false;
+  const after = toks.slice(iTh + 2);
+  const nothingAfter = after.every((w) => !/[\u0621-\u064A]/.test(w));
+  return nothingAfter || THANKS_ACCUSATION.test(text);
+}
 const HUMOUR_MARK_RE = /(😂|🤣|😹|😆|😄|😅|😁|ههه|هزار|بهزر|بهرز|بمزح|بمزاح|(?<!ف)ضحك)/;
 // A promise to be in touch later: «هكلمك بعدين»، «هكلمك بالليل»، «نتكلم بعدين»، «هبعتلك».
 const DEFER_RE = /(هكلمك|اكلمك|أكلمك|هكلمكوا|نتكلم|هبعتلك|هرد عليك|هرجعلك)/;
@@ -1001,7 +1024,7 @@ export class Engine {
           const WELCOME_SHAPE = /(اهلا بيك|أهلا بيك|اهلا بيكم|أهلا وسهلا|اهلا وسهلا|نورت|نورتوا|منور|منورين|يا هلا|حمدلله علي السلامه|حمد لله علي السلامة)/;
           // A group notice is a reminder, not a request: «الجروب هيتقفل شويه» was landing with no act because
           // nothing in the lexicon says "this is an announcement".
-          const REMINDER_SHAPE = /(الجروب|الجروپ|القروب|الجروب ده|المجموعه)\s*(هيتقفل|هيقفل|هيتشال|هيتوقف|هيتقفل شويه|هيتمسح)/;
+          const REMINDER_SHAPE = /(الجروب|الجروپ|القروب|الجروب ده|المجموعه)\s*(هيتقفل|هيقفل|هيتشال|هيتوقف|هيتمسح)/;
           // «بلاش» before something the group is tired of is a prohibition, not a polite request. «بلاش تكرار
           // الموضوع ده» was headlined طلب, which claims he is asking for something when he is telling them to
           // stop. A prohibition is cold by nature, so the mood follows the act.
@@ -1099,14 +1122,27 @@ export class Engine {
             // The headline follows the prohibition even when the layer had already put a stronger-sounding act
             // in front of it: a refusal is the weaker claim here and it was winning the order.
             moveAct = "warning"; move = ACT_AR["warning"] || "تحذير";
-            choice = ((probs2 && probs2["غاضب"]) || 0) > ((probs2 && probs2["بارد"]) || 0) ? "غاضب" : "بارد";
+            // «بلاش كده» and «بلاش تعيدها» were taking غاضب because the model's غاضب number happened to be
+            // the larger of two small ones. A prohibition is cold: anger is only kept when something else in
+            // the sentence is hostile in its own right.
+            choice = acts.some((a) => a === "threat" || a === "betrayal" || a === "disrespect") ? choice : "بارد";
             toneGuarded = true; shapeTone = true;
-          } else if (THANKS_SHAPE.test(tA)) {
+          } else if (THANKS_SHAPE.test(tA) && !isThanksSarcasm(tA)
+                     && !acts.some((a) => a === "reproach" || a === "complaint" || a === "betrayal")) {
             shapeAct("thanks");
+          } else if (isThanksSarcasm(tA) && THANKS_SHAPE.test(tA)) {
+            // The thank-you words are there and the sentence is accusing: the mood follows the accusation,
+            // and the act is whatever the sentence is actually doing — never شكر.
+            choice = ((probs2 && probs2["متضايق"]) || 0) >= ((probs2 && probs2["بارد"]) || 0) ? "متضايق" : "بارد";
+            toneGuarded = true; shapeTone = true;
           } else if (WELCOME_SHAPE.test(tA)) {
             shapeAct("welcome");
           } else if (REMINDER_SHAPE.test(tA)) {
+            // «الجروب هيقفل خلاص» read إقفال because «خلاص» raises a closing act, and a closing act is about
+            // the sender ending the conversation — not about a group closing for a while. The notice wins.
+            acts = acts.filter((a) => a !== "closing");
             shapeAct("reminder");
+            moveAct = "reminder"; move = ACT_AR["reminder"] || "تذكير";
           }
           if (WISH_SHAPE.test(tA)) {
             choice = "غاضب"; toneGuarded = true; shapeTone = true;
@@ -1190,6 +1226,7 @@ export class Engine {
           // was reading دافي because this rule ran after the resolver had decided متضايق and overruled it.
           if (/^\s*(مبروك|الف\s*مبروك|شكرا|شكرًا|تسلم|تسلموا|تسلمي|ميرسي|ميرسى|نورتوا|نورت)/.test(tA)
               && !/(لخبطه|لخبطة|مشاكل|يندم|تندم|مفيش|سبت\s*كل|ضيعت|بوظت|الكارثة|الغباء|أسوأ|اسوأ)/.test(tA)
+              && !isThanksSarcasm(tA)
               && !acts.some((a) => ["threat", "betrayal", "disrespect", "neglect", "provocation", "complaint", "expulsion", "warning", "reproach"].includes(a))) {
             choice = "دافي"; toneGuarded = true;
           }

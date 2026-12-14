@@ -82,6 +82,7 @@ const WATCH = [
   { id: 'W7', text: 'الجروب هيقفل خلاص', want: 'reminder' },
   { id: 'W8', text: 'الجروب هيقفل بكره', want: 'reminder' },
   { id: 'W9', text: 'مش عايز اشوف وشك', want: 'refusal angry' },
+  { id: 'W10', text: 'تسلم يعني', want: 'thanks warm' },
 ];
 const notThanks = (c) => c.move !== 'شكر' && c.tone !== 'دافي';
 const check = {
@@ -91,6 +92,7 @@ const check = {
   W7: (c) => c.move === 'تذكير',
   W8: (c) => c.move === 'تذكير',
   W9: (c) => c.move === 'رفض' && c.tone === 'غاضب',
+  W10: (c) => c.move === 'شكر' && c.tone === 'دافي',
 };
 let openCount = 0;
 for (const w of WATCH) {
