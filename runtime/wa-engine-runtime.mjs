@@ -1343,17 +1343,41 @@ export class Engine {
         // ---- poisoned praise: a praise token, then a clause that reports a failure, in that order -----
         // The praise word is never the signal by itself: «تسلم ايدك» is sincere and «تسلم ايدك اللي خربت»
         // is not. What separates them is that the same sentence reports something that went wrong after the
-        // praise. The verb list is dialect morphology (root plus the prefixes and suffixes actually used),
-        // not a short list of the suite words. Order matters: a failure mentioned before the praise is the
-        // speaker describing his own day, and reading that as an attack on the listener is a false positive
-        // measured on the corpus. Word boundaries matter too: «مستسلمة» contains «تسلم».
-        // No bare praise word is read, and the previous message is never consulted.
+        // praise. The verb list is dialect morphology, not a short list of suite words. Order matters: a
+        // failure mentioned before the praise is the speaker describing his own day. Word boundaries
+        // matter too: «مستسلمة» contains «تسلم». No bare praise word is read, and the previous message is
+        // never consulted.
         {
           const _p = String(text || "");
-          const PRAISE_TOK = /(?:^|[\s،.:؛!؟\n])(?:و|ف)?(?:(?:شكرا|متشكر|مشكور|تسلم|ربنا يكرمك|ربنا يخليك|ربنا يديم|الله ينور|الله عليك|برافو|عاش|يا بطل|بطل|تحفه|عسل|جامد|ذكي|شاطر|عبقري|نجم|يا سلام|عظيم|جميل|مبسوط|اسرع|ماشاء الله|ما شاء الله|محترم|يا محترم|يا باشا|ذوق|باشا))(?![\u0621-\u064A])/;
+          const PRAISE_TOK = /(?:^|[\s،.:؛!؟\n])(?:و|ف)?(?:(?:شكرا|متشكر|مشكور|تسلم|ربنا يكرمك|ربنا يخليك|ربنا يديم|الله ينور|الله عليك|برافو|عاش|يا بطل|بطل|تحفه|عسل|جامد|ذكي|شاطر|عبقري|نجم|يا سلام|عظيم|جميل|مبسوط|اسرع|ماشاء الله|ما شاء الله|محترم|يا محترم|يا باشا|ذوق|باشا|سندي|سند|نجم|راجل|عبقري|أستاذ|استاذ|شاطر|هندسه|يا هندسه))(?![\u0621-\u064A])/;
           const FAIL_CLAUSE = /(?:^|[\s،.:؛!؟\n])(?:و|ف)?(?:(?:ضيع|ضيعت|ضيعوا|ضايع|مضيع|تضيع|بتضيع|نسي|نسيت|تنسي|بتنسي|نسيان|منسي|ساب|سبت|سبتني|سيب|بسيب|سابوا|سايبه|سايب|سيبت|خرب|خربت|بتخرب|مخرب|بوظ|بوظت|بوظتلي|مبوظ|اتاخر|اتأخر|تاخر|متاخر|بتتاخر|التاخير|التأخير|تأخير|قفل|قفلت|قفلوا|بتقفل|مقفول|خليت|خليتني|خليتوني|خلى|خلاها|خلاني|بتخلي|عطل|عطلت|عطله|بتعطل|معطل|اجل|اتاجل|اتأجل|ماجل|مأجل|بتاجل|معرفتش|معرفش|معرفناش|مقدرتش|مقدرش|مش قادر|مش لاقي|مش عارف|قصرت|قصّرت|متأخر|اتأخرت|غلط|غلطت|فهمت غلط|غلطه|اغلاط|أغلاط|لخبط|لخبطت|ملخبط|كسر|كسرت|حرق|حرقت|مبعتش|مبعتليش|مرديتش|مردتش|مسالتش|ملمستهوش|مضفتش|من غير ما تسالني|من غير ما تسألني|من غير ما تقولي|وانت اللي قلت|وانتي اللي قلت|اسوأ|أسوأ|اسوء|تزعل|زعلت|زعلوا|قعدت ساعه|الغياب|غياب|بتاخد وقتك|تاخد وقتك|وقتك عني|مش مهم|فهمت منها|دايما كده|اعذار|أعذار|بعد تلات|بعد تلاته|بعد يوم|بعد يومين|بعد اسبوع|بعد اسبوعين|بعد ساعه|بعد ساعتين|بعد ما|من ساعه|عشر ثواني|تلات ايام|ثلاث ايام|مستنيهالك|استنيت|تاخير|التاخير))(?![\u0621-\u064A])/;
           const _pm = _p.match(PRAISE_TOK), _fm = _p.match(FAIL_CLAUSE);
           if (_pm && _fm && _fm.index > _pm.index && !HUMOUR_MARK_RE.test(_p)) {
+            acts = acts.filter((a) => a !== "thanks");
+            if (!acts.includes("reproach")) acts = acts.concat(["reproach"]);
+            moveAct = "reproach"; move = ACT_AR["reproach"] || "عتاب";
+            choice = "متضايق"; toneGuarded = true; shapeTone = true;
+          }
+        }
+        // ---- poisoned praise, second slice: the praise comes back as the thing that failed -------------
+        // No failure verb here. The contradiction is in how the praise is described: the same praise noun
+        // returns a second time and the sentence then shows what it was worth («نجم، نجم في الهبل»), or the
+        // praise is finished with a negative noun («مفيش حد زيك في التطنيش»، «شكرا على الخذلان ده»), or the
+        // sentence uses a phrase that in Egyptian Arabic only ever means the thing went wrong («خدمة العمر»،
+        // «الله يعين اللي بعده»). A praise word with no contradicting second clause is never touched — the
+        // eight sincere controls are exactly that shape.
+        {
+          const _q = String(text || "");
+          const PRAISE2 = /(?:^|[\s،.:؛!؟\n])(?:و|ف)?(?:(?:شكرا|متشكر|مشكور|تسلم|ربنا يكرمك|ربنا يخليك|ربنا يديم|الله ينور|الله عليك|برافو|عاش|يا بطل|بطل|تحفه|عسل|جامد|ذكي|شاطر|عبقري|نجم|يا سلام|عظيم|جميل|مبسوط|اسرع|ماشاء الله|ما شاء الله|محترم|يا محترم|يا باشا|ذوق|باشا|سندي|سند|نجم|راجل|عبقري|أستاذ|استاذ|شاطر|هندسه|يا هندسه))(?![\u0621-\u064A])/;
+          const PNOUN = /(?:^|[\s،.:؛!؟\n])(?:و|ف)?(?:(?:سند|سندي|نجم|راجل|بطل|عبقري|استاذ|أستاذ|محترم|ذكي|شاطر))(?![\u0621-\u064A])/g;
+          const _ph = _q.match(PNOUN) || [];
+          const ROOT_REP = /(سند|نجم|راجل|بطل|عبقري|استاذ|أستاذ)[\s\S]{0,40}\1/;
+          const REPEAT_SARC = /(?:في الهبل|في التنطيش|في التطنيش|وقعت|مش موجود|على اللي)/.test(_q) && (_ph.length >= 2 || ROOT_REP.test(_q));
+          const IN_NEG = /(?:^|[\s،.:؛!؟\n])(?:و|ف)?(?:(?:في|فى)\s+(?:ال)?(?:تطنيش|تنطيش|هبل|خذلان|تاخير|تأخير|نسيان|مشاكل|اعذار|أعذار|كلام فاضي|فاضي))(?![\u0621-\u064A])|(?:^|[\s،.:؛!؟\n])(?:و|ف)?(?:(?:في|فى)\s+(?:انك|إنك|انك)\s+(?:مش|مبت|ما))(?![\u0621-\u064A])/;
+          const ON_NEG = /(?:^|[\s،.:؛!؟\n])(?:و|ف)?(?:(?:على|علي)\s+(?:الخذلان|التطنيش|التنطيش))(?![\u0621-\u064A])/;
+          const IDIOM = /(خدمة العمر|خدمه العمر|الله يعين اللي بعده|الله يعين اللي جاي)/;
+          if (PRAISE2.test(_q) && !HUMOUR_MARK_RE.test(_q)
+              && (REPEAT_SARC || IN_NEG.test(_q) || ON_NEG.test(_q) || IDIOM.test(_q))) {
             acts = acts.filter((a) => a !== "thanks");
             if (!acts.includes("reproach")) acts = acts.concat(["reproach"]);
             moveAct = "reproach"; move = ACT_AR["reproach"] || "عتاب";
