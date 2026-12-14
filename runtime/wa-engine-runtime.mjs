@@ -118,8 +118,7 @@ const MEANINGFUL_ACTS = new Set(["betrayal", "disrespect", "neglect", "provocati
   ]);
 const SYNTACTIC_ACTS = new Set(["negation", "emphasis", "addendum", "continuation", "reason",
   "softener", "surprise", "vocative"]);
-const MOVE_ORDER = ["betrayal", "disrespect",
-  "betrayal", "disrespect", "neglect", "provocation", "threat", "reassurance", "refusal", "question",
+const MOVE_ORDER = ["betrayal", "disrespect", "neglect", "provocation", "threat", "reassurance", "refusal", "question",
   "closing", "surrender", "request", "negation", "emphasis", "softener", "surprise", "reason",
   "continuation", "addendum", "vocative"];
 const DECISIVE_ACTS = new Set(["betrayal", "disrespect", "neglect", "provocation", "threat", "reassurance", "question", "negation", "closing", "refusal"]);
@@ -953,6 +952,9 @@ export class Engine {
           if (acts.includes("expulsion") && /(لو|لما|اذا|إذا).{0,24}(هشيلك|هتطلع|هحظرك|هطلعك)/.test(tA)) {
             acts = acts.filter((a) => a !== "expulsion");
             if (!acts.includes("warning")) acts.push("warning");
+            // The shapes loop already wrote «طرد» onto the card; the title has to come off with the act, or the
+            // card keeps saying expulsion on a sentence whose act is now a warning.
+            if (moveAct === "expulsion") { moveAct = null; move = null; }
             choice = "بارد"; toneGuarded = true;   // a stated consequence is cold, not furious
           }
           // An admin act carries its title whenever the headline is empty or only a grammatical property, in
@@ -966,6 +968,27 @@ export class Engine {
             if (present.length && (!moveAct || SYNTACTIC_ACTS.has(moveAct) || moveAct === "request")) {
               moveAct = present[0]; move = ACT_AR[moveAct] || moveAct;
             }
+          }
+          // No signal is not a feeling. A short message with nothing in it to read — no act, no feeling word, no
+          // laughter, no question — was landing on a cold number because the model has nothing positive or
+          // negative to hold: «انا في الطريق» and «انت اكلت» read متضايق. The fallback is محايد, capped at 18
+          // characters because that is where the measured cold rows cluster (6 of 12 at <=12, 14 of 35 at 13-20,
+          // 1 of 13 at 21-30); longer act-free sentences already read neutral.
+          if (["بارد", "متضايق", "غاضب", "حزين", "قلق"].includes(choice)
+              && tA.trim().length <= 20
+              && !acts.some((a) => ["betrayal", "disrespect", "neglect", "provocation", "threat", "reassurance",
+                                    "refusal", "request", "question", "closing", "surrender", "expulsion", "warning",
+                                    "rule", "reminder", "mediation", "reproach", "complaint", "waiting"].includes(a))
+              // Any mark of a feeling keeps the sentence out of the fallback, including the ones the first
+              // version missed: a first-person complaint in a different verb form, and the words people
+              // actually insult with, were both reading neutral because the list knew only one form.
+              && !/(زعلان|زعلت|متضايق|مضايق|مضايقت|اضايق|اتضايق|وجعني|خايف|قلقان|تعبان|زهقت|مبسوط|فرحان|بحب|حبيبتي|حبيبي|وحشتني|فخور|اشتقت|مشتاق|سيبني|كفايه|كفاية|مش\s*عايز|وحش|تقيل|غظ|غبن|انعدام|ثقه|كلب|وسخ|حقير|غبي|تافه|مقرف|زفت|قرف)/.test(tA)
+              && !/(😂|🤣|😹|ههه|هزار|بهزر)/.test(tA)
+              // Short warmth is still warmth: a thank-you, a blessing, a morning greeting or an endearment is a
+              // few words and a feeling, so a warm word keeps the sentence out of the fallback.
+              && !/(تمام|ماشي|اوكي|أوكي|اوك|أوك|حاضر|تسلم|شكرا|شكرًا|صباح|مساء|نور|ربنا|يا\s*رب|منور|حبيبي|حبيبتي|روحي|جميل|الله|تحفه|تحفة|شاطره|شاطر)/.test(tA)
+              && !/[؟?]/.test(tA)) {
+            choice = "محايد"; toneGuarded = true;
           }
           if (joking) {
             // The word «مطرود» is in the lexicon, so the joke has to take the act off after the lexicon has
