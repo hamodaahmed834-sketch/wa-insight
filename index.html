@@ -6094,10 +6094,11 @@ function verdictBlock(text) {
   const r = ENGINE.classify(text);
   const ml = r.model_labels || {};
   const ct = ml.tone, sw = ml.tone_subword, gt = ml.generated_tone;
-  // strongest layer wins; the generated-sentence layer may only take over when the corpus layers are unsure
+  // the artifact states which layer decides; with no rule in the artifact, fall back to strongest corpus layer
+  const selectionRule = (ENGINE && ENGINE.m && ENGINE.m.supervised && ENGINE.m.supervised.selection && ENGINE.m.supervised.selection.rule) || null;
   const corpus = [sw, ct].filter((x) => x && x.label).sort((a, b) => b.p - a.p)[0] || null;
   const genOk = gt && gt.asserts !== false && gt.label && gt.p >= 0.45 && (!corpus || gt.p > corpus.p);
-  const chosen = genOk ? gt : corpus;
+  const chosen = selectionRule === 'subword_only' ? (sw || corpus) : (genOk ? gt : corpus);
   const learnedP = questionProb ? questionProb(text) : null;
   const isQ = learnedP !== null ? learnedP >= (QMODEL.threshold || 0.95) : null;
   const gloss = {
@@ -6164,7 +6165,7 @@ function verdictBlock(text) {
     ${disagree ? `<p class="note" style="margin:6px 0 0">فيه خلاف بين طبقتين، فخدها كاحتمال.</p>` : ''}
     <details style="margin-top:10px"><summary class="note" style="cursor:pointer">تفاصيل</summary>
       <div class="note" style="margin-top:8px">
-        الطبقة اللي ردت: ${genOk ? 'موديل الجمل المولّدة' : (corpus === sw ? 'موديل الكلمات الجزئية' : 'موديل الكلمات الكاملة')}<br>
+        الطبقة اللي ردت: ${chosen === gt ? 'موديل الجمل المولّدة' : (chosen === sw ? 'موديل الكلمات الجزئية' : 'موديل الكلمات الكاملة')} — قاعدة الاختيار من الموديل نفسه: ${selectionRule ? esc(selectionRule) : 'مفيش، فالأقوى بيرد'}<br>
         وضوح القراءة ${clarityP === null ? '—' : Math.round(clarityP * 100) + '٪'} — دي نسبة النبرة الأعلى بين التمانية بعد المعايرة (حرارة الطبقة ${chosen && chosen.temperature !== undefined ? chosen.temperature : '—'})، ونفس الرقم اللي عليه قرار «الطبقة واثقة ولا لأ». النسبة الخام قبل المعايرة ${rawShare === null ? '—' : Math.round(rawShare * 100) + '٪'}. تحت ${Math.round(UNCLEAR * 100)}٪ بس بنقول «مش واضحة».<br>
         أقرب نبرة (مخبية تحت الحد): ${chosen ? esc(chosen.label) : '—'}<br>
         ثقة السؤال: ${learnedP !== null ? learnedP.toFixed(2) + ' (حد ' + (QMODEL.threshold || 0.95) + ')' : '—'} — والوسم مش حكم: الكاشف ممكن يحسب سؤال بلاغي سؤال زي «ازيك عامل ايه» أو «انا مالي ومال الاء دي».<br>
