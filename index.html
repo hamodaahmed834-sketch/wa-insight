@@ -241,6 +241,11 @@
       <details class="note"><summary>؟</summary>بتبعت محادثة (أو جزء منها) لمزوّد بتختاره بمفتاحك إنت، وترجّع التحليل بصيغة منظمة: المواضيع، نبرة كل طرف، المشكلة، النية، ووسوم كل رسالة. الوسوم دي بتدخل التدريب جنب الوسوم المحلية.</details>
       <div class="warnbox" style="margin:12px 0">الطلب ده بيبعت نص المحادثة دي لمزوّد الخدمة اللي اخترته، بمفتاحك، وبيتحسب على حسابك عندهم. مفيش حاجة بتتبعت غير لما تدوس «حلّل بموديل خارجي».</div>
 
+      <div class="row" style="margin:0 0 12px;gap:8px;align-items:center">
+        <input type="checkbox" id="mTone" checked style="width:18px;height:18px">
+        <label class="note" for="mTone" style="margin:0">نبرة «اقرأ الجملة» تيجي من الموديل — الحركة بتفضل من المحرك، والموديل بياخد الجملة لوحدها بس</label>
+      </div>
+
       <label class="note">المزوّد</label>
       <select id="mProvider" style="margin:4px 0 10px">
         <option value="gemini" selected>Google Gemini</option>
@@ -258,7 +263,7 @@
       </div>
 
       <label class="note">الموديل</label>
-      <input type="text" id="mModel" placeholder="gemini-2.5-flash" style="margin:4px 0 10px">
+      <input type="text" id="mModel" placeholder="gemini-3.8-flash" style="margin:4px 0 10px">
       <div id="mCustomWrap" class="hidden">
         <label class="note">عنوان الـAPI (متوافق مع OpenAI، من غير /chat/completions)</label>
         <input type="text" id="mBase" placeholder="https://api.example.com/v1" style="margin:4px 0 10px">
@@ -3592,7 +3597,7 @@ function run(ctx) {
     const hot = m.conflict || m.reproach;
     if (hot) {
       if (!current) {
-        current = { from: m.index, to: m.index, startTs: m.ts, endTs: m.ts, messages: 1, intensity: 0, authors: new Set([m.author]), opener: m.text, trigger: triggerOf(m) };
+        current = { from: m.index, to: m.index, startTs: m.ts, endTs: m.ts, messages: 1, intensity: 0, authors: new Set([m.author]), openerWords: String(m.text || '').trim().split(/\s+/).filter(Boolean).length, trigger: triggerOf(m) };
       } else {
         current.to = m.index;
         current.endTs = m.ts;
@@ -5445,7 +5450,7 @@ bootSealed();
 
 // ---- external model panel: his key, his provider, his bill
 const PROVIDERS = {
-  gemini: { label: 'Google Gemini', model: 'gemini-2.5-flash' },
+  gemini: { label: 'Google Gemini', model: 'gemini-3.8-flash' },
   openai: { label: 'OpenAI', model: 'gpt-4o-mini' },
   openrouter: { label: 'OpenRouter', model: 'google/gemini-2.5-flash' },
   groq: { label: 'Groq', model: 'llama-3.3-70b-versatile' },
@@ -5458,6 +5463,95 @@ const LS = {
   base: 'wa.llm.base',
 };
 const modelLabels = new Map(); // hash(text) -> [6 bits] labelled by an external model
+
+// ---- tone from a real model, when he has a key. The move stays in the engine.
+const TONES = ['دافي', 'مرح', 'متضايق', 'غاضب', 'حزين', 'قلق', 'بارد', 'محايد'];
+const PAID_ONLY = /(^|[-/])(pro|imagen|veo|image|tts)([-/]|$)/i; // gemini models with no free tier
+const LS_TONE = 'wa.llm.tone'; // 'off' closes the model tone; a key is what opens it
+let TONE_GUARD = null; // act -> the tones that act can carry, from the runtime
+
+function tonePrompt(sentence) {
+  return [
+    'أنت بتقرأ نبرة رسالة واحدة مكتوبة بالمصري. رجّع JSON صحيح بس، من غير أي كلام حواليه.',
+    'الشكل المطلوب: {"tone":"...","reason":"..."}',
+    'tone لازم يكون واحدة من دول بالحرف، وممنوع أي قيمة تانية: ' + TONES.join('، ') + '.',
+    'ممنوع تقول إن النبرة مش واضحة أو تسيبها فاضية: اختار أقرب واحدة للجملة.',
+    'reason: سبب قصير بالعربي، ٦ كلمات كحد أقصى، بسمّي الكلمة أو التعبير اللي حسم النبرة.',
+    'الرسالة:',
+    '«' + String(sentence || '').slice(0, 600) + '»',
+  ].join('\n');
+}
+
+function toneKey(provider) {
+  const typed = ($('mKey') && $('mKey').value ? $('mKey').value : '').trim();
+  return typed || (localStorage.getItem(LS.key(provider)) || '').trim();
+}
+
+function toneConfig() {
+  const provider = $('mProvider').value;
+  if (localStorage.getItem(LS_TONE) === 'off') return null;
+  const key = toneKey(provider);
+  if (!key) return null;
+  let model = (($('mModel') && $('mModel').value) || localStorage.getItem(LS.model(provider)) || PROVIDERS[provider].model || '').trim();
+  let note = null;
+  if (provider === 'gemini' && (!model || PAID_ONLY.test(model))) {
+    // he said free-only for these accounts: a paid model never gets called by accident
+    note = 'الموديل اللي كان متسجّل مش على الطبقة المجانية، فالنبرة بتروح على ' + PROVIDERS.gemini.model + '.';
+    model = PROVIDERS.gemini.model;
+  }
+  if (!model) return null;
+  return { provider, key, model, base: (localStorage.getItem(LS.base) || '').trim(), note };
+}
+
+async function modelTone(sentence) {
+  const cfg = toneConfig();
+  if (!cfg || !String(sentence || '').trim()) return null;
+  try {
+    const res = await callProvider({ provider: cfg.provider, key: cfg.key, model: cfg.model, base: cfg.base, prompt: tonePrompt(sentence) });
+    let parsed = null;
+    try { parsed = JSON.parse(res.text); } catch (e) {
+      const m = String(res.text || '').match(/\{[\s\S]*\}/);
+      if (m) { try { parsed = JSON.parse(m[0]); } catch (e2) { parsed = null; } }
+    }
+    const tone = parsed && String(parsed.tone || '').trim();
+    if (!tone || !TONES.includes(tone)) return null;
+    return { tone, reason: String(parsed.reason || '').trim().slice(0, 90), model: res.model, provider: cfg.provider, note: cfg.note };
+  } catch (e) { return null; }
+}
+
+// The engine decides the move; the model may only name the tone, and only inside
+// the tones that move is measured to carry. Otherwise the engine's tone stands.
+function applyModelTone(text, r, root) {
+  if (!root) return;
+  if (!toneConfig()) return; // no key, or the switch is off: the clause already says which layer spoke
+  const src = root.querySelector('#toneSrc');
+  const tag = root.querySelector('#toneTag');
+  const clar = root.querySelector('#clarityTag');
+  modelTone(text).then((res) => {
+    if (!res) {
+      if (src) src.textContent = 'موديل خارجي ماردّش، فالنبرة دي من الطبقة الإحصائية.';
+      return;
+    }
+    const act = r && r.move_act;
+    const allowed = (TONE_GUARD && act) ? TONE_GUARD[act] : null;
+    const actGuard = !!(allowed && !allowed.includes(res.tone));
+    // the engine's own guards (a greeting carries its warmth, a refusal is flat, a promise to
+    // reply is not a feeling) survive the model, exactly like the act guard does
+    const engineGuard = !!(r && r.tone_guarded) && !actGuard;
+    const guarded = actGuard || engineGuard;
+    if (tag && !guarded) tag.textContent = res.tone;
+    if (src) {
+      src.textContent = actGuard
+        ? 'الحركة دي بتحكم النبرة، فالموديل طلع بره نطاقها والنبرة فضلت من الطبقة الإحصائية.'
+        : engineGuard
+          ? 'المحرك بيمسك النبرة في الحالة دي (تحية أو رفض أو وعد بالرد)، ففضلت من الطبقة الإحصائية.'
+          : 'النبرة دي من موديل خارجي' + (res.reason ? ' — ' + res.reason : '') + (res.note ? ' · ' + res.note : '');
+    }
+    if (clar && !guarded) {
+      clar.textContent = 'وضوح الطبقة الإحصائية ' + clar.dataset.pct + '٪';
+    }
+  });
+}
 
 const hashText = (t) => {
   let h = 0x811c9dc5;
@@ -5480,6 +5574,8 @@ $('mSave').onclick = () => {
   if (p === 'custom') localStorage.setItem(LS.base, $('mBase').value.trim());
   $('mStatus').textContent = 'اتحفظ في المتصفح بس.';
 };
+$('mTone').checked = localStorage.getItem(LS_TONE) !== 'off';
+$('mTone').onchange = () => { localStorage.setItem(LS_TONE, $('mTone').checked ? 'on' : 'off'); };
 $('mForget').onclick = () => {
   const p = $('mProvider').value;
   localStorage.removeItem(LS.key(p));
@@ -5998,6 +6094,7 @@ let SEM_STATE = 'لسه';
   try {
     const mod = await import('./runtime/wa-engine-runtime.mjs');
     ENGINE = await mod.Engine.fromFiles('./models/wa-engine-model.json', './data/acts-layer.json');
+    TONE_GUARD = mod.TONE_GUARD || null;
   } catch (e) { ENGINE = null; }
   try {
     const r = await fetch('./data/semantic.json');
@@ -6152,15 +6249,22 @@ function verdictBlock(text) {
   const clauses = [];
   if (disagree && move) clauses.push('والطبقتين شايفينها غير بعض، فخدها كاحتمال');
   const plain = clauses.length ? `${reason} — ${clauses.join('، ')}` : reason;
+  // which layer is about to name the tone: the model when there is a key, the statistics otherwise
+  const hasKey = !!toneKey($('mProvider').value);
+  const toneOff = localStorage.getItem(LS_TONE) === 'off';
+  const toneSrcInit = !hasKey ? 'النبرة دي من الطبقة الإحصائية، ومفيش مفتاح للموديل.'
+    : toneOff ? 'النبرة دي من الطبقة الإحصائية، والموديل متقفل من إعدادات «موديل خارجي».'
+    : 'بنسأل الموديل عن النبرة…';
 
   return `<div class="card" style="background:var(--card2);border:1px solid var(--line)">
     <h2 style="font-size:15px;margin-bottom:8px">قراءة المحرك</h2>
     <div class="row" style="gap:8px;margin-bottom:8px">
       ${move ? `<span class="tag" style="font-size:17px;padding:7px 14px;font-weight:600">${esc(move)}</span>` : ''}
-      <span class="tag" style="font-size:14px;padding:6px 12px">${toneShown ? esc(toneShown) : 'مفيش قراءة'}</span>
-      ${clarityP === null ? '' : `<span class="tag" style="font-size:14px;padding:6px 12px">وضوح القراءة ${rawShare !== null && rawShare >= 0.40 && rawShare < 0.90 ? 'حوالي ' : ''}${Math.round(clarityP * 100)}٪</span>`}
+      <span class="tag" id="toneTag" style="font-size:14px;padding:6px 12px">${toneShown ? esc(toneShown) : 'مفيش قراءة'}</span>
+      ${clarityP === null ? '' : `<span class="tag" id="clarityTag" data-pct="${Math.round(clarityP * 100)}" style="font-size:14px;padding:6px 12px">وضوح القراءة ${rawShare !== null && rawShare >= 0.40 && rawShare < 0.90 ? 'حوالي ' : ''}${Math.round(clarityP * 100)}٪</span>`}
     </div>
     <p style="margin:0;font-size:15px">${plain}</p>
+    <p class="note" id="toneSrc" style="margin:8px 0 0">${toneSrcInit}</p>
     <details style="margin-top:10px"><summary class="note" style="cursor:pointer">تفاصيل</summary>
       <div class="note" style="margin-top:8px">
         ${disagree ? `الطبقة التانية شايفاها «${esc(ct.label === chosen.label ? sw.label : ct.label)}» — عشان كده القراءة دي احتمال.<br>` : ''}
@@ -6292,6 +6396,7 @@ function probe() {
     ${semanticBlock(text)}
     ${breakdownBlock(text)}
     </details>`;
+  applyModelTone(text, readMessage(text), $('probeOut'));
 }
 $('probeGo').onclick = probe;
 $('probe').addEventListener('keydown', (e) => { if (e.key === 'Enter') probe(); });

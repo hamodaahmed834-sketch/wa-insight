@@ -59,7 +59,7 @@ const REFUSAL_TONES = ["محايد", "متضايق"];
 const WARM_TONES = ["دافي", "مرح", "محايد"];
 // A promise to be in touch later: «هكلمك بعدين»، «هكلمك بالليل»، «نتكلم بعدين»، «هبعتلك».
 const DEFER_RE = /(هكلمك|هكلمك|هكلمكوا|نتكلم|هبعتلك|هرد عليك|هرجعلك)/;
-const TONE_GUARD = { provocation: THREAT_TONES, betrayal: NOT_WARM, threat: THREAT_TONES,
+export const TONE_GUARD = { provocation: THREAT_TONES, betrayal: NOT_WARM, threat: THREAT_TONES,
                      neglect: NOT_WARM, reassurance: WARM_TONES, refusal: REFUSAL_TONES };
 
 export const NEGATORS = new Set(["مش", "ما", "لا", "بلاش", "مفيش", "ابدا", "ولا", "مب", "غير"]);
