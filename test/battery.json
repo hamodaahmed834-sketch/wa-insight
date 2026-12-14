@@ -1,0 +1,886 @@
+{
+"format": "wa-insight/battery/1",
+"count": 220,
+"items": [
+{
+"cat": "warm",
+"text": "انت حنين اوي"
+},
+{
+"cat": "warm",
+"text": "انت جميل والله"
+},
+{
+"cat": "warm",
+"text": "انتي طيبة اوي"
+},
+{
+"cat": "warm",
+"text": "وحشتني يا حبيبي"
+},
+{
+"cat": "warm",
+"text": "تصبح على خير يا قمر"
+},
+{
+"cat": "warm",
+"text": "ربنا يخليك ليا"
+},
+{
+"cat": "warm",
+"text": "انا مبسوط اني عرفتك"
+},
+{
+"cat": "warm",
+"text": "كلامك دافي اوي"
+},
+{
+"cat": "warm",
+"text": "قلبي معاك دايما"
+},
+{
+"cat": "warm",
+"text": "انت احلى حاجة حصلتلي"
+},
+{
+"cat": "warm",
+"text": "بحبك يا صاحبي"
+},
+{
+"cat": "warm",
+"text": "الله يسعدك"
+},
+{
+"cat": "warm",
+"text": "فرحان بيك اوي"
+},
+{
+"cat": "warm",
+"text": "انتي نور عيني"
+},
+{
+"cat": "warm",
+"text": "حبيبي انت"
+},
+{
+"cat": "warm",
+"text": "دانت اجدع واحد"
+},
+{
+"cat": "warm",
+"text": "طيبتك مش طبيعية"
+},
+{
+"cat": "warm",
+"text": "حنين زيك مفيش"
+},
+{
+"cat": "warm",
+"text": "شكرا على كل حاجة"
+},
+{
+"cat": "warm",
+"text": "انتي ست البنات"
+},
+{
+"cat": "playful",
+"text": "ههههه انت بتهزر"
+},
+{
+"cat": "playful",
+"text": "انت مجنون رسمي"
+},
+{
+"cat": "playful",
+"text": "لا بجد انت تضحك"
+},
+{
+"cat": "playful",
+"text": "ههههههه مش قادر"
+},
+{
+"cat": "playful",
+"text": "انت بتفهم في الهزار"
+},
+{
+"cat": "playful",
+"text": "جامد اوي يا عم"
+},
+{
+"cat": "playful",
+"text": "شكلنا هنضحك كتير"
+},
+{
+"cat": "playful",
+"text": "بتريق عليا يا واد"
+},
+{
+"cat": "playful",
+"text": "هههه ربنا يسامحك"
+},
+{
+"cat": "playful",
+"text": "انت حكاية"
+},
+{
+"cat": "playful",
+"text": "دانت نكته"
+},
+{
+"cat": "playful",
+"text": "ضحكتني والله"
+},
+{
+"cat": "playful",
+"text": "ههه انت بتقول ايه"
+},
+{
+"cat": "playful",
+"text": "انت مش طبيعي يا راجل"
+},
+{
+"cat": "playful",
+"text": "جامد يا معلم"
+},
+{
+"cat": "playful",
+"text": "ههههه خلاص كفاية"
+},
+{
+"cat": "playful",
+"text": "انت فاكهة اليوم"
+},
+{
+"cat": "playful",
+"text": "بتضحكني من قلبك"
+},
+{
+"cat": "playful",
+"text": "انت حبيبي بس مجنون"
+},
+{
+"cat": "playful",
+"text": "هههههه الله يسامحك"
+},
+{
+"cat": "annoyed",
+"text": "انت زعلان مني ليه"
+},
+{
+"cat": "annoyed",
+"text": "انا متضايق من كلامك"
+},
+{
+"cat": "annoyed",
+"text": "مش عاجبني اللي حصل"
+},
+{
+"cat": "annoyed",
+"text": "كلامك زعلني"
+},
+{
+"cat": "annoyed",
+"text": "ليه بتتكلم كده"
+},
+{
+"cat": "annoyed",
+"text": "مش حابب اسلوبك"
+},
+{
+"cat": "annoyed",
+"text": "انت بتزعلني علي طول"
+},
+{
+"cat": "annoyed",
+"text": "متضايق ومش عارف اقول"
+},
+{
+"cat": "annoyed",
+"text": "حاسس انك مش مهتم"
+},
+{
+"cat": "annoyed",
+"text": "كلامك وحش"
+},
+{
+"cat": "annoyed",
+"text": "انتي زعلانة مني"
+},
+{
+"cat": "annoyed",
+"text": "مش عاجبني ردك"
+},
+{
+"cat": "annoyed",
+"text": "انا مش مبسوط خالص"
+},
+{
+"cat": "annoyed",
+"text": "حاجة تزعل بجد"
+},
+{
+"cat": "annoyed",
+"text": "انت بتطنشني"
+},
+{
+"cat": "annoyed",
+"text": "مش حلو اللي عملته"
+},
+{
+"cat": "annoyed",
+"text": "انا زعلان ومش هتكلم"
+},
+{
+"cat": "annoyed",
+"text": "دايما بتتأخر"
+},
+{
+"cat": "annoyed",
+"text": "كلامك جرحني"
+},
+{
+"cat": "annoyed",
+"text": "انت مطنشني من امبارح"
+},
+{
+"cat": "angry",
+"text": "انا اتجننت منك"
+},
+{
+"cat": "angry",
+"text": "كفاية كلام فاضي"
+},
+{
+"cat": "angry",
+"text": "مش عايز اسمع حاجة"
+},
+{
+"cat": "angry",
+"text": "سيبني في حالي"
+},
+{
+"cat": "angry",
+"text": "انت بجد مستفز"
+},
+{
+"cat": "angry",
+"text": "بطل رغي"
+},
+{
+"cat": "angry",
+"text": "انا زهقت منك"
+},
+{
+"cat": "angry",
+"text": "مش هكلمك تاني"
+},
+{
+"cat": "angry",
+"text": "كلامك استفزني جدا"
+},
+{
+"cat": "angry",
+"text": "انت مش محترم"
+},
+{
+"cat": "angry",
+"text": "متكلمنيش تاني"
+},
+{
+"cat": "angry",
+"text": "انا غضبان اوي"
+},
+{
+"cat": "angry",
+"text": "بلاها خناقة"
+},
+{
+"cat": "angry",
+"text": "مش قادر اكمل"
+},
+{
+"cat": "angry",
+"text": "انت بتعمل كده ليه بجد"
+},
+{
+"cat": "angry",
+"text": "حرام عليك"
+},
+{
+"cat": "angry",
+"text": "انا مش طايق"
+},
+{
+"cat": "angry",
+"text": "كفاية بقى"
+},
+{
+"cat": "angry",
+"text": "ده كلام يزعل"
+},
+{
+"cat": "angry",
+"text": "انا هقفل"
+},
+{
+"cat": "sad",
+"text": "حاسس اني لوحدي"
+},
+{
+"cat": "sad",
+"text": "انا زعلان اوي النهاردة"
+},
+{
+"cat": "sad",
+"text": "قلبي مكسور"
+},
+{
+"cat": "sad",
+"text": "مفيش حاجة بتفرحني"
+},
+{
+"cat": "sad",
+"text": "حاسس اني تعبان نفسيا"
+},
+{
+"cat": "sad",
+"text": "مش عارف اكمل"
+},
+{
+"cat": "sad",
+"text": "الدنيا وحشة"
+},
+{
+"cat": "sad",
+"text": "انا حزين بجد"
+},
+{
+"cat": "sad",
+"text": "حاسس اني مش مهم"
+},
+{
+"cat": "sad",
+"text": "مفيش حد فاهمني"
+},
+{
+"cat": "sad",
+"text": "تعبان ومش قادر"
+},
+{
+"cat": "sad",
+"text": "حاسس بضيق"
+},
+{
+"cat": "sad",
+"text": "مش عارف ليه زعلان"
+},
+{
+"cat": "sad",
+"text": "حياتي مملة"
+},
+{
+"cat": "sad",
+"text": "حاسس اني فاضي"
+},
+{
+"cat": "sad",
+"text": "مش عايز اتكلم"
+},
+{
+"cat": "sad",
+"text": "انا تعبان اوي"
+},
+{
+"cat": "sad",
+"text": "قلبي وجعني"
+},
+{
+"cat": "sad",
+"text": "حاسس اني مخنوق"
+},
+{
+"cat": "sad",
+"text": "انا مش مبسوط بحياتي"
+},
+{
+"cat": "anxious",
+"text": "انا قلقان اوي"
+},
+{
+"cat": "anxious",
+"text": "خايف من بكره"
+},
+{
+"cat": "anxious",
+"text": "حاسس ان فيه حاجة هتحصل"
+},
+{
+"cat": "anxious",
+"text": "مش مطمن"
+},
+{
+"cat": "anxious",
+"text": "قلبي بيدق بسرعة"
+},
+{
+"cat": "anxious",
+"text": "متوتر جدا"
+},
+{
+"cat": "anxious",
+"text": "خايف اقولك"
+},
+{
+"cat": "anxious",
+"text": "مش عارف اعمل ايه"
+},
+{
+"cat": "anxious",
+"text": "حاسس اني مش مرتاح"
+},
+{
+"cat": "anxious",
+"text": "قلقان على الشغل"
+},
+{
+"cat": "anxious",
+"text": "خايف حد يزعل مني"
+},
+{
+"cat": "anxious",
+"text": "مش عارف النتيجة هتكون ايه"
+},
+{
+"cat": "anxious",
+"text": "متوتر من الامتحان"
+},
+{
+"cat": "anxious",
+"text": "خايف اتأخر"
+},
+{
+"cat": "anxious",
+"text": "حاسس ان فيه حاجة غلط"
+},
+{
+"cat": "anxious",
+"text": "قلقان من رد فعلك"
+},
+{
+"cat": "anxious",
+"text": "مش مرتاح نفسي"
+},
+{
+"cat": "anxious",
+"text": "خايف اخسرك"
+},
+{
+"cat": "anxious",
+"text": "متوتر ومش قادر انام"
+},
+{
+"cat": "anxious",
+"text": "قلقان جدا النهاردة"
+},
+{
+"cat": "neutral",
+"text": "تمام"
+},
+{
+"cat": "neutral",
+"text": "ماشي"
+},
+{
+"cat": "neutral",
+"text": "هوصل بعد شوية"
+},
+{
+"cat": "neutral",
+"text": "الاجتماع الساعة كام"
+},
+{
+"cat": "neutral",
+"text": "ابعتلي العنوان"
+},
+{
+"cat": "neutral",
+"text": "هنقابل فين"
+},
+{
+"cat": "neutral",
+"text": "انا في البيت"
+},
+{
+"cat": "neutral",
+"text": "الاكل جاهز"
+},
+{
+"cat": "neutral",
+"text": "الشغل خلص"
+},
+{
+"cat": "neutral",
+"text": "هجهز واجي"
+},
+{
+"cat": "neutral",
+"text": "الملف على الديسك"
+},
+{
+"cat": "neutral",
+"text": "هكلمك بعدين"
+},
+{
+"cat": "neutral",
+"text": "تمام كده"
+},
+{
+"cat": "neutral",
+"text": "ماشي يا صاحبي"
+},
+{
+"cat": "neutral",
+"text": "استنى شوية"
+},
+{
+"cat": "neutral",
+"text": "انا في الطريق"
+},
+{
+"cat": "neutral",
+"text": "العربية بره"
+},
+{
+"cat": "neutral",
+"text": "هبعتلك اللينك"
+},
+{
+"cat": "neutral",
+"text": "الميعاد اتأجل"
+},
+{
+"cat": "neutral",
+"text": "خلصنا الشغل"
+},
+{
+"cat": "question",
+"text": "انت فين"
+},
+{
+"cat": "question",
+"text": "هتيجي امتى"
+},
+{
+"cat": "question",
+"text": "بكام ده"
+},
+{
+"cat": "question",
+"text": "ليه مش بترد"
+},
+{
+"cat": "question",
+"text": "ازاي عملت كده"
+},
+{
+"cat": "question",
+"text": "هو انت فين دلوقتي"
+},
+{
+"cat": "question",
+"text": "امتى هنقابل"
+},
+{
+"cat": "question",
+"text": "عايز ايه"
+},
+{
+"cat": "question",
+"text": "ممكن اسألك حاجة"
+},
+{
+"cat": "question",
+"text": "انت شوفت الرسالة"
+},
+{
+"cat": "question",
+"text": "فين المكان"
+},
+{
+"cat": "question",
+"text": "هو ده صح"
+},
+{
+"cat": "question",
+"text": "ممكن تساعدني"
+},
+{
+"cat": "question",
+"text": "انت فاضي بكرة"
+},
+{
+"cat": "question",
+"text": "ايه الاخبار"
+},
+{
+"cat": "question",
+"text": "هتيجي معايا"
+},
+{
+"cat": "question",
+"text": "انت موافق"
+},
+{
+"cat": "question",
+"text": "هو ده اللي قصدك"
+},
+{
+"cat": "question",
+"text": "امتى هتوصل"
+},
+{
+"cat": "question",
+"text": "ليه زعلان"
+},
+{
+"cat": "complaint",
+"text": "الاوردر وصل ناقص"
+},
+{
+"cat": "complaint",
+"text": "المنتج بايظ"
+},
+{
+"cat": "complaint",
+"text": "العلبة كانت مفتوحة"
+},
+{
+"cat": "complaint",
+"text": "المندوب اتأخر ساعة"
+},
+{
+"cat": "complaint",
+"text": "الطلب مش زي الصورة"
+},
+{
+"cat": "complaint",
+"text": "دفعت زيادة"
+},
+{
+"cat": "complaint",
+"text": "الخدمة سيئة"
+},
+{
+"cat": "complaint",
+"text": "مفيش رد من امبارح"
+},
+{
+"cat": "complaint",
+"text": "الطلب اتلغى من غير سبب"
+},
+{
+"cat": "complaint",
+"text": "وصلت حاجة تانية خالص"
+},
+{
+"cat": "complaint",
+"text": "المقاس غلط"
+},
+{
+"cat": "complaint",
+"text": "الجودة ضعيفة"
+},
+{
+"cat": "complaint",
+"text": "الفاتورة فيها خطأ"
+},
+{
+"cat": "complaint",
+"text": "الشحن اتأخر اسبوع"
+},
+{
+"cat": "complaint",
+"text": "المنتج مكسور"
+},
+{
+"cat": "complaint",
+"text": "مفيش متابعة"
+},
+{
+"cat": "complaint",
+"text": "الاوردر ناقص قطعة"
+},
+{
+"cat": "complaint",
+"text": "اتصلت ومحدش رد"
+},
+{
+"cat": "complaint",
+"text": "الفلوس اتخصمت مرتين"
+},
+{
+"cat": "complaint",
+"text": "الطلب لسه مجاش"
+},
+{
+"cat": "sarcasm",
+"text": "ايوة اكيد انت شاطر اوي"
+},
+{
+"cat": "sarcasm",
+"text": "طبعا انت دايما صح"
+},
+{
+"cat": "sarcasm",
+"text": "تسلم يا حبيبي انت مشغول اوي"
+},
+{
+"cat": "sarcasm",
+"text": "اكيد انت فاضي طول اليوم"
+},
+{
+"cat": "sarcasm",
+"text": "شكرا يا جميل على ردك السريع"
+},
+{
+"cat": "sarcasm",
+"text": "انت بتهتم بيا اوي بجد"
+},
+{
+"cat": "sarcasm",
+"text": "طبعا هتيجي في وقتك"
+},
+{
+"cat": "sarcasm",
+"text": "اكيد هتساعدني زي كل مرة"
+},
+{
+"cat": "sarcasm",
+"text": "انت دايما فاكرني"
+},
+{
+"cat": "sarcasm",
+"text": "تسلم على الكلام الحلو ده"
+},
+{
+"cat": "sarcasm",
+"text": "اكيد انت مش غلطان خالص"
+},
+{
+"cat": "sarcasm",
+"text": "طبعا كلامك صح دايما"
+},
+{
+"cat": "sarcasm",
+"text": "شكرا على الاهتمام الكبير ده"
+},
+{
+"cat": "sarcasm",
+"text": "انت بتحب تساعد الناس اوي"
+},
+{
+"cat": "sarcasm",
+"text": "اكيد انت مبسوط دلوقتي"
+},
+{
+"cat": "sarcasm",
+"text": "طبعا هتسمع كلامي"
+},
+{
+"cat": "sarcasm",
+"text": "انت دايما موجود لما احتاجك"
+},
+{
+"cat": "sarcasm",
+"text": "اكيد مش هتتأخر زي كل مرة"
+},
+{
+"cat": "sarcasm",
+"text": "تسلم يا طيب على الرد"
+},
+{
+"cat": "sarcasm",
+"text": "اكيد انت فاهم كل حاجة"
+},
+{
+"cat": "negation",
+"text": "مش زعلان خالص"
+},
+{
+"cat": "negation",
+"text": "انا مش متضايق"
+},
+{
+"cat": "negation",
+"text": "مش عايز حد يزعل"
+},
+{
+"cat": "negation",
+"text": "مش محتاج مساعدة"
+},
+{
+"cat": "negation",
+"text": "مش فاضي دلوقتي"
+},
+{
+"cat": "negation",
+"text": "مفيش مشكلة"
+},
+{
+"cat": "negation",
+"text": "مش هتأخر"
+},
+{
+"cat": "negation",
+"text": "مش قلقان"
+},
+{
+"cat": "negation",
+"text": "مش زعلانه بس كلامك تعبني"
+},
+{
+"cat": "negation",
+"text": "مش مبسوط اوي بس تمام"
+},
+{
+"cat": "negation",
+"text": "مش هزعل منك"
+},
+{
+"cat": "negation",
+"text": "مش بزعل بسهولة"
+},
+{
+"cat": "negation",
+"text": "مش خايف"
+},
+{
+"cat": "negation",
+"text": "مش تعبان"
+},
+{
+"cat": "negation",
+"text": "مش هسيبك"
+},
+{
+"cat": "negation",
+"text": "مش قصدى"
+},
+{
+"cat": "negation",
+"text": "مش غضبان عليك"
+},
+{
+"cat": "negation",
+"text": "مش حزين"
+},
+{
+"cat": "negation",
+"text": "مش متوتر"
+},
+{
+"cat": "negation",
+"text": "مش هتكلم تاني"
+}
+]
+}

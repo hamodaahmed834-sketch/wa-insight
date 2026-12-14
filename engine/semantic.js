@@ -163,3 +163,55 @@ export function scoreCentroids(model, tokens, centroids) {
   }
   return out;
 }
+
+// The seed list is a starting point, not the vocabulary: every seed pulls in the
+// words that sit closest to it in the corpus, so a word I never typed scores
+// through the company it keeps. Weights are the measured similarity, and the
+// expansion is recomputed from data on load, not edited by hand.
+export function expandSeeds(model, seeds = SEEDS, k = 8, minSim = 0.45) {
+  const out = {};
+  for (const [label, list] of Object.entries(seeds)) {
+    const entries = [];
+    const seen = new Set();
+    for (const seed of list) {
+      const sv = vectorOf(model, seed);
+      if (!sv) continue;
+      if (!seen.has(seed)) { seen.add(seed); entries.push({ word: seed, weight: 1, via: null }); }
+      const scores = [];
+      for (let i = 0; i < model.vocab.length; i++) {
+        const w = model.vocab[i];
+        if (w === seed || seen.has(w)) continue;
+        const v = norm(vectorAt(model, i));
+        const sim = dot(v, sv.vec);
+        if (sim >= minSim) scores.push({ word: w, sim });
+      }
+      scores.sort((a, b) => b.sim - a.sim);
+      for (const { word, sim } of scores.slice(0, k)) {
+        if (seen.has(word)) continue;
+        seen.add(word);
+        entries.push({ word, weight: sim * 0.9, via: seed });
+      }
+    }
+    out[label] = entries;
+  }
+  return out;
+}
+
+export function scoreExpanded(model, tokens, expanded) {
+  const out = {};
+  for (const [label, entries] of Object.entries(expanded)) {
+    let best = { score: 0, word: null, seed: null, via: null };
+    for (const t of tokens) {
+      const tv = vectorOf(model, t);
+      if (!tv) continue;
+      for (const e of entries) {
+        const ev = vectorOf(model, e.word);
+        if (!ev) continue;
+        const s = dot(tv.vec, ev.vec) * e.weight;
+        if (s > best.score) best = { score: s, word: t, seed: e.word, via: e.via };
+      }
+    }
+    out[label] = best;
+  }
+  return out;
+}
