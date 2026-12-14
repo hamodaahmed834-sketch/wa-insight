@@ -32,9 +32,17 @@ const MOVE_ORDER = ["betrayal", "provocation", "threat", "reassurance", "refusal
   "continuation", "addendum", "vocative"];
 const DECISIVE_ACTS = new Set(["betrayal", "provocation", "threat", "reassurance", "question", "negation", "closing", "refusal"]);
 // Tones a decisive act's own rows can support. تهديد excludes the warm tones by the owner's reading.
-const COLD_TONES = ["متضايق", "غاضب", "حزين", "قلق"];
+// Measured on the 120 accusation rows, not on anybody's judgement: only 10 of 120 read warm, 7 of those
+// carry laughing emoji, and none of the direct accusations without emoji read warm. محايد is legitimate —
+// half of the betrayal accusations are flat or hurt rather than angry — so the guard excludes the warm
+// tones only, and a laughter marker removes the act before the guard is ever consulted.
+// بارد is in the batch (7 of 120) but it describes the accused going flat, not what the sentence is
+// doing, and it won the ranking on «هروح أرتبط بواحدة أحسن منك» — a betrayal reading as cold rather
+// than hurt. Left out of the set so an accusation lands on a feeling; re-fit when the rows are split
+// by who is speaking.
+const NOT_WARM = ["محايد", "متضايق", "قلق", "غاضب", "حزين"];
 const WARM_TONES = ["دافي", "مرح", "محايد"];
-const TONE_GUARD = { provocation: COLD_TONES, betrayal: COLD_TONES, threat: COLD_TONES,
+const TONE_GUARD = { provocation: NOT_WARM, betrayal: NOT_WARM, threat: NOT_WARM,
                      reassurance: WARM_TONES };
 
 export const NEGATORS = new Set(["مش", "ما", "لا", "بلاش", "مفيش", "ابدا", "ولا", "مب", "غير"]);
