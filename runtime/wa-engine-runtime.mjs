@@ -995,12 +995,13 @@ export class Engine {
           // fires through the joke is the precedence bug again in a new place. The wish is the one family
           // that also wins over a cold reading it disagrees with — "I wish I never saw you again" is hostile
           // even when the model had already settled on sad.
-          if (!HUMOUR_MARK_RE.test(tA)) {
-            if (WISH_SHAPE.test(tA)) { choice = "غاضب"; toneGuarded = true; shapeTone = true; }
-            else if (!["بارد", "متضايق", "غاضب", "حزين"].includes(choice)) {
-              if (EXIT_SHAPE.test(tA)) { choice = "متضايق"; toneGuarded = true; shapeTone = true; }
-              else if (WORRY_SHAPE.test(tA)) { choice = "حزين"; toneGuarded = true; shapeTone = true; }
-            }
+          // Order, decided and written down: the death wish beats the laughter guard, and the laughter guard
+          // beats every other shape. An emoji makes «مطرود يابني» banter; it does not make a death wish banter,
+          // because harm with a smile in it is still harm and the card has to show the warning, not the joke.
+          if (WISH_SHAPE.test(tA)) { choice = "غاضب"; toneGuarded = true; shapeTone = true; }
+          else if (!HUMOUR_MARK_RE.test(tA) && !["بارد", "متضايق", "غاضب", "حزين"].includes(choice)) {
+            if (EXIT_SHAPE.test(tA)) { choice = "متضايق"; toneGuarded = true; shapeTone = true; }
+            else if (WORRY_SHAPE.test(tA)) { choice = "حزين"; toneGuarded = true; shapeTone = true; }
           }
           if (["بارد", "متضايق", "غاضب", "حزين", "قلق"].includes(choice)
               && !shapeTone
