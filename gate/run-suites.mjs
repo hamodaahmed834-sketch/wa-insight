@@ -228,7 +228,41 @@ function examGate() {
 const exam = examGate();
 if (!exam.ok) { console.log('  ← HELD-OUT EXAM BELOW ITS FLOOR'); bad += 10; }
 
-// 9. rule_error must be null everywhere: a non-null value means a tone rule threw in production.
+
+// 9. the hard-suite exam: 150 rows held out of the 300-row hard suite, balanced across families, with an
+// `acceptable` column that lists every tone that counts as right. Scored on the single sentence only, which
+// is what the product does (the page takes one message). Never share this file or its sentences.
+// Floor is the number measured on the build that shipped: 64/150.
+function hardExamGate() {
+  const file = '/downloads/hard-suite-exam-46d913fc.csv';
+  let raw;
+  try { raw = fs.readFileSync(file, 'utf8').trim().split('\n'); }
+  catch (e) { console.log('HARDEXAM MISSING'); return { ok: true }; }
+  const head = parseCsvLine(raw[0]).map((h) => h.trim());
+  const ix = (n) => head.indexOf(n);
+  let ok = 0, total = 0;
+  const byFam = {};
+  for (const ln of raw.slice(1)) {
+    if (!ln.trim()) continue;
+    const p = parseCsvLine(ln);
+    const c = card(eng.classify(p[ix('text')]));
+    const acc = (p[ix('acceptable')] || p[ix('expected_tone')] || '').split(/[\/|]/).map((t) => t.trim()).filter(Boolean);
+    const good = acc.includes(c.tone);
+    total++;
+    if (good) ok++;
+    const fam = p[ix('family')] || '?';
+    byFam[fam] = byFam[fam] || { ok: 0, n: 0 };
+    byFam[fam].n++;
+    if (good) byFam[fam].ok++;
+  }
+  console.log(`HARDEXAM ${ok}/${total} (floor 64)`);
+  for (const f of Object.keys(byFam).sort()) console.log(`    ${f}: ${byFam[f].ok}/${byFam[f].n}`);
+  return { ok: ok >= 64, ok_n: ok, total };
+}
+const hard = hardExamGate();
+if (!hard.ok) { console.log('  ← HARD-SUITE EXAM BELOW ITS FLOOR (64/150)'); bad += 10; }
+
+// 10. rule_error must be null everywhere: a non-null value means a tone rule threw in production.
 const all = [...harm.map(r => r.text), ...admin.map(l => l.split(',')[1]), ...ord.map(l => l.split(',')[1])];
 const thrown = all.filter(s => { const c = card(eng.classify(s)); return c.ruleError !== null && c.ruleError !== undefined; });
 console.log(`RULE_ERROR non-null ${thrown.length}/${all.length}`);
