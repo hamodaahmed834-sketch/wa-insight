@@ -740,8 +740,14 @@ export class Engine {
         // «هكسر البيضه» was landing in مرح after the object test: the false threat went and the joke guard
         // then invented a joke. A harm verb pointed at a thing is a figure of speech about that thing, so
         // it reads neutral and the mood stops there.
+        // An explicit humour cue wins over the object path. «هكسر البيضه من الضحك» was reading محايد
+        // after the object test: the false threat went, and with it the joke that was actually there.
+        // «هقتلك من الضحك» never moved because the marker path fired before the object path could
+        // decide, so this only restores the tie the object rule broke. Narrow on purpose: the cue has
+        // to be in the sentence, and the harm has to have stood down for an object, not a person.
         if (harmStoodDown) {
-          choice = "محايد"; toneGuarded = true;
+          choice = /(من الضحك|هزار|بهزر|بهرز|بمزح|بمزاح|😂|🤣|😹|😆)/.test(text || "") ? "مرح" : "محايد";
+          toneGuarded = true;
         }
         // The temporal frame is a prior, not a suppression. It was written to stop a refused joke falling
         // into a cold mood, and as written it overrode the content: nine sentences on the same frames with
@@ -754,6 +760,15 @@ export class Engine {
           const pJoke = (probs2 && probs2["مرح"]) || 0;
           choice = pJoke >= 0.5 ? "دافي" : "محايد";
           toneGuarded = true;
+        }
+        // A request on a temporal frame carries no mood. «بعد ما تخلص كلمني» and «قبل ما تنام قولي»
+        // were طلب — محايد on the build before the frame became a prior, and came back sad and annoyed
+        // once the content got its vote: scheduling a request has no feeling in it, so where the act is
+        // a request the frame still wins. This is the one place the prior is not overridden, and it is
+        // narrow on purpose — it needs both the frame and the request act, and it changes the mood only.
+        if (/(كل|لحد|بعد|قبل|وقت)\s*ما/.test(text || "") && (decisive === "request" || acts.includes("request"))
+            && !acts.some((a) => a === "threat" || a === "disrespect" || a === "betrayal")) {
+          choice = "محايد"; toneGuarded = true;
         }
         if (greeting && !hostile) { choice = "دافي"; toneGuarded = true; }
         // Laughter forces the reading. Measured on the shipped build: the layer produced مرح on 2 of the
