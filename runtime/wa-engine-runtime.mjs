@@ -656,6 +656,12 @@ export class Engine {
         if (/(لحد|بعد|قبل|كل|وقت)\s*ما/.test(text || "")) {
           acts = acts.filter((a) => a !== "negation");
         }
+        // «ولا» is the conjunction "or", not a negation: «خلصت ولا لسه؟» was carrying a negation act from it,
+        // which marked the sentence hostile and blocked the greeting rule, so a plain question read as anger.
+        // Only removed when no real negator is in the sentence.
+        if (/(^|\s)ولا(\s|$)/.test(text || "") && !/(^|\s)(مش|ما|مب|مبت|مفيش)(\s|$)/.test(text || "")) {
+          acts = acts.filter((a) => a !== "negation");
+        }
         const greeting = isGreeting(clean(text));
         const hostile = acts.some((a) => a === "threat" || a === "refusal" || a === "negation");
         // Specific beats generic. نفي is a property of the sentence; طمأنة is what it is doing, and the
