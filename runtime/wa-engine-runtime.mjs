@@ -113,13 +113,13 @@ import { loadLayer, composeTextFull, supports, isGreeting, ACT_AR, arDigits } fr
 // The admin and complaint acts are doings, not grammar: an expulsion or a complaint is what the message is
 // doing, so it belongs in the headline. They were added to the acts but not to this list, which is why the
 // same act showed a title when a shape produced it and no title when the lexicon did.
-const MEANINGFUL_ACTS = new Set(["betrayal", "disrespect", "neglect", "provocation", "threat", "wish_harm", "reassurance",
+const MEANINGFUL_ACTS = new Set(["betrayal", "disrespect", "neglect", "provocation", "threat", "wish_harm", "warning", "reassurance",
   "refusal", "request", "question", "closing", "surrender",
   ]);
 const SYNTACTIC_ACTS = new Set(["negation", "emphasis", "addendum", "continuation", "reason",
   "softener", "surprise", "vocative"]);
-const MOVE_ORDER = ["betrayal", "disrespect", "neglect", "provocation", "threat", "wish_harm", "reassurance", "refusal", "question",
-  "closing", "surrender", "request", "negation", "emphasis", "softener", "surprise", "reason",
+const MOVE_ORDER = ["betrayal", "disrespect", "neglect", "provocation", "threat", "wish_harm", "warning", "reassurance", "refusal", "question",
+  "closing", "surrender", "request", "reminder", "thanks", "welcome", "negation", "emphasis", "softener", "surprise", "reason",
   "continuation", "addendum", "vocative"];
 const DECISIVE_ACTS = new Set(["betrayal", "disrespect", "neglect", "provocation", "threat", "wish_harm", "reassurance", "question", "negation", "closing", "refusal"]);
 // Tones a decisive act's own rows can support. تهديد excludes the warm tones by the owner's reading.
@@ -993,6 +993,19 @@ export class Engine {
           // A fault attributed to the person: «انت X»، «شكلك X»، «قليل X». Bare words are NOT this shape —
           // «عبيط» and «مجنون» and «خول» are banter between friends at 0-50% cold in the corpus, and the
           // whole point of the shape is that it needs a person and a predicate, not a word.
+          // Four acts the engine was reading correctly and not naming. A group admin writes «شكرا يا شباب»
+          // and «نورت الجروب» all day, and the card came back with a feeling and no doing — the most common
+          // thing in a WhatsApp group carried no act at all. The words are unambiguous, so the shape is the
+          // word: no model needed, and no risk of the model's mood being replaced.
+          const THANKS_SHAPE = /(شكرا|شكرًا|شكراً|متشكر|مشكور|تسلم|تسلمي|تسلموا|يسلمو|ربنا يكرمك|ربنا يكرمكم|جزاك الله|جزاكم الله)/;
+          const WELCOME_SHAPE = /(اهلا بيك|أهلا بيك|اهلا بيكم|أهلا وسهلا|اهلا وسهلا|نورت|نورتوا|منور|منورين|يا هلا|حمدلله علي السلامه|حمد لله علي السلامة)/;
+          // A group notice is a reminder, not a request: «الجروب هيتقفل شويه» was landing with no act because
+          // nothing in the lexicon says "this is an announcement".
+          const REMINDER_SHAPE = /(الجروب|الجروپ|القروب|الجروب ده|المجموعه)\s*(هيتقفل|هيقفل|هيتشال|هيتوقف|هيتقفل شويه|هيتمسح)/;
+          // «بلاش» before something the group is tired of is a prohibition, not a polite request. «بلاش تكرار
+          // الموضوع ده» was headlined طلب, which claims he is asking for something when he is telling them to
+          // stop. A prohibition is cold by nature, so the mood follows the act.
+          const WARNING_SHAPE = /(بلاش|بلاشي)\s+(\S+\s+){0,2}(تكرار|تكرر|تعيد|تعود|تعمل كده|الكلام ده|الموضوع ده|كده)|(مش|ما)\s*(عايز|عاوز)\s*(اشوف|أشوف|تشوف|أشوف)\s+(\S+\s+){0,2}(الكلام ده|ده تاني|كده تاني|الموضوع ده)/;
           const DEFECT_SHAPE = /(انت|انتي|انتم|شكلك|شكلها)\s+(\S+\s+){0,2}(حيوان|غبي|فاشل|حقير|تافه|رخيص|وسخ|قذر|ولا\s+حاجه|قليل|هايف|سافل)|قليل\s+(ال)?(اصل|ذوق|تربيه|نفس)|ابن\s+(ال)?(كلب|متناكه|صايعه)|شكلك\s+(رخيص|وحش|غبي)/;
           // Passive harm aimed at the listener. «هيتكسر عضمك» read دافي on the shipped build: a threat in the
           // passive voice, where the doer is unnamed and the object belongs to the person being threatened.
@@ -1076,6 +1089,25 @@ export class Engine {
             || /(قولت|قلت|قال|قالت|قالي|قاللي|قاله|بيقول|بتقول)\S*\s+(ان|انه|اني|انك|انها|انهم)/.test(tA);
           const NEGATED_DEFECT = /(مش|ما|مب)\s+\S{0,8}\s*(قليل|غبي|فاشل|حقير|تافه|رخيص|وسخ)/.test(tA);
           const AFFECTION_MARK = /(بحبك|بحبها|بحبه|حبيبي|حبيبتي|يا\s*صاحبي|يا\s*غالي|بحبكم)/.test(tA);
+          // The four naming shapes run before the harm shapes: none of them can be a threat or a wish, and
+          // putting them first keeps a thank-you containing «تسلم» from being read as anything else.
+          if (WARNING_SHAPE.test(tA)) {
+            // Not a refusal either: a refusal turns down a request that was made, and a prohibition is
+            // telling the group to stop. «انا مش عايز اشوف الكلام ده تاني» headlined رفض — the weaker claim.
+            acts = acts.filter((a) => a !== "request" && a !== "refusal");
+            shapeAct("warning");
+            // The headline follows the prohibition even when the layer had already put a stronger-sounding act
+            // in front of it: a refusal is the weaker claim here and it was winning the order.
+            moveAct = "warning"; move = ACT_AR["warning"] || "تحذير";
+            choice = ((probs2 && probs2["غاضب"]) || 0) > ((probs2 && probs2["بارد"]) || 0) ? "غاضب" : "بارد";
+            toneGuarded = true; shapeTone = true;
+          } else if (THANKS_SHAPE.test(tA)) {
+            shapeAct("thanks");
+          } else if (WELCOME_SHAPE.test(tA)) {
+            shapeAct("welcome");
+          } else if (REMINDER_SHAPE.test(tA)) {
+            shapeAct("reminder");
+          }
           if (WISH_SHAPE.test(tA)) {
             choice = "غاضب"; toneGuarded = true; shapeTone = true;
             // A wish is not a threat and not a request: a threat promises harm the speaker will do, a wish
