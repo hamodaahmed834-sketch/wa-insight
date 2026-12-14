@@ -24,7 +24,7 @@ const STRETCH_RE = /(.)\1{1,}/g;
 const STRETCHED_RE = /(.)\1{2,}/;
 const LETTER_TEST = /\p{L}/u;
 const WS_RE = /[ \t]+/g;
-import { loadLayer, composeTextFull, supports } from "./acts_runtime.mjs";
+import { loadLayer, composeTextFull, supports, isGreeting, ACT_AR, arDigits } from "./acts_runtime.mjs";
 
 export const NEGATORS = new Set(["مش", "ما", "لا", "بلاش", "مفيش", "ابدا", "ولا", "مب", "غير"]);
 
@@ -446,17 +446,30 @@ export class Engine {
     const flagWords = {}; for (const k of flags) flagWords[k] = lex[k].slice(0, 6);
     // The reading the panel shows is the subword layer's, so the withholding test runs on that one.
     let toneReported = null, unresolvedReason = null, unresolved = null;
+    // Two exemptions, both of them repairs to defects found on his own sentences:
+    //  - a greeting or vocative carries its warmth lexically, so no act table may withhold it;
+    //  - a message with no act at all has nothing that contradicts its reading, so it reports.
     if (this.actsLayer && this.m.supervised && this.m.supervised.models
-        && this.m.supervised.models.tone_subword && acts.length) {
+        && this.m.supervised.models.tone_subword) {
       try {
         const toks2 = tokenize(text).match;
         const [lab2] = this.nbMulti(this.m.supervised.models.tone_subword, subwordTokens(toks2));
-        const v = supports(lab2, acts, this.actsLayer.actTone, this.actsLayer.actToneBase);
-        if (!v.supported && v.evidence) {
+        const greeting = isGreeting(clean(text));
+        // A greeting is warm in the words themselves; the tone model is trained on the corpus, where
+        // «اهلا» alone is short enough that the reading wanders. Nothing hostile in the same message
+        // and it reads دافي, which is what the words mean.
+        const hostile = acts.some((a) => a === "threat" || a === "refusal" || a === "negation");
+        if (greeting && !hostile) { toneReported = "دافي"; }
+        const v = (acts.length && !greeting)
+          ? supports(lab2, acts, this.actsLayer.actTone, this.actsLayer.actToneBase)
+          : { supported: true, evidence: null };
+        if (toneReported) { /* greeting rule already settled the reading */ }
+        else if (!v.supported && v.evidence) {
           unresolved = v.evidence;
-          unresolvedReason = "الحركة دي «" + v.evidence.act + "»، ومزاجها مش بيتحدد من الكلام لوحده: "
-            + v.evidence.act + " بتيجي " + v.evidence.top_tone + " " + v.evidence.top_share + "% من "
-            + v.evidence.n + " صف، ومعاها " + lab2 + " " + v.evidence.reading_share + "% بس";
+          const actAr = ACT_AR[v.evidence.act] || v.evidence.act;
+          unresolvedReason = "الحركة دي «" + actAr + "»، ومزاجها مش بيتحدد من الكلام لوحده: "
+            + actAr + " بتيجي " + v.evidence.top_tone + " " + arDigits(v.evidence.top_share) + "٪ من "
+            + arDigits(v.evidence.n) + " صف، ومعاها " + lab2 + " " + arDigits(v.evidence.reading_share) + "٪ بس";
         } else {
           toneReported = lab2;
         }

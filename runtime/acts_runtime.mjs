@@ -343,6 +343,21 @@ export function detectNegationScope(text) {
 // Two independent tests. Decisive acts (provocation, reassurance) must produce the reading at least
 // as often as the pool does; every other act uses the looser bar that was measured on the frozen 300.
 const DECISIVE = new Set(["provocation", "reassurance"]);
+// Arabic act names for the panel: the page must print one line of Arabic, never a Latin act key.
+export const ACT_AR = {
+  request: "طلب", vocative: "نداء", negation: "نفي", refusal: "رفض", emphasis: "توكيد",
+  reason: "سبب", softener: "تلطيف", continuation: "استكمال", addendum: "إضافة", question: "سؤال",
+  surrender: "استسلام", threat: "تهديد", closing: "ختام", provocation: "استفزاز",
+  surprise: "مفاجأة", reassurance: "طمأنة",
+};
+export function arDigits(n) {
+  return String(n).replace(/[0-9]/g, (d) => "٠١٢٣٤٥٦٧٨٩"[+d]);
+}
+// A greeting or vocative carries its warmth in the words themselves. «ازيك عامل ايه» has nothing
+// after it to decide anything, so no act table may withhold its reading.
+const GREET_RE = /(ازيك|إزيك|ايزك|اهلا|أهلا|اهلاً|هلا|هاي|هالو|صباح الخير|صباح الفل|صباح النور|صباحو|مساء الخير|مساء الفل|مساء النور|السلام عليكم|سلام عليكم|وحشتني|وحشني|وحشتنى|عامل ايه|عامله ايه|عاملة ايه|اخبارك|أخبارك|ازاي حالك|إزاي حالك|نورت|منور)/;
+export function isGreeting(text) { return GREET_RE.test(String(text || "")); }
+
 
 export function supports(reading, acts, table, base, maxLift = 0.95, minTopShare = 30, minN = 20) {
   const evidence = [];

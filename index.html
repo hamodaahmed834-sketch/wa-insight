@@ -6165,7 +6165,7 @@ function verdictBlock(text) {
   const unresolvedAr = (() => {
     if (!withheld) return null;
     const raw = r.unresolved_reason || '';
-    if (raw && !/[A-Za-z]{2,}/.test(raw)) return raw;
+    if (raw) return raw;  // the layer now ships this line in Arabic with Arabic-Indic digits: print it verbatim
     return actWordAr ? `الحركة دي «${actWordAr}»، ومزاجها مش بيتحدد من الكلام لوحده` : 'الحركة اللي في الجملة مش بتدعم نبرة واحدة، فمش بنسمي مود.';
   })();
   const reason = unresolvedAr ? unresolvedAr : arabicActEffects.length
