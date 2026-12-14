@@ -111,6 +111,7 @@
   <section id="tab-report">
   <section id="trainCard" class="card hidden">
     <h2>التدريب — بيشتغل لوحده</h2>
+    <p class="note" id="trainNote"></p>
     <details class="note"><summary>؟</summary>بيبدأ أول ما المحادثات تتفتح. مفيش زرار: الدورة، والخسارة، وF1 على رسايل مش في التدريب، كلها بتتحرك هنا.</details>
     <div id="trainRows"></div>
     <div id="trainFinal"></div>
@@ -5340,7 +5341,7 @@ async function autoTrain() {
   const weights = classWeights(trainRows);
   const EPOCHS = 6;
   $('trainRows').innerHTML = '';
-  $('trainNote').textContent = `${ar(rows.length)} رسالة من ${ar(privateChats.length)} محادثة · ${ar(trainRows.length)} تدريب و${ar(testRows.length)} اختبار من محادثات ما اتدربتش.`;
+  setNote(`${ar(rows.length)} رسالة من ${ar(privateChats.length)} محادثة · ${ar(trainRows.length)} تدريب و${ar(testRows.length)} اختبار من محادثات ما اتدربتش.`);
 
   for (let e = 0; e < EPOCHS; e++) {
     await new Promise((r) => setTimeout(r, 0));
@@ -5794,6 +5795,8 @@ async function clearCheckpoint() {
 }
 
 
+function setNote(v) { const el = $('trainNote'); if (el) el.textContent = v; }
+
 async function trainOnMatrix() {
   let m = null;
   try {
@@ -5823,7 +5826,7 @@ async function trainOnMatrix() {
 
   if (sameRun && ckpt.finished) {
     // finished before this visit: show what it produced, do not retrain
-    $('trainNote').textContent = `${ar(parsed.length)} صف من ${ar(BAKED.chats.length)} محادثة · التدريب خلص قبل كده (${esc(ckpt.savedAt || '')}) والأرقام دي هي اللي طلعت.`;
+    setNote(`${ar(parsed.length)} صف من ${ar(BAKED.chats.length)} محادثة · التدريب خلص قبل كده (${esc(ckpt.savedAt || '')}) والأرقام دي هي اللي طلعت.`);
     $('trainRows').innerHTML = ckpt.history.map((h, i) => `<div class="stage done"><span class="nm">دورة ${ar(i + 1)}</span><span class="bar"><i style="width:100%"></i></span><span class="val">${h.loss.toFixed(3)}</span></div>
       <div class="note" style="margin:-2px 0 8px">خسارة ${h.loss.toFixed(4)} · F1 تدريب ${pct(h.trainF1)} · F1 اختبار ${pct(h.testF1)}</div>`).join('');
     const last = ckpt.history[ckpt.history.length - 1];
@@ -5841,11 +5844,11 @@ async function trainOnMatrix() {
     startEpoch = ckpt.epochsDone;
     model.weights.forEach((w, i) => w.set(ckpt.weights[i]));
     model.bias = ckpt.bias.slice();
-    $('trainNote').textContent = `${ar(parsed.length)} صف · بيكمّل من الدوران ${ar(startEpoch)} — مش بيبدأ من الأول.`;
+    setNote(`${ar(parsed.length)} صف · بيكمّل من الدوران ${ar(startEpoch)} — مش بيبدأ من الأول.`);
     $('trainRows').innerHTML = ckpt.history.map((h, i) => `<div class="stage done"><span class="nm">دورة ${ar(i + 1)}</span><span class="bar"><i style="width:100%"></i></span><span class="val">${h.loss.toFixed(3)}</span></div>
       <div class="note" style="margin:-2px 0 8px">خسارة ${h.loss.toFixed(4)} · F1 تدريب ${pct(h.trainF1)} · F1 اختبار ${pct(h.testF1)}</div>`).join('');
   } else {
-    $('trainNote').textContent = `${ar(parsed.length)} صف من ${ar(BAKED.chats.length)} محادثة (${ar(cut)} تدريب و${ar(parsed.length - cut)} اختبار) · التدريب بيشتغل دلوقتي في المتصفح على مصفوفة ميزات، مش على نص.`;
+    setNote(`${ar(parsed.length)} صف من ${ar(BAKED.chats.length)} محادثة (${ar(cut)} تدريب و${ar(parsed.length - cut)} اختبار) · التدريب بيشتغل دلوقتي في المتصفح على مصفوفة ميزات، مش على نص.`);
     $('trainRows').innerHTML = '';
   }
   const history = sameRun ? ckpt.history.slice() : [];
