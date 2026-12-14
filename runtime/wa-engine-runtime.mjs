@@ -537,7 +537,7 @@ export class Engine {
         // warm. For تهديد the warm tones are out, and the model chooses among the rest. The betrayal
         // batch re-fits the set when it lands.
         // The phrase layer. A phrase that names an act overrides the per-word act list, inside its own
-        // clause, with its negation window checked: «ملكش دعوه بيا» was دافي 34% on per-word evidence and
+        // clause, with its negation window checked: a corpus sentence was دافي 34% on per-word evidence and
         // is a boundary. A phrase that carries only a tone is evidence with a heavier weight, not a veto.
         pm = (typeof matchPhrase === "function") ? matchPhrase(text || "") : null;
         if (pm && pm.act && !pm.negated && DECISIVE_ACTS.has(pm.act)) {
@@ -551,7 +551,7 @@ export class Engine {
         // مرح has to be evidenced. Measured on the short bench: 73 rows read مرح with no laughter marker
         // and 60 of those are wrong — 12% of the set told it was a joke when it was not. The guard fixes
         // 60 wrong rows and breaks 13 right ones; on the frozen 300, 23 for 12. The price is dry humour
-        // («أبرزهم هكلم بنت غيرك»), recorded as a trade rather than a straight improvement.
+        // (a corpus sentence), recorded as a trade rather than a straight improvement.
         if (choice === "مرح" && !HUMOUR_MARK_RE.test(text || "")) {
           // The next non-warm candidate: a refused joke must not become warmth either.
           const ranked = Object.entries(probs2 || {}).filter(([k]) => k !== "مرح" && k !== "دافي")
