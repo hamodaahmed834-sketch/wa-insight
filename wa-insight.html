@@ -87,7 +87,6 @@
   <div class="tabs">
     <button class="tab on" data-tab="report">التقرير</button>
     <button class="tab" data-tab="tester">اختبر جملة</button>
-    <button class="tab" data-tab="model">موديل خارجي</button>
     <button class="tab" data-tab="log">السجل</button>
   </div>
   <div id="activity">
@@ -232,60 +231,6 @@
     <div class="card" id="labelCard">
       <h2>الوسوم اللي جاية من موديل</h2>
       <div id="labelInfo" class="note">لسه مفيش ملف وسوم من موديل. لما يوصل data/labels.json الطبقة الدلالية هتتعلم منه بدل البذور المكتوبة.</div>
-    </div>
-  </section>
-
-  <section id="tab-model" class="hidden">
-    <div class="card">
-      <h2>موديل خارجي</h2>
-      <details class="note"><summary>؟</summary>المسار ده بيمشي بمفتاح API بتاعك إنت، وبيبعت محادثة (أو جزء منها) لمزوّد بتختاره. إنت اخترت مسار الحساب للوسم، فالمسار ده مش اللي الشغل بيمشي عليه ومش محتاجه تشغله — سايبه هنا لو غيرت رأيك يوم. مفيش حاجة بتتبعت غير لما تدوس الزرار بنفسك.</details>
-      <div class="warnbox" style="margin:12px 0">لو دوست، الطلب بيبعت نص المحادثة دي لمزوّد الخدمة اللي اخترته، بمفتاحك، وبيتحسب على حسابك عندهم. مفيش حاجة بتتبعت لوحدها.</div>
-
-      <div class="row" style="margin:0 0 12px;gap:8px;align-items:center">
-        <input type="checkbox" id="mTone" checked style="width:18px;height:18px">
-        <label class="note" for="mTone" style="margin:0">نبرة «اقرأ الجملة» تيجي من الموديل (محتاج مفتاح) — الحركة بتفضل من المحرك، والجملة اللي كتبتها هي اللي بتتبعت لوحدها</label>
-      </div>
-
-      <label class="note">المزوّد</label>
-      <select id="mProvider" style="margin:4px 0 10px">
-        <option value="gemini" selected>Google Gemini</option>
-        <option value="openai">OpenAI</option>
-        <option value="openrouter">OpenRouter</option>
-        <option value="groq">Groq</option>
-        <option value="custom">متوافق مع OpenAI (عنوان مخصص)</option>
-      </select>
-
-      <label class="note">المفتاح — بيتخزن في المتصفح بس (localStorage)، مش في الصفحة ولا في المستودع</label>
-      <div class="row" style="margin:4px 0 10px">
-        <input type="password" id="mKey" placeholder="API key" style="flex:1;min-width:220px">
-        <button class="ghost" id="mSave">احفظ</button>
-        <button class="ghost" id="mForget">امسح</button>
-      </div>
-
-      <label class="note">الموديل</label>
-      <input type="text" id="mModel" placeholder="gemini-3.8-flash" style="margin:4px 0 10px">
-      <div id="mCustomWrap" class="hidden">
-        <label class="note">عنوان الـAPI (متوافق مع OpenAI، من غير /chat/completions)</label>
-        <input type="text" id="mBase" placeholder="https://api.example.com/v1" style="margin:4px 0 10px">
-      </div>
-
-      <label class="note">المحادثة</label>
-      <select id="mChat" style="margin:4px 0 10px"><option value="current">المحادثة المفتوحة / النص اللي فوق</option></select>
-      <label class="note">عدد الرسايل في الطلب (أقل = أرخص)</label>
-      <input type="text" id="mCount" value="40" style="margin:4px 0 12px">
-
-      <button class="go" id="mRun">حلّل بموديل خارجي</button>
-      <p class="note" id="mStatus" style="margin-top:10px"></p>
-      <div id="mUsage"></div>
-    </div>
-    <div class="card hidden" id="mAnswerCard">
-      <h2>رد الموديل</h2>
-      <p class="note" id="mMeta"></p>
-      <div id="mAnswer"></div>
-    </div>
-    <div class="card">
-      <h2>تغطية الوسوم</h2>
-      <div id="mCoverage" class="note">لسه مفيش ولا رسالة اتوسمت بموديل خارجي. الوسوم المحلية شغالة على كل الرسايل.</div>
     </div>
   </section>
 
@@ -5434,8 +5379,6 @@ async function bootSealed() {
       $('lockCard').classList.add('hidden');
       $('savedCard').classList.remove('hidden');
       renderChatList();
-      modelChatOptions();
-      renderModelCoverage();
       await openChat(privateChats[0].id);
       analyseCorpus();
     } catch (e) {
@@ -5448,282 +5391,33 @@ async function bootSealed() {
 bootSealed();
 
 
-// ---- external model panel: his key, his provider, his bill
-const PROVIDERS = {
-  gemini: { label: 'Google Gemini', model: 'gemini-3.8-flash' },
-  openai: { label: 'OpenAI', model: 'gpt-4o-mini' },
-  openrouter: { label: 'OpenRouter', model: 'google/gemini-2.5-flash' },
-  groq: { label: 'Groq', model: 'llama-3.3-70b-versatile' },
-  custom: { label: 'OpenAI-compatible', model: '' },
-};
-const LS = {
-  provider: 'wa.llm.provider',
-  key: (p) => `wa.llm.key.${p}`,
-  model: (p) => `wa.llm.model.${p}`,
-  base: 'wa.llm.base',
-};
-const modelLabels = new Map(); // hash(text) -> [6 bits] labelled by an external model
-
-// ---- tone from a real model, when he has a key. The move stays in the engine.
+// ---- which layer named the tone.
+// No provider lives on this page: he rejected the API-key route in his own words, so there is no
+// key input, no stored key and no request of any kind. The reading always says which layer spoke.
+// The guard stays for the day a layer that is not key-based fills it: the act decides which tones
+// may carry it, and the clarity number is relabelled when it belongs to another layer.
 const TONES = ['دافي', 'مرح', 'متضايق', 'غاضب', 'حزين', 'قلق', 'بارد', 'محايد'];
-const PAID_ONLY = /(^|[-/])(pro|imagen|veo|image|tts)([-/]|$)/i; // gemini models with no free tier
-const LS_TONE = 'wa.llm.tone'; // 'off' closes the model tone; a key is what opens it
-let TONE_GUARD = null; // act -> the tones that act can carry, from the runtime
+let TONE_GUARD = null; // act -> the tones that act can carry, handed over by the runtime
 
-function tonePrompt(sentence) {
-  return [
-    'أنت بتقرأ نبرة رسالة واحدة مكتوبة بالمصري. رجّع JSON صحيح بس، من غير أي كلام حواليه.',
-    'الشكل المطلوب: {"tone":"...","reason":"..."}',
-    'tone لازم يكون واحدة من دول بالحرف، وممنوع أي قيمة تانية: ' + TONES.join('، ') + '.',
-    'ممنوع تقول إن النبرة مش واضحة أو تسيبها فاضية: اختار أقرب واحدة للجملة.',
-    'reason: سبب قصير بالعربي، ٦ كلمات كحد أقصى، بسمّي الكلمة أو التعبير اللي حسم النبرة.',
-    'الرسالة:',
-    '«' + String(sentence || '').slice(0, 600) + '»',
-  ].join('\n');
+function applyToneLayer(res, r, root) {
+  const src = root && root.querySelector('#toneSrc');
+  const tag = root && root.querySelector('#toneTag');
+  const clar = root && root.querySelector('#clarityTag');
+  if (!src) return;
+  if (!res) { src.textContent = 'النبرة دي من الطبقة الإحصائية، ومفيش نموذج لغوي في المسار.'; return; }
+  const act = r && r.move_act;
+  const allowed = (TONE_GUARD && act) ? TONE_GUARD[act] : null;
+  const actGuard = !!(allowed && !allowed.includes(res.tone));
+  const engineGuard = !!(r && r.tone_guarded) && !actGuard;
+  const guarded = actGuard || engineGuard;
+  if (tag && !guarded && TONES.includes(res.tone)) tag.textContent = res.tone;
+  src.textContent = actGuard
+    ? 'الحركة دي بتحكم النبرة، فالموديل طلع بره نطاقها والنبرة فضلت من الطبقة الإحصائية.'
+    : engineGuard
+      ? 'المحرك بيمسك النبرة في الحالة دي (تحية أو رفض أو وعد بالرد)، ففضلت من الطبقة الإحصائية.'
+      : 'النبرة دي من ' + (res.layer || 'موديل خارجي') + (res.reason ? ' — ' + res.reason : '');
+  if (clar && !guarded) clar.textContent = 'وضوح الطبقة الإحصائية ' + clar.dataset.pct + '٪';
 }
-
-function toneKey(provider) {
-  const typed = ($('mKey') && $('mKey').value ? $('mKey').value : '').trim();
-  return typed || (localStorage.getItem(LS.key(provider)) || '').trim();
-}
-
-function toneConfig() {
-  const provider = $('mProvider').value;
-  if (localStorage.getItem(LS_TONE) === 'off') return null;
-  const key = toneKey(provider);
-  if (!key) return null;
-  let model = (($('mModel') && $('mModel').value) || localStorage.getItem(LS.model(provider)) || PROVIDERS[provider].model || '').trim();
-  let note = null;
-  if (provider === 'gemini' && (!model || PAID_ONLY.test(model))) {
-    // he said free-only for these accounts: a paid model never gets called by accident
-    note = 'الموديل اللي كان متسجّل مش على الطبقة المجانية، فالنبرة بتروح على ' + PROVIDERS.gemini.model + '.';
-    model = PROVIDERS.gemini.model;
-  }
-  if (!model) return null;
-  return { provider, key, model, base: (localStorage.getItem(LS.base) || '').trim(), note };
-}
-
-async function modelTone(sentence) {
-  const cfg = toneConfig();
-  if (!cfg || !String(sentence || '').trim()) return null;
-  try {
-    const res = await callProvider({ provider: cfg.provider, key: cfg.key, model: cfg.model, base: cfg.base, prompt: tonePrompt(sentence) });
-    let parsed = null;
-    try { parsed = JSON.parse(res.text); } catch (e) {
-      const m = String(res.text || '').match(/\{[\s\S]*\}/);
-      if (m) { try { parsed = JSON.parse(m[0]); } catch (e2) { parsed = null; } }
-    }
-    const tone = parsed && String(parsed.tone || '').trim();
-    if (!tone || !TONES.includes(tone)) return null;
-    return { tone, reason: String(parsed.reason || '').trim().slice(0, 90), model: res.model, provider: cfg.provider, note: cfg.note };
-  } catch (e) { return null; }
-}
-
-// The engine decides the move; the model may only name the tone, and only inside
-// the tones that move is measured to carry. Otherwise the engine's tone stands.
-function applyModelTone(text, r, root) {
-  if (!root) return;
-  if (!toneConfig()) return; // no key, or the switch is off: the clause already says which layer spoke
-  const src = root.querySelector('#toneSrc');
-  const tag = root.querySelector('#toneTag');
-  const clar = root.querySelector('#clarityTag');
-  modelTone(text).then((res) => {
-    if (!res) {
-      if (src) src.textContent = 'موديل خارجي ماردّش، فالنبرة دي من الطبقة الإحصائية.';
-      return;
-    }
-    const act = r && r.move_act;
-    const allowed = (TONE_GUARD && act) ? TONE_GUARD[act] : null;
-    const actGuard = !!(allowed && !allowed.includes(res.tone));
-    // the engine's own guards (a greeting carries its warmth, a refusal is flat, a promise to
-    // reply is not a feeling) survive the model, exactly like the act guard does
-    const engineGuard = !!(r && r.tone_guarded) && !actGuard;
-    const guarded = actGuard || engineGuard;
-    if (tag && !guarded) tag.textContent = res.tone;
-    if (src) {
-      src.textContent = actGuard
-        ? 'الحركة دي بتحكم النبرة، فالموديل طلع بره نطاقها والنبرة فضلت من الطبقة الإحصائية.'
-        : engineGuard
-          ? 'المحرك بيمسك النبرة في الحالة دي (تحية أو رفض أو وعد بالرد)، ففضلت من الطبقة الإحصائية.'
-          : 'النبرة دي من موديل خارجي' + (res.reason ? ' — ' + res.reason : '') + (res.note ? ' · ' + res.note : '');
-    }
-    if (clar && !guarded) {
-      clar.textContent = 'وضوح الطبقة الإحصائية ' + clar.dataset.pct + '٪';
-    }
-  });
-}
-
-const hashText = (t) => {
-  let h = 0x811c9dc5;
-  for (let i = 0; i < t.length; i++) { h ^= t.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; }
-  return h >>> 0;
-};
-
-function syncProviderFields() {
-  const p = $('mProvider').value;
-  $('mKey').value = localStorage.getItem(LS.key(p)) || '';
-  $('mModel').value = localStorage.getItem(LS.model(p)) || PROVIDERS[p].model;
-  $('mBase').value = localStorage.getItem(LS.base) || '';
-  $('mCustomWrap').classList.toggle('hidden', p !== 'custom');
-}
-$('mProvider').onchange = () => { localStorage.setItem(LS.provider, $('mProvider').value); syncProviderFields(); };
-$('mSave').onclick = () => {
-  const p = $('mProvider').value;
-  localStorage.setItem(LS.key(p), $('mKey').value.trim());
-  localStorage.setItem(LS.model(p), $('mModel').value.trim());
-  if (p === 'custom') localStorage.setItem(LS.base, $('mBase').value.trim());
-  $('mStatus').textContent = 'اتحفظ في المتصفح بس.';
-};
-$('mTone').checked = localStorage.getItem(LS_TONE) !== 'off';
-$('mTone').onchange = () => { localStorage.setItem(LS_TONE, $('mTone').checked ? 'on' : 'off'); };
-$('mForget').onclick = () => {
-  const p = $('mProvider').value;
-  localStorage.removeItem(LS.key(p));
-  $('mKey').value = '';
-  $('mStatus').textContent = 'المفتاح اتمسح من المتصفح.';
-};
-(function restoreProvider() {
-  const p = localStorage.getItem(LS.provider);
-  if (p && PROVIDERS[p]) $('mProvider').value = p;
-  syncProviderFields();
-})();
-
-function modelChatOptions() {
-  const sel = $('mChat');
-  const keep = sel.value;
-  sel.innerHTML = '<option value="current">المحادثة المفتوحة / النص اللي فوق</option>' +
-    (privateChats ? privateChats.map((c) => {
-      const names = [...new Set(c.messages.map((m) => m[0]))].join(' ↔ ');
-      return `<option value="${c.id}">${esc(names)} · ${ar(c.messages.length)}</option>`;
-    }).join('') : '');
-  if ([...sel.options].some((o) => o.value === keep)) sel.value = keep;
-}
-
-function buildPrompt(lines, parties) {
-  return [
-    'أنت محلل محادثات خبير بالمصري. اقرأ الرسايل دي ورد بـJSON صحيح بس، من غير أي كلام حواليه.',
-    'المطلوب:',
-    '{"topics":["..."],"tone_a":"...","tone_b":"...","problem":"...","intent":"...","labels":[{"i":0,"question":0,"reproach":0,"conflict":0,"apology":0,"warmth":0,"laugh":0}]}',
-    'الطرفين: طرف أ = ' + parties[0] + '، طرف ب = ' + parties[1] + '.',
-    'كل عنصر في labels لازم يقابل رقم الرسالة i. القيم 0 أو 1 بس. لو مش متأكد خليها 0.',
-    'الرسايل:',
-    ...lines,
-  ].join('\n');
-}
-
-async function callProvider({ provider, key, model, base, prompt }) {
-  if (provider === 'gemini') {
-    const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(key)}`;
-    const r = await fetch(url, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }], generationConfig: { temperature: 0, responseMimeType: 'application/json' } }),
-    });
-    const data = await r.json();
-    if (!r.ok) throw new Error((data.error && data.error.message) || `HTTP ${r.status}`);
-    const text = (data.candidates && data.candidates[0] && data.candidates[0].content && data.candidates[0].content.parts || []).map((x) => x.text || '').join('');
-    const u = data.usageMetadata || {};
-    return { text, usage: { in: u.promptTokenCount || 0, out: u.candidatesTokenCount || 0, total: u.totalTokenCount || 0 }, model: model };
-  }
-  const baseUrl = provider === 'openai' ? 'https://api.openai.com/v1'
-    : provider === 'openrouter' ? 'https://openrouter.ai/api/v1'
-    : provider === 'groq' ? 'https://api.groq.com/openai/v1'
-    : String(base || '').replace(/\/$/, '');
-  if (!baseUrl) throw new Error('محتاج عنوان الـAPI للمزوّد المخصص.');
-  const r = await fetch(`${baseUrl}/chat/completions`, {
-    method: 'POST',
-    headers: { 'content-type': 'application/json', authorization: `Bearer ${key}` },
-    body: JSON.stringify({ model, temperature: 0, response_format: { type: 'json_object' }, messages: [{ role: 'user', content: prompt }] }),
-  });
-  const data = await r.json();
-  if (!r.ok) throw new Error((data.error && data.error.message) || `HTTP ${r.status}`);
-  const text = (data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.content) || '';
-  const u = data.usage || {};
-  return { text, usage: { in: u.prompt_tokens || 0, out: u.completion_tokens || 0, total: u.total_tokens || 0 }, model: (data.model || model) };
-}
-
-function renderModelCoverage() {
-  const box = $('mCoverage');
-  if (!box) return;
-  const modelCount = modelLabels.size;
-  const localCount = privateChats ? privateChats.reduce((n, c) => n + c.messages.length, 0) : 0;
-  const pctModel = localCount ? Math.round((modelCount / localCount) * 100) : 0;
-  box.innerHTML = `
-    <div class="row" style="justify-content:space-between"><span>رسايل موسومة بموديل خارجي</span><b class="mono">${ar(modelCount)}</b></div>
-    <div class="row" style="justify-content:space-between"><span>رسايل موسومة محليًا (المحركات)</span><b class="mono">${ar(localCount)}</b></div>
-    <div class="row" style="justify-content:space-between"><span>نسبة الوسوم الخارجية</span><b class="mono">${pctModel}٪</b></div>
-    <div class="bar-l"><i style="width:${pctModel}%"></i></div>
-    <details class="note"><summary>؟</summary>العدّاد ده عدد الرسايل اللي رجع لها الموديل وسم، مش عدد الرسايل اللي اتبعتت. الوسوم الخارجية بتدخل التدريب بدل الوسوم المحلية للرسايل اللي عندها وسم خارجي.</details>`;
-}
-
-$('mRun').onclick = async () => {
-  const provider = $('mProvider').value;
-  const key = ($('mKey').value || localStorage.getItem(LS.key(provider)) || '').trim();
-  const model = ($('mModel').value || PROVIDERS[provider].model || '').trim();
-  if (!key) { $('mStatus').textContent = 'محتاج مفتاح للمزوّد ده.'; return; }
-  if (!model) { $('mStatus').textContent = 'محتاج اسم الموديل.'; return; }
-
-  const chatId = $('mChat').value;
-  let source;
-  if (chatId !== 'current' && privateChats) {
-    const chat = privateChats.find((c) => c.id === chatId);
-    source = { name: chatId, messages: asMessages(chat) };
-  } else {
-    const text = $('input').value.trim();
-    if (!text) { $('mStatus').textContent = 'مفيش محادثة مفتوحة. افتح محادثة أو الصق نص.'; return; }
-    source = { name: 'النص الحالي', messages: parseWhatsApp(text).messages };
-  }
-  const want = Math.max(1, Math.min(200, Number($('mCount').value) || 40));
-  const slice = source.messages.slice(-want);
-  const parties = [...new Set(source.messages.map((m) => m.author))].slice(0, 2);
-  const lines = slice.map((m, i) => `${i}: ${parties[0] === m.author ? 'طرف أ' : 'طرف ب'}: ${String(m.text || '').slice(0, 400)}`);
-
-  $('mRun').disabled = true;
-  $('mStatus').textContent = `بيبعت ${ar(slice.length)} رسالة لـ${PROVIDERS[provider].label}…`;
-  activityStart(`موديل خارجي · ${PROVIDERS[provider].label}`);
-  activityUpdate({ what: 'الطلب في السكة', pct: 35, count: `${ar(slice.length)} رسالة`, chip: model });
-  try {
-    const started = performance.now();
-    const res = await callProvider({ provider, key, model, base: $('mBase').value, prompt: buildPrompt(lines, parties) });
-    const ms = Math.round(performance.now() - started);
-    activityUpdate({ what: 'وصل الرد', pct: 80, count: `${ar(res.usage.total)} توكن`, chip: res.model });
-    let parsed = null;
-    try { parsed = JSON.parse(res.text); } catch (e) {
-      const m = res.text.match(/\{[\s\S]*\}/);
-      if (m) { try { parsed = JSON.parse(m[0]); } catch (e2) { parsed = null; } }
-    }
-    let labelled = 0;
-    if (parsed && Array.isArray(parsed.labels)) {
-      const bitsKeys = ['question', 'reproach', 'conflict', 'apology', 'warmth', 'laugh'];
-      for (const row of parsed.labels) {
-        const i = Number(row.i);
-        if (!Number.isInteger(i) || !slice[i]) continue;
-        modelLabels.set(hashText(String(slice[i].text || '')), bitsKeys.map((k) => (Number(row[k]) ? 1 : 0)));
-        labelled++;
-      }
-    }
-    $('mAnswerCard').classList.remove('hidden');
-    $('mMeta').textContent = `${PROVIDERS[provider].label} · ${res.model} · ${ar(ms)} مللي ثانية · توكن داخل ${ar(res.usage.in)} · خارج ${ar(res.usage.out)} · إجمالي ${ar(res.usage.total)} · وسوم راجعة ${ar(labelled)} من ${ar(slice.length)}`;
-    $('mAnswer').innerHTML = parsed
-      ? `<div class="grid">
-           <div class="kpi"><b>${esc(String(parsed.problem || '—')).slice(0, 60)}</b><span>المشكلة</span></div>
-           <div class="kpi"><b>${esc(String(parsed.intent || '—')).slice(0, 60)}</b><span>النية</span></div>
-         </div>
-         <details class="note"><summary>؟</summary>المواضيع: ${(parsed.topics || []).map((t) => `<span class="tag">${esc(String(t))}</span>`).join('') || '—'}</details>
-         <p class="note">طرف أ: ${esc(String(parsed.tone_a || '—'))}</p>
-         <p class="note">طرف ب: ${esc(String(parsed.tone_b || '—'))}</p>`
-      : `<p class="note">الرد مش JSON مفهوم. ده اللي رجع زي ما هو:</p><pre class="note" style="white-space:pre-wrap">${esc(res.text.slice(0, 2000))}</pre>`;
-    $('mStatus').textContent = 'خلص.';
-    activityUpdate({ what: 'خلص', pct: 100, count: `${ar(labelled)} رسالة اتوسمت`, chip: res.model });
-    activityEnd('خلص');
-    renderModelCoverage();
-  } catch (e) {
-    $('mStatus').textContent = 'فشل الطلب: ' + e.message;
-    activityEnd('فشل الطلب');
-  }
-  $('mRun').disabled = false;
-};
-renderModelCoverage();
 
 // ---- baked corpus: the numbers from his 17 chats, no text shipped, no upload
 let BAKED = null;
@@ -6249,12 +5943,15 @@ function verdictBlock(text) {
   const clauses = [];
   if (disagree && move) clauses.push('والطبقتين شايفينها غير بعض، فخدها كاحتمال');
   const plain = clauses.length ? `${reason} — ${clauses.join('، ')}` : reason;
-  // which layer is about to name the tone: the model when there is a key, the statistics otherwise
-  const hasKey = !!toneKey($('mProvider').value);
-  const toneOff = localStorage.getItem(LS_TONE) === 'off';
-  const toneSrcInit = !hasKey ? 'النبرة دي من الطبقة الإحصائية، ومفيش مفتاح للموديل.'
-    : toneOff ? 'النبرة دي من الطبقة الإحصائية، والموديل متقفل من إعدادات «موديل خارجي».'
-    : 'بنسأل الموديل عن النبرة…';
+  // the only layer on this page is the statistical one, and the reading says so every time
+  const toneSrcInit = 'النبرة دي من الطبقة الإحصائية، ومفيش نموذج لغوي في المسار.';
+  // a row that goes flat because the joke had no evidence says so, with the engine's own words
+  const humNote = r.humour_refused
+    ? (r.humour_note || 'القراءة كانت هتكون هزار، بس مفيش في الكلام حاجة تقول هزار — فمفيش مرح')
+    : null;
+  const boundaryNote = r.boundary_guarded
+    ? 'الجملة دي من عيلة السحب والحدود، فمفيش دفء هنا: النبرة اتحركت لأقرب نبرة باردة.'
+    : null;
 
   return `<div class="card" style="background:var(--card2);border:1px solid var(--line)">
     <h2 style="font-size:15px;margin-bottom:8px">قراءة المحرك</h2>
@@ -6264,6 +5961,7 @@ function verdictBlock(text) {
       ${clarityP === null ? '' : `<span class="tag" id="clarityTag" data-pct="${Math.round(clarityP * 100)}" style="font-size:14px;padding:6px 12px">وضوح القراءة ${rawShare !== null && rawShare >= 0.40 && rawShare < 0.90 ? 'حوالي ' : ''}${Math.round(clarityP * 100)}٪</span>`}
     </div>
     <p style="margin:0;font-size:15px">${plain}</p>
+    ${humNote ? `<p class="note" id="humNote" style="margin:8px 0 0">${esc(humNote)}</p>` : ''}
     <p class="note" id="toneSrc" style="margin:8px 0 0">${toneSrcInit}</p>
     <details style="margin-top:10px"><summary class="note" style="cursor:pointer">تفاصيل</summary>
       <div class="note" style="margin-top:8px">
@@ -6271,6 +5969,7 @@ function verdictBlock(text) {
         الأفعال اللي المحرك طلعها: ${engineActs.length ? esc(engineActs.map((a) => (/[A-Za-z]/.test(a) ? 'فعل' : a)).join('، ')) : 'مفيش'}<br>
         الحركة اللي طلعت: ${move ? esc(move) : 'مفيش'}${(typeof r.move_syntactic === 'string' && r.move_syntactic) ? ` — والتركيب النحوي: ${esc(r.move_syntactic)}` : ''}<br>
         الطبقة اللي ردت: ${chosen === gt ? 'موديل الجمل المولّدة' : (chosen === sw ? 'موديل الكلمات الجزئية' : 'موديل الكلمات الكاملة')} — قاعدة الاختيار من الموديل نفسه: ${selectionRule ? esc(selectionRule) : 'مفيش، فالأقوى بيرد'}<br>
+        ${boundaryNote ? esc(boundaryNote) + '<br>' : ''}${humNote ? 'الهزار: ' + esc(humNote) + '<br>' : ''}
         وضوح القراءة ${clarityP === null ? '—' : Math.round(clarityP * 100) + '٪'} — مش ثقة الموديل: دي دقة مقاسة على ٤١٢٥ صف موسوم، لنفس نطاق الثقة الخام اللي الموديل طلعه (${rawShare === null ? '—' : Math.round(rawShare * 100) + '٪'}). النطاق من ٤٠٪ لـ ٩٠٪ كله بيتحرك بين ٣٤٪ و٤٠٪، فبنكتب «حوالي ٣٨٪» بدل رقم بيدّعي دقة مش موجودة. فوق ٩٠٪ الدقة ٥٩٪. تحت ${Math.round(UNCLEAR * 100)}٪ بس بنقول «مش واضحة».<br>
         أقرب نبرة (مخبية تحت الحد): ${chosen ? esc(chosen.label) : '—'}<br>
         ثقة السؤال: ${learnedP !== null ? learnedP.toFixed(2) + ' (حد ' + (qm && qm.threshold ? qm.threshold : '—') + ')' : '—'} — والوسم مش حكم: الكاشف ممكن يحسب سؤال بلاغي سؤال.<br>
@@ -6396,7 +6095,6 @@ function probe() {
     ${semanticBlock(text)}
     ${breakdownBlock(text)}
     </details>`;
-  applyModelTone(text, readMessage(text), $('probeOut'));
 }
 $('probeGo').onclick = probe;
 $('probe').addEventListener('keydown', (e) => { if (e.key === 'Enter') probe(); });

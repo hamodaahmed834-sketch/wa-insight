@@ -60,6 +60,11 @@ const REFUSAL_TONES = ["محايد", "متضايق"];
 // tones are the ones disrespect actually carries and محايد is out until the labels say otherwise.
 const DISRESPECT_TONES = ["متضايق", "غاضب", "بارد"];
 const WARM_TONES = ["دافي", "مرح", "محايد"];
+// What counts as evidence of humour: a laughing emoji, laughter in the words, or an explicit joke marker.
+// The withdrawal and boundary family: these are never warm. Kept separate from the humour guard so the
+// two can be measured apart.
+const WITHDRAWAL_FAMILY_RE = /(سيبني\s*في\s*حالي|سييبيني\s*في\s*حالي|سيبني\s*لوحدي|ابعد\s*عني|ابعدني\s*عنك|متكلمنيش|متكلمني|ملكش\s*دعوة\s*بيا|ملكش\s*دعوه\s*بيا|اخرج\s*من\s*حياتي|خلصت\s*الكلام\s*معاك|مش\s*عايز\s*اتكلم)/;
+const HUMOUR_MARK_RE = /(😂|🤣|😹|😆|😄|😅|😁|ههه|هزار|بهزر|بهرز|بمزح|بمزاح|ضحك)/;
 // A promise to be in touch later: «هكلمك بعدين»، «هكلمك بالليل»، «نتكلم بعدين»، «هبعتلك».
 const DEFER_RE = /(هكلمك|هكلمك|هكلمكوا|نتكلم|هبعتلك|هرد عليك|هرجعلك)/;
 // Exported so the page can read the act-to-tones table and refuse a model tone the act cannot carry.
@@ -498,7 +503,7 @@ export class Engine {
     // reads as having given up. So: the move first (the act the composer actually knows), the tone
     // under it, always present, with its measured accuracy from the clarity map.
     let toneReported = null, toneRaw = null, toneProbs = null;
-    let unresolvedReason = null, unresolved = null, move = null, moveAct = null, moveSyntactic = null, toneGuarded = false;
+    let unresolvedReason = null, unresolved = null, move = null, moveAct = null, moveSyntactic = null, toneGuarded = false, humourRefused = false, boundaryGuarded = false;
     if (this.actsLayer && this.m.supervised && this.m.supervised.models
         && this.m.supervised.models.tone_subword) {
       try {
@@ -525,6 +530,28 @@ export class Engine {
           const allowed = TONE_GUARD[decisive];
           choice = allowed.reduce((best, t) => ((probs2[t] || 0) > (probs2[best] || 0) ? t : best), allowed[0]);
           toneGuarded = choice !== lab2;
+        }
+        // مرح has to be evidenced. Measured on the short bench: 73 rows read مرح with no laughter marker
+        // and 60 of those are wrong — 12% of the set told it was a joke when it was not. The guard fixes
+        // 60 wrong rows and breaks 13 right ones; on the frozen 300, 23 for 12. The price is dry humour
+        // («أبرزهم هكلم بنت غيرك»), recorded as a trade rather than a straight improvement.
+        if (choice === "مرح" && !HUMOUR_MARK_RE.test(text || "")) {
+          // The next non-warm candidate: a refused joke must not become warmth either.
+          const ranked = Object.entries(probs2 || {}).filter(([k]) => k !== "مرح" && k !== "دافي")
+            .sort((a, b) => b[1] - a[1]);
+          choice = ranked.length ? ranked[0][0] : "محايد";
+          toneGuarded = true; humourRefused = true;
+        }
+        // The withdrawal and boundary family cannot be warm. «اخرج من حياتي» read دافي 59% on the build
+        // before this, which is a worse failure than a joke on an insult: warmth there is the reading
+        // that makes him stop trusting the page. Narrow on purpose — دافي is the commonest positive
+        // tone and a general warm guard would break more than it fixes.
+        if (WITHDRAWAL_FAMILY_RE.test(text || "") && (choice === "دافي" || choice === "مرح")) {
+          const cold = Object.entries(probs2 || {})
+            .filter(([k]) => ["متضايق", "بارد", "حزين", "محايد"].includes(k))
+            .sort((a, b) => b[1] - a[1]);
+          choice = cold.length ? cold[0][0] : "متضايق";
+          toneGuarded = true; boundaryGuarded = true;
         }
         if (greeting && !hostile) { choice = "دافي"; toneGuarded = true; }
         // A promise to reply later is not a feeling. «انا مشغول شويه هكلمك بالليل» came back حزين from the
@@ -570,6 +597,8 @@ export class Engine {
       } catch (exc) { /* nothing to add */ }
     }
     return { label, acts, trace, move, move_act: moveAct, move_syntactic: moveSyntactic, tone_reported: toneReported,
+      humour_refused: humourRefused, boundary_guarded: boundaryGuarded,
+      humour_note: humourRefused ? "القراءة كانت هتكون هزار، بس مفيش في الكلام حاجة تقول هزار — فمفيش مرح" : null,
       tone_raw: toneRaw, tone_probs: toneProbs, tone_guarded: toneGuarded,
       unresolved_reason: unresolvedReason, unresolved, polarity_score: score, polarity_words: hits, lexicon_flags: flags, flag_words: flagWords,
       learned_tone: { p_positive: Math.round(pPos * 1e4) / 1e4, log_odds: Math.round(s * 1e3) / 1e3, top_words: thits.slice(0, 6), note: "trained on emoji distant labels; weak on its own" },
