@@ -995,13 +995,21 @@ export class Engine {
           // whole point of the shape is that it needs a person and a predicate, not a word.
           const DEFECT_SHAPE = /(انت|انتي|انتم|شكلك|شكلها)\s+(\S+\s+){0,2}(حيوان|غبي|فاشل|حقير|تافه|رخيص|وسخ|قذر|ولا\s+حاجه|قليل|هايف|سافل)|قليل\s+(ال)?(اصل|ذوق|تربيه|نفس)|ابن\s+(ال)?(كلب|متناكه|صايعه)|شكلك\s+(رخيص|وحش|غبي)/;
           const EXIT_SHAPE = /(اخرج|اطلع|امشي|ماشي|سايب|سايبلك|سايبه|سايبهالك|خارج|طالع)\s*(من|عن|بره)?\s*(حياتي|البيت|الجروب|دنيتي|الدنيا)|(ملكش|مالكش|ملهمش|ملكمش)\s*(دعوه|دعوة|كلام)|متكلمنيش|متكلمني|(مش|ما)\s*(عايز|عاوز|عايزه|عاوزة)\s*(اكلمك|أكلمك|اتكلم|اشوفك)|(مش|ما)\s*(هكلمك|هتكلمك|هرد\s*عليك)|(ابعد|بعد)\s*عني|(بلاش|بطل)\s*(تكلمني|تتكلم|تكلمنيش|نتكلم|نتكلمش|الكلام|كلام)|(مش|ما)\s*(هكلم|هتكلم|هرد)\s*(حد|علي حد|انتي|انت|اي\s*حد)?\s*(تاني)?|(قافل|قافله|هقفل|قفلت)\s*(ال)?(كلام|موبايل|تليفون|معاك|معاكي|معاكم)/;
+          // A judgement about the relationship («بس مش مبرر»، «الكلام ده مش مظبوط»، «انت فاكرني الاول بس») is a
+          // reading, not an empty sentence: 10 of the 14 corpus rows carrying it are gold متضايق.
+          const JUDGE_SHAPE = /(مش\s*مبرر|مش\s*مظبوط|مش\s*حب\s*حقيقي|مش\s*هتفرق|مش\s*حصل\s*خير|فاكرني\s*الاول|بتدايق\s*منها)/;
+          // Sadness turned on the self. Its tone is mixed in the corpus (7 حزين, 7 دافي, 4 مرح), so it gets no
+          // tone of its own — it only keeps the model's reading instead of being flattened to neutral (5 right
+          // against 1 wrong on the rows the fallback touched).
+          const SELF_SAD_SHAPE = /(لوحدي|لوحدى|اتعودت|متعود|استاهل|مستاهلش|مش\s*زي\s*الاول|محسش)/;
           const WORRY_SHAPE = /(قلقت|قلقان|قلقانه|قلقانة)\s*عليك/;
           // Past harm: with an apology or a mistake marker the reading is حزين, because the intention is what
           // separates «جرحتك وانا مش قاصد» from «ضربتك امبارح ومش هعتذر». Without one it stays hostile.
           const HARM_SHAPE = /(كسرتك|ضربتك|خبطتك|وجعتك|جرحتك|شتمتك|كسرتلك|خدت\s+فلوسك)/;
           const HARM_SORRY = /(مش\s*قاصد|مش\s*قاصده|بالغلط|وانا\s*اسف|و\s*انا\s*اسف|من\s*غير\s*ما\s*اقصد|غلط\s*مني)/;
           const PROTECTED_SHAPE = new RegExp([WISH_SHAPE.source, THREAT_SHAPE.source, DEFECT_SHAPE.source,
-            EXIT_SHAPE.source, WORRY_SHAPE.source, HARM_SHAPE.source, "سيبني"].join("|"));
+            EXIT_SHAPE.source, WORRY_SHAPE.source, JUDGE_SHAPE.source, SELF_SAD_SHAPE.source, HARM_SHAPE.source,
+            "سيبني"].join("|"));
           // A shape is not only protected from the fallback, it carries its own reading when the model had none.
           // Otherwise the guard is a hole: «انا خارج من الجروب» and «مش عايز اكلمك تاني» read neutral before the
           // fallback existed, so protecting them protects nothing. The exit and the death wish are the two shapes
@@ -1027,6 +1035,8 @@ export class Engine {
             else if (!["بارد", "متضايق", "غاضب", "حزين"].includes(choice)) {
               if (EXIT_SHAPE.test(tA)) { choice = "متضايق"; toneGuarded = true; shapeTone = true; }
               else if (WORRY_SHAPE.test(tA)) { choice = "حزين"; toneGuarded = true; shapeTone = true; }
+              else if (JUDGE_SHAPE.test(tA)) { choice = "متضايق"; toneGuarded = true; shapeTone = true; }
+              else if (SELF_SAD_SHAPE.test(tA)) { shapeTone = true; }
             }
           }
           if (["بارد", "متضايق", "غاضب", "حزين", "قلق"].includes(choice)
