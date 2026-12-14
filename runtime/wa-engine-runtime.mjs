@@ -1626,7 +1626,62 @@ export class Engine {
             const isNeg = NEGSET.has(w) || /^mt[a-z0-9]+$/i.test(w);
             if (isNeg && FEELSET.has(_toks[i + 1])) { _negFeel = true; break; }
           }
-          if (_negFeel && _toks.length <= 6) { choice = "محايد"; toneGuarded = true; shapeTone = true; }
+          const HURT_AFTER = /(وجعتني|وجعتنى|وجعني|زعلتني|جرحتني|كسرتني|ضايقني|تعبتني|هتعبني|كسرت\s+قلبي)/;
+          if (_negFeel && _toks.length <= 6 && !HURT_AFTER.test(_n)) { choice = "محايد"; toneGuarded = true; shapeTone = true; }
+        }
+        // ---- the dialect's own complaint words, and an emoji that is the whole message ------------------
+        // «مخنوق»، «مقموط»، «مش قادر»، «مش طايق»، «تعبت اوي»، «كرهتك» all came back محايد: they have no
+        // corpus row, so this is a product decision in the log, not a measurement. The frame is narrow — the
+        // word with at most a pronoun or an intensifier around it — so «مش قادر افتح الباب» stays untouched.
+        {
+          const _mw = String(text || "");
+          const MOOD_ABSENT_MAP = [
+            [/(?:^|[\s،.:؛!؟\n])(?:و|ف)?(?:كرهتك|كرهتكم|كرهتكو|كرهتك\s+اوي)(?![\u0621-\u064A])/, "غاضب"],
+            [/(?:^|[\s،.:؛!؟\n])(?:و|ف)?(?:مخنوق|مخنوقه|مخنوقة|مقموط|مقموطه|مقموطة|مش\s+قادر|مش\s+قادرة|مش\s+قادره|مش\s+طايق|مش\s+طايقة|مش\s+طايقه)(?![\u0621-\u064A])/, "متضايق"],
+            [/(?:^|[\s،.:؛!؟\n])(?:و|ف)?(?:تعبت\s+(?:اوي|قوي|خالص|جدا|كتير)|تعبان\s+اوي|تعبانه\s+اوي)(?![\u0621-\u064A])/, "متضايق"],
+          ];
+          const MOOD_FILLER = new Set(["انا","أنا","احنا","هو","هي","هم","و","ف","بجد","فعلا","جدا","اوي","خالص","قوي","والله","كده","دلوقتي","من","الشغل","الدنيا"]);
+          const NEG_BEFORE_MOOD = /(?:^|[\s،.:؛!؟\n])(?:و|ف)?(?:مش|ما|لا|مب|مبت)\s+(?:مخنوق|مخنوقه|مخنوقة|مقموط|مقموطه|مقموطة)(?![\u0621-\u064A])/;
+          if (!NEG_BEFORE_MOOD.test(_mw)) {
+            for (const [re, t] of MOOD_ABSENT_MAP) {
+              const m = _mw.match(re);
+              if (!m) continue;
+              const rest = _mw.replace(re, " ").trim().split(/[\s،.:؛!؟\n]+/).filter(Boolean);
+              if (rest.length <= 2 && rest.every((w) => MOOD_FILLER.has(w))) { choice = t; toneGuarded = true; shapeTone = true; }
+              break;
+            }
+          }
+        }
+        // An emoji on its own is the whole message: WhatsApp replies with one emoji constantly, and the
+        // text model has nothing to read there. The family decides, in the order the moods escalate.
+        {
+          const _e = String(text || "");
+          if (_e.trim() && !/[\u0621-\u064Aa-zA-Z]/.test(_e)) {
+            const EMOJI_FAM = [
+              [/[\u{1F620}\u{1F621}\u{1F92C}\u{1F624}\u{1F4A2}]/u, "غاضب"],
+              [/[\u{1F622}\u{1F62D}\u{1F494}\u{1F625}]/u, "حزين"],
+              [/[\u{1F612}\u{1F644}\u{1F611}\u{1F610}]/u, "متضايق"],
+              [/[\u{2764}\u{1F970}\u{1F60D}\u{1F618}\u{1F495}]/u, "دافي"],
+              [/[\u{1F602}\u{1F923}\u{1F605}\u{1F604}\u{1F60A}]/u, "مرح"],
+            ];
+            // A message can carry two families («😂😂😂💔»); the majority decides, and a tie falls to the
+            // order above, which escalates from anger down to laughter.
+            let best = null, bestN = 0;
+            for (const [re, t] of EMOJI_FAM) {
+              const g = new RegExp(re.source, "gu");
+              const n = (_e.match(g) || []).length;
+              if (n > bestN) { bestN = n; best = t; }
+            }
+            if (best) { choice = best; toneGuarded = true; shapeTone = true; }
+          }
+        }
+        // ---- a heart that hurts is not warmth ----------------------------------------------------------
+        // «قلبي وجعني» read دافي: the word «قلبي» pulled warmth out of the statistical layer. The heart is
+        // only warm when nothing is done to it; a harm verb on it is sadness, never affection.
+        {
+          const _hh = String(text || "");
+          const HEART_HARM = /(?:^|[\s،.:؛!؟\n])(?:قلبي|قلبى|قلبها|قلبه|قلبك)\s+(?:وجعني|وجعنى|بيوجعني|توجعني|تعبني|كسرني|مكسور|ضايقني|حزين)(?![\u0621-\u064A])|(?:كسرت|وجعت|جرحت|ضايقت|كسر|وجع|جرح|ضايق)\s+(?:قلبي|قلبى)(?![\u0621-\u064A])/;
+          if (HEART_HARM.test(_hh) && choice !== "غاضب") { choice = "حزين"; toneGuarded = true; shapeTone = true; }
         }
         // ---- humour needs evidence, and waiting is never humour -----------------------------------------
         // The model reads waiting and reported speech as funny: «مستني ردك من امبارح» came back مرح, and so did
