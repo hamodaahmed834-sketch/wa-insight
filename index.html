@@ -65,7 +65,24 @@
 </header>
 <main>
 
+  <section id="lockCard" class="card hidden">
+    <h2>محادثاتي — مقفولة</h2>
+    <p class="note">المحادثات الحقيقية متشفّرة (AES-256-GCM، مفتاح من كلمة السر بـPBKDF2). مفيش أي نص مقروء في الصفحة ولا في المستودع. اكتب كلمة السر، وفك التشفير بيحصل هنا على جهازك — كلمة السر نفسها مش بتتبعت لأي حتة.</p>
+    <div class="row" style="margin:10px 0">
+      <input type="password" id="pass" placeholder="كلمة السر" style="flex:1">
+      <button class="go" id="unlock">افتح</button>
+    </div>
+    <p class="note" id="lockMsg"></p>
+  </section>
+
   <section id="tab-report">
+  <section id="savedCard" class="card hidden">
+    <h2>محادثاتي المحفوظة</h2>
+    <p class="note">دوس على أي محادثة تشوف تحليلها الكامل من الـ١٢ محرك. الأرقام كلها من رسايلك نفسها.</p>
+    <div id="savedChats"></div>
+  </section>
+
+
     <div class="card">
       <h2>١. الملف</h2>
       <div class="row" style="margin-bottom:9px">
@@ -4792,14 +4809,107 @@ fetch('./models/wa-insight-model.json').then((r) => r.ok ? r.json() : null).then
     `${t.epochs} دورات · F1 كلي ${pct(t.metrics.micro.f1)} · حجم الملف ${Math.round(JSON.stringify(m).length / 1024)}KB`;
 }).catch(() => {});
 
+// ---- sealed corpus: decrypt in the browser, nothing readable is published
+let privateChats = null;
+const b64buf = (b64) => Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+
+async function gunzip(bytes) {
+  if (typeof DecompressionStream === 'undefined') throw new Error('المتصفح ده مش بيدعم فك الضغط — جرّب كروم أو سفاري حديث.');
+  const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'));
+  return new Uint8Array(await new Response(stream).arrayBuffer());
+}
+
+async function openSealed(sealed, passphrase) {
+  const enc = new TextEncoder();
+  const base = await crypto.subtle.importKey('raw', enc.encode(passphrase), 'PBKDF2', false, ['deriveKey']);
+  const key = await crypto.subtle.deriveKey(
+    { name: 'PBKDF2', salt: b64buf(sealed.kdf.salt), iterations: sealed.kdf.iterations, hash: 'SHA-256' },
+    base, { name: 'AES-GCM', length: 256 }, false, ['decrypt']);
+  const plain = await crypto.subtle.decrypt(
+    { name: 'AES-GCM', iv: b64buf(sealed.iv), tagLength: 128 },
+    key, (() => { const ct = b64buf(sealed.payload); const tag = b64buf(sealed.tag);
+      const out = new Uint8Array(ct.length + tag.length); out.set(ct); out.set(tag, ct.length); return out; })());
+  return JSON.parse(new TextDecoder().decode(await gunzip(new Uint8Array(plain))));
+}
+
+const asMessages = (chat) => chat.messages.map(([author, time, text]) => ({ author, time, text }));
+
+function renderChatList() {
+  const box = $('savedChats');
+  if (!box) return;
+  box.innerHTML = privateChats.map((c) => {
+    const names = [...new Set(c.messages.map((m) => m[0]))];
+    const label = names.join(' ↔ ');
+    return `<button class="go chat" data-chat="${c.id}" style="margin:4px 4px 4px 0;background:var(--panel2);color:var(--text);border:1px solid var(--line);font-size:12px">${esc(label)} · ${ar(c.messages.length)}</button>`;
+  }).join('');
+  box.querySelectorAll('.chat').forEach((b) => { b.onclick = () => openChat(b.dataset.chat); });
+}
+
+async function openChat(id) {
+  const chat = privateChats.find((c) => c.id === id);
+  if (!chat) return;
+  document.querySelector('[data-tab="report"]').click();
+  const messages = asMessages(chat);
+  $('input').value = '';
+  $('info').textContent = `بقرأ ${ar(messages.length)} رسالة من محادثة محفوظة…`;
+  const report = analyzeRelationship(messages);
+  render(report, false, messages.length);
+  $('info').textContent = `${ar(messages.length)} رسالة — اتحللت في ${ar(report.meta.computedInMs)} مللي ثانية.`;
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+async function bootSealed() {
+  let sealed = null;
+  try {
+    const r = await fetch('./data/corpus.enc.json', { cache: 'no-store' });
+    if (r.ok) sealed = await r.json();
+  } catch (e) { sealed = null; }
+  if (!sealed) return; // no sealed corpus published: the upload flow is the page
+  $('lockCard').classList.remove('hidden');
+  const go = async () => {
+    $('lockMsg').textContent = 'بفك التشفير…';
+    try {
+      const data = await openSealed(sealed, $('pass').value);
+      privateChats = data.chats;
+      const total = privateChats.reduce((n, c) => n + c.messages.length, 0);
+      $('lockMsg').textContent = `اتفتحت: ${ar(privateChats.length)} محادثة، ${ar(total)} رسالة. مفيش حاجة اتكلمت السيرفر.`;
+      $('lockCard').classList.add('hidden');
+      $('savedCard').classList.remove('hidden');
+      renderChatList();
+      openChat(privateChats[0].id);
+    } catch (e) {
+      $('lockMsg').textContent = 'كلمة السر غلط، أو الملف اتغيّر.';
+    }
+  };
+  $('unlock').onclick = go;
+  $('pass').onkeydown = (e) => { if (e.key === 'Enter') go(); };
+}
+bootSealed();
+
 // ---- training, in the browser, on the messages above
 let lastArtifact = null;
 $('trainGo').onclick = async () => {
-  const text = $('input').value.trim();
-  if (!text) { $('trainInfo').textContent = 'الصق محادثة في تاب التقرير الأول.'; return; }
-  const parsed = parseWhatsApp(text);
-  let messages = parsed.messages;
-  if (messages.length > 20000) messages = messages.slice(-20000);
+  let messages;
+  if (privateChats) {
+    // train on the saved corpus, sampled evenly across every chat so no single
+    // long conversation dominates; the page says exactly how many rows that is
+    const CAP = 30000;
+    const total = privateChats.reduce((n, c) => n + c.messages.length, 0);
+    const perChat = Math.max(20, Math.floor(CAP / privateChats.length));
+    messages = [];
+    for (const c of privateChats) {
+      const all = asMessages(c);
+      const step = Math.max(1, Math.floor(all.length / perChat));
+      for (let i = 0; i < all.length && messages.length < CAP; i += step) messages.push(all[i]);
+    }
+    $('trainInfo').textContent = `${ar(messages.length)} رسالة من ${ar(privateChats.length)} محادثة (من ${ar(total)})`;
+  } else {
+    const text = $('input').value.trim();
+    if (!text) { $('trainInfo').textContent = 'الصق محادثة في تاب التقرير الأول، أو افتح محادثاتي المحفوظة.'; return; }
+    const parsed = parseWhatsApp(text);
+    messages = parsed.messages;
+  }
+  if (messages.length > 20000 && !privateChats) messages = messages.slice(-20000);
   if (messages.length < 30) { $('trainInfo').textContent = 'محتاج ٣٠ رسالة على الأقل للتدريب (المحادثة دي فيها ' + ar(messages.length) + ').'; return; }
 
   const rows = buildRows(messages);
