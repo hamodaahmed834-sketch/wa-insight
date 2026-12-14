@@ -5992,6 +5992,8 @@ async function trainOnMatrix() {
 
 // ---- the trained model and the semantic layer, both loaded once
 let ENGINE = null;
+let QMODEL = null;
+let questionProb = null;
 let SEM = null;
 let SEM_STATE = 'لسه';
 (async () => {
@@ -5999,6 +6001,11 @@ let SEM_STATE = 'لسه';
     const mod = await import('./runtime/wa-engine-runtime.mjs');
     ENGINE = await mod.Engine.fromFile('./models/wa-engine-model.json');
   } catch (e) { ENGINE = null; }
+  try {
+    const qr = await import('./runtime/question_runtime.mjs');
+    const r = await fetch('./models/question_model.json');
+    if (r.ok) { QMODEL = await r.json(); questionProb = (t) => qr.questionProbability(QMODEL, t); }
+  } catch (e) { QMODEL = null; }
   try {
     const r = await fetch('./data/semantic.json');
     if (r.ok) { SEM = loadSemantic(await r.json()); SEM_STATE = 'جاهزة'; }
@@ -6086,10 +6093,11 @@ function verdictBlock(text) {
   if (!ENGINE) return `<div class="card" style="background:var(--card2)"><h2 style="font-size:15px">قراءة المحرك</h2><p class="note">المحرك لسه بيحمّل…</p></div>`;
   const r = ENGINE.classify(text);
   const ml = r.model_labels || {};
-  const ct = ml.tone, sw = ml.tone_subword, gt = ml.generated_tone, qm = ml.question;
+  const ct = ml.tone, sw = ml.tone_subword, gt = ml.generated_tone;
   const genOk = gt && gt.asserts !== false && (gt.label === 'حزين' || gt.label === 'قلق' || gt.label === 'بارد');
   const chosen = genOk ? gt : (sw || ct);
-  const isQ = qm ? !!qm.is_question : false;
+  const learnedP = questionProb ? questionProb(text) : null;
+  const isQ = learnedP !== null ? learnedP >= (QMODEL.threshold || 0.95) : null;
   const gloss = {
     'دافي': 'كلام دافي وحنين', 'مرح': 'هزار وضحك', 'متضايق': 'ضيق وملل', 'غاضب': 'غضب',
     'حزين': 'حزن', 'قلق': 'قلق وتوتر', 'بارد': 'برود', 'محايد': 'كلام عادي',
@@ -6106,15 +6114,16 @@ function verdictBlock(text) {
   return `<div class="card" style="background:var(--card2);border:1px solid var(--line)">
     <h2 style="font-size:15px;margin-bottom:8px">قراءة المحرك</h2>
     <div class="row" style="gap:8px;margin-bottom:8px">
-      <span class="tag" style="font-size:14px;padding:6px 12px">${isQ ? 'سؤال' : 'كلام عادي'}</span>
+      ${isQ === null ? '' : `<span class="tag" style="font-size:14px;padding:6px 12px">${isQ ? 'سؤال' : 'كلام عادي'}</span>`}
       <span class="tag" style="font-size:14px;padding:6px 12px">${chosen ? esc(chosen.label) : 'مفيش قراءة'}</span>
     </div>
     <p style="margin:0;font-size:15px">${plain}${weak ? ' — والقراءة دي ضعيفة، المحرك مش ماسك سبب واضح.' : ''}</p>
     ${disagree ? `<p class="note" style="margin:6px 0 0">فيه خلاف بين طبقتين في المحرك: واحدة شايفاها «${esc(ct.label)}» والتانية «${esc(sw.label)}»، فخد القراءة دي كاحتمال.</p>` : ''}
+    <p class="note" style="margin:6px 0 0">كاشف الأسئلة بيمسك أسئلتك كلها تقريبًا، وممكن يحسب سؤال بلاغي سؤال زي «ازيك عامل ايه» أو «انا مالي ومال الاء دي». الوسم ده مش حكم على الجملة.</p>
     <details style="margin-top:10px"><summary class="note" style="cursor:pointer">تفاصيل</summary>
       <div class="note" style="margin-top:8px">
         الطبقة اللي ردت: ${genOk ? 'موديل الجمل المولّدة' : 'موديل الكلمات الجزئية'}<br>
-        ثقة السؤال: ${qm ? qm.p.toFixed(2) + ' (حد ' + qm.threshold + ')' : '—'}<br>
+        ثقة السؤال: ${learnedP !== null ? learnedP.toFixed(2) + ' (حد ' + (QMODEL.threshold || 0.95) + ')' : '—'}<br>
         ثقة النبرة: ${chosen ? chosen.p.toFixed(2) : '—'}<br>
         أوزان الكلمات: ${(chosen && chosen.top_words || []).slice(0, 5).map((w) => `${esc(w.word)} ${Number(w.contribution).toFixed(2)}`).join('، ') || '—'}<br>
         النبرة العامة: ${esc(r.label)} ${r.polarity_score ? '(' + r.polarity_score.toFixed(2) + ')' : ''}
@@ -6162,7 +6171,7 @@ function engineBlock(text) {
 function breakdownBlock(text) {
   const tokens = tokenize(text);
   const f = featuresOf(text);
-  const ruleFlags = { 'سؤال': f.isQuestion, 'خلاف': f.conflict, 'عتاب': f.reproach, 'اعتذار': f.apology, 'دفء': f.warmth || f.affection, 'هزار': f.isLaugh };
+  const ruleFlags = { 'خلاف': f.conflict, 'عتاب': f.reproach, 'اعتذار': f.apology, 'دفء': f.warmth || f.affection, 'هزار': f.isLaugh };
   const sem = SEM ? semanticScore(SEM, tokens) : null;
   const rows = tokens.map((t) => {
     let best = { label: null, score: 0, seed: null };
@@ -6210,7 +6219,7 @@ function probe() {
   const tokens = tokenize(text);
 
   const flags = Object.entries({
-    'سؤال': f.isQuestion, 'خلاف': f.conflict, 'عتاب': f.reproach, 'اعتذار': f.apology,
+    'خلاف': f.conflict, 'عتاب': f.reproach, 'اعتذار': f.apology,
     'دفء/مودة': f.warmth || f.affection, 'هزار/ضحك': f.isLaugh, 'أمر/طلب': f.isCommand,
     'رد مختصر': f.isBackchannel,
   }).map(([k, v]) => `<span class="tag" style="opacity:${v ? 1 : 0.35}">${v ? '✓' : '·'} ${k}</span>`).join('');
