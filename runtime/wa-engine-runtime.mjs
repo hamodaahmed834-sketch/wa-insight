@@ -24,7 +24,7 @@ const STRETCH_RE = /(.)\1{1,}/g;
 const STRETCHED_RE = /(.)\1{2,}/;
 const LETTER_TEST = /\p{L}/u;
 const WS_RE = /[ \t]+/g;
-import { loadLayer, composeTextFull } from "./acts_runtime.mjs";
+import { loadLayer, composeTextFull, supports } from "./acts_runtime.mjs";
 
 export const NEGATORS = new Set(["مش", "ما", "لا", "بلاش", "مفيش", "ابدا", "ولا", "مب", "غير"]);
 
@@ -444,7 +444,26 @@ export class Engine {
     const label = score > 0 ? "positive" : (score < 0 ? "negative" : "neutral");
     const flags = ["conflict", "repair", "affection", "greeting", "goodbye", "gratitude", "refusal", "question_words"].filter((k) => lex[k].length);
     const flagWords = {}; for (const k of flags) flagWords[k] = lex[k].slice(0, 6);
-    return { label, acts, trace, polarity_score: score, polarity_words: hits, lexicon_flags: flags, flag_words: flagWords,
+    // The reading the panel shows is the subword layer's, so the withholding test runs on that one.
+    let toneReported = null, unresolvedReason = null, unresolved = null;
+    if (this.actsLayer && this.m.supervised && this.m.supervised.models
+        && this.m.supervised.models.tone_subword && acts.length) {
+      try {
+        const toks2 = tokenize(text).match;
+        const [lab2] = this.nbMulti(this.m.supervised.models.tone_subword, subwordTokens(toks2));
+        const v = supports(lab2, acts, this.actsLayer.actTone, this.actsLayer.actToneBase);
+        if (!v.supported && v.evidence) {
+          unresolved = v.evidence;
+          unresolvedReason = "الحركة دي «" + v.evidence.act + "»، ومزاجها مش بيتحدد من الكلام لوحده: "
+            + v.evidence.act + " بتيجي " + v.evidence.top_tone + " " + v.evidence.top_share + "% من "
+            + v.evidence.n + " صف، ومعاها " + lab2 + " " + v.evidence.reading_share + "% بس";
+        } else {
+          toneReported = lab2;
+        }
+      } catch (exc) { /* withholding is an addition; never break classify for it */ }
+    }
+    return { label, acts, trace, tone_reported: toneReported, unresolved_reason: unresolvedReason,
+      unresolved, polarity_score: score, polarity_words: hits, lexicon_flags: flags, flag_words: flagWords,
       learned_tone: { p_positive: Math.round(pPos * 1e4) / 1e4, log_odds: Math.round(s * 1e3) / 1e3, top_words: thits.slice(0, 6), note: "trained on emoji distant labels; weak on its own" },
       topics, emoji, tokens: raw.length, model_labels: this.modelLabels(match) };
   }

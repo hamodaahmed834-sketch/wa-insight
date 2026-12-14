@@ -28,6 +28,8 @@ export function loadLayer(layer) {
     suffixOrder: layer.suffix_order || Object.keys(layer.suffixes || {}),
     stems,
     exclusions: layer.exclusions || {},
+    actTone: layer.act_tone || {},
+    actToneBase: layer.act_tone_base || {},
   };
 }
 
@@ -335,4 +337,37 @@ export function detectNegationScope(text) {
     }
   }
   return out;
+}
+
+// ---- does the move carry the reading? (mirror of wa_engine/act_tone.supports) -------------------
+// Two independent tests. Decisive acts (provocation, reassurance) must produce the reading at least
+// as often as the pool does; every other act uses the looser bar that was measured on the frozen 300.
+const DECISIVE = new Set(["provocation", "reassurance"]);
+
+export function supports(reading, acts, table, base, maxLift = 0.95, minTopShare = 30, minN = 20) {
+  const evidence = [];
+  for (const a of acts || []) {
+    const rec = (table || {})[a];
+    if (!rec) continue;
+    const counts = rec.tones || {};
+    const n = rec.n || 0;
+    const b = (base || {})[reading];
+    if (n < minN || !Object.keys(counts).length || !b) continue;
+    const top = Object.keys(counts).reduce((x, y) => (counts[y] > counts[x] ? y : x));
+    const ev = { act: a, lift: Math.round(((counts[reading] || 0) / n) / b * 100) / 100, n,
+                 top_tone: top, top_share: Math.round(100 * counts[top] / n),
+                 reading_share: Math.round(100 * (counts[reading] || 0) / n) };
+    evidence.push(ev);
+    if (DECISIVE.has(a) && ev.lift < 1.0) return { supported: false, evidence: ev };
+  }
+  let worst = null;
+  for (const ev of evidence) {
+    if (DECISIVE.has(ev.act)) continue;
+    if (ev.lift < maxLift && ev.top_share >= minTopShare) {
+      if (!worst || ev.lift < worst.lift) worst = ev;
+    }
+  }
+  if (worst) return { supported: false, evidence: worst };
+  const best = evidence.length ? evidence.reduce((x, y) => (y.lift > x.lift ? y : x)) : null;
+  return { supported: true, evidence: best };
 }
