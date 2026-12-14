@@ -642,7 +642,9 @@ export class Engine {
         // A death wish is aimed at him rather than acted by the speaker, so the verb class cannot catch it
         // and it was reading طلب — دافي at 38%: warmth on a wish that he die is the reading he would
         // notice first. The act is left alone; the mood is not warm.
-        const DEATH_WISH_RE = /(?:ياريتك|ياريت|يا\s*ريت|اتمن[يى]|اتمنّى|نفسي)\s*(?:انك\s*)?(?:تموت|تموتي|تموتوا|يموت)/;
+        // The wish family, not one verb: the red team tested eight shapes and the fix held on four. A wish
+        // that he die, disappear, be gone or be dead is the same act of wishing him away.
+        const DEATH_WISH_RE = /(?:ياريتك|ياريت|يا\s*ريت|اتمن[يى]|اتمنّى|نفسي)\s+(?:\S+\s+){0,2}(?:تموت|تموتي|تموتوا|يموت|تختفي|تختفى|تغيب|ميت|ميتة|ميّت)/;
         if (DEATH_WISH_RE.test(text || "")) {
           toneWish = true;
           // A wish that he die is not a request: «ياريت» carries طلب in the layer and a death wish
@@ -735,19 +737,23 @@ export class Engine {
         // If the object test says this is not a threat, the anger is not supported either: a figure of
         // speech about chocolate should not read غاضب just because the verb was violent. The act stood
         // down for a reason, and the mood has to follow the act or the panel contradicts itself.
-        if (harmStoodDown && choice === "غاضب" && !acts.some((a) => a === "threat" || a === "disrespect" || a === "betrayal")) {
-          const calmer = Object.entries(probs2 || {}).filter(([k]) => k === "محايد" || k === "متضايق" || k === "مرح")
-            .sort((a, b) => b[1] - a[1]);
-          choice = calmer.length ? calmer[0][0] : "محايد";
-          toneGuarded = true;
-        }
-        // A habitual or temporal frame is not a feeling. «كل ما اشوفك بفتكر» is a statement about every
-        // time, and it was reading متضايق after the joke guard refused the playful reading; «بعد ما»,
-        // «قبل ما», «لحد ما» are the same shape. The frame carries no mood, so the mood is neutral unless
-        // something hostile is in it.
-        if (/(كل|لحد|بعد|قبل|وقت)\s*ما/.test(text || "")
-            && !acts.some((a) => a === "threat" || a === "disrespect" || a === "betrayal")) {
+        // «هكسر البيضه» was landing in مرح after the object test: the false threat went and the joke guard
+        // then invented a joke. A harm verb pointed at a thing is a figure of speech about that thing, so
+        // it reads neutral and the mood stops there.
+        if (harmStoodDown) {
           choice = "محايد"; toneGuarded = true;
+        }
+        // The temporal frame is a prior, not a suppression. It was written to stop a refused joke falling
+        // into a cold mood, and as written it overrode the content: nine sentences on the same frames with
+        // a warm, a sad, an anxious and a bitter line inside all read محايد. So it now touches only the
+        // case it was built for — a refused joke on a frame — and the content keeps its vote everywhere
+        // else. A refused joke on a frame reads دافي when the joke was the model's clear favourite,
+        // because a refused joke usually means warmth was intended, and محايد otherwise.
+        if (humourRefused && /(كل|لحد|بعد|قبل|وقت)\s*ما/.test(text || "")
+            && !acts.some((a) => a === "threat" || a === "disrespect" || a === "betrayal")) {
+          const pJoke = (probs2 && probs2["مرح"]) || 0;
+          choice = pJoke >= 0.5 ? "دافي" : "محايد";
+          toneGuarded = true;
         }
         if (greeting && !hostile) { choice = "دافي"; toneGuarded = true; }
         // Laughter forces the reading. Measured on the shipped build: the layer produced مرح on 2 of the
