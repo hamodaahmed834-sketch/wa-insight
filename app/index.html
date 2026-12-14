@@ -1274,8 +1274,6 @@ async function trainOnMatrix() {
 
 // ---- the trained model and the semantic layer, both loaded once
 let ENGINE = null;
-let QMODEL = null;
-let questionProb = null;
 let SEM = null;
 let SEM_STATE = 'لسه';
 (async () => {
@@ -1283,11 +1281,6 @@ let SEM_STATE = 'لسه';
     const mod = await import('./runtime/wa-engine-runtime.mjs');
     ENGINE = await mod.Engine.fromFiles('./models/wa-engine-model.json', './data/acts-layer.json');
   } catch (e) { ENGINE = null; }
-  try {
-    const qr = await import('./runtime/question_runtime.mjs');
-    const r = await fetch('./models/question_model.json');
-    if (r.ok) { QMODEL = await r.json(); questionProb = (t) => qr.questionProbability(QMODEL, t); }
-  } catch (e) { QMODEL = null; }
   try {
     const r = await fetch('./data/semantic.json');
     if (r.ok) { SEM = loadSemantic(await r.json()); SEM_STATE = 'جاهزة'; }
@@ -1381,8 +1374,9 @@ function verdictBlock(text) {
   const corpus = [sw, ct].filter((x) => x && x.label).sort((a, b) => b.p - a.p)[0] || null;
   const genOk = gt && gt.asserts !== false && gt.label && gt.p >= 0.45 && (!corpus || gt.p > corpus.p);
   const chosen = selectionRule === 'subword_only' ? (sw || corpus) : (genOk ? gt : corpus);
-  const learnedP = questionProb ? questionProb(text) : null;
-  const isQ = learnedP !== null ? learnedP >= (QMODEL.threshold || 0.95) : null;
+  const qm = ml.question || null;
+  const learnedP = qm && typeof qm.p === 'number' ? qm.p : null;
+  const isQ = qm ? !!qm.is_question : null;
   const gloss = {
     'دافي': 'كلام دافي وحنين', 'مرح': 'هزار وضحك', 'متضايق': 'ضيق وملل', 'غاضب': 'غضب',
     'حزين': 'حزن', 'قلق': 'قلق وتوتر', 'بارد': 'برود', 'محايد': 'كلام عادي',
@@ -1401,7 +1395,8 @@ function verdictBlock(text) {
   const clarityP = chosen ? topShare(chosen.calibrated_probs, chosen.p_calibrated !== undefined ? chosen.p_calibrated : chosen.p) : null;
   const UNCLEAR = 0.15;
   const unclear = clarityP !== null && clarityP < UNCLEAR;
-  const shownLabel = unclear ? 'مش واضحة' : (chosen ? chosen.label : 'مفيش قراءة');
+  const withheld = Object.prototype.hasOwnProperty.call(r, 'tone_reported') && r.tone_reported === null;
+  const shownLabel = withheld ? 'مش واضحة' : (unclear ? 'مش واضحة' : (chosen ? chosen.label : 'مفيش قراءة'));
 
   // reason comes from the engine's own acts/trace, per the field contract
   const engineActs = Array.isArray(r.acts) ? r.acts : [];
@@ -1418,7 +1413,7 @@ function verdictBlock(text) {
     .filter((e) => e && e.word && FN_PHRASE[e.function])
     .slice(0, 2)
     .map((e) => `«${e.word}» ${FN_PHRASE[e.function]}`);
-  const reason = arabicActEffects.length
+  const reason = (withheld && r.unresolved_reason) ? r.unresolved_reason : arabicActEffects.length
     ? arabicActEffects.join(' · ')
     : (actWordBits.length ? actWordBits.join(' · ')
       : (fnBits.length ? fnBits.join(' · ')
@@ -1444,7 +1439,7 @@ function verdictBlock(text) {
         الطبقة اللي ردت: ${chosen === gt ? 'موديل الجمل المولّدة' : (chosen === sw ? 'موديل الكلمات الجزئية' : 'موديل الكلمات الكاملة')} — قاعدة الاختيار من الموديل نفسه: ${selectionRule ? esc(selectionRule) : 'مفيش، فالأقوى بيرد'}<br>
         وضوح القراءة ${clarityP === null ? '—' : Math.round(clarityP * 100) + '٪'} — دي نسبة النبرة الأعلى بين التمانية بعد المعايرة (حرارة الطبقة ${chosen && chosen.temperature !== undefined ? chosen.temperature : '—'})، ونفس الرقم اللي عليه قرار «الطبقة واثقة ولا لأ». النسبة الخام قبل المعايرة ${rawShare === null ? '—' : Math.round(rawShare * 100) + '٪'}. تحت ${Math.round(UNCLEAR * 100)}٪ بس بنقول «مش واضحة».<br>
         أقرب نبرة (مخبية تحت الحد): ${chosen ? esc(chosen.label) : '—'}<br>
-        ثقة السؤال: ${learnedP !== null ? learnedP.toFixed(2) + ' (حد ' + (QMODEL.threshold || 0.95) + ')' : '—'} — والوسم مش حكم: الكاشف ممكن يحسب سؤال بلاغي سؤال زي «ازيك عامل ايه» أو «انا مالي ومال الاء دي».<br>
+        ثقة السؤال: ${learnedP !== null ? learnedP.toFixed(2) + ' (حد ' + (qm && qm.threshold ? qm.threshold : '—') + ')' : '—'} — والوسم مش حكم: الكاشف ممكن يحسب سؤال بلاغي سؤال.<br>
         ثقة النبرة: ${chosen ? chosen.p.toFixed(2) : '—'}<br>
         أوزان الكلمات: ${(chosen && chosen.top_words || []).slice(0, 5).map((w) => `${esc(w.word)} ${Number(w.contribution).toFixed(2)}`).join('، ') || '—'}<br>
         النبرة العامة: ${esc(r.label)} ${r.polarity_score ? '(' + r.polarity_score.toFixed(2) + ')' : ''}
