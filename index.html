@@ -114,7 +114,7 @@
     <details class="note"><summary>؟</summary>بيبدأ أول ما المحادثات تتفتح. مفيش زرار: الدورة، والخسارة، وF1 على رسايل مش في التدريب، كلها بتتحرك هنا.</details>
     <div id="trainRows"></div>
     <div id="trainFinal"></div>
-    <p style="margin-top:14px"><button class="ghost" id="trainReset">امسح التقدّم وابدأ من الأول</button></p>
+
   </section>
 
   <section id="board" class="card" style="padding:18px">
@@ -5741,13 +5741,6 @@ async function clearCheckpoint() {
   } catch (e) {}
 }
 
-$('trainReset').onclick = async () => {
-  await clearCheckpoint();
-  $('trainRows').innerHTML = '';
-  $('trainFinal').innerHTML = '';
-  $('statusCard').classList.add('hidden');
-  location.reload();
-};
 
 async function trainOnMatrix() {
   let m = null;
@@ -5940,6 +5933,33 @@ function engineBlock(text) {
   </div>`;
 }
 
+function breakdownBlock(text) {
+  const tokens = tokenize(text);
+  const f = featuresOf(text);
+  const ruleFlags = { 'سؤال': f.isQuestion, 'خلاف': f.conflict, 'عتاب': f.reproach, 'اعتذار': f.apology, 'دفء': f.warmth || f.affection, 'هزار': f.isLaugh };
+  const sem = SEM ? semanticScore(SEM, tokens) : null;
+  const rows = tokens.map((t) => {
+    let best = { label: null, score: 0, seed: null };
+    if (sem) for (const [label, v] of Object.entries(sem)) if (v.word === t && v.score > best.score) best = { label, score: v.score, seed: v.seed };
+    const kept = best.score >= 0.35;
+    const flags = Object.entries(ruleFlags).filter(([, v]) => v).map(([k]) => k);
+    return `<tr>
+      <td style="padding:6px 8px">${esc(t)}</td>
+      <td style="padding:6px 8px;color:${kept ? 'var(--green)' : 'var(--muted)'}">${kept ? 'محسوبة' : 'متشالة'}</td>
+      <td style="padding:6px 8px;color:var(--muted)">${best.label ? `${AR_LABEL[best.label] || best.label} ${best.score.toFixed(2)}${best.seed ? ` ← ${esc(best.seed)}` : ''}` : (flags.length ? flags.join('، ') : '—')}</td>
+    </tr>`;
+  }).join('');
+  const top = SEM ? Object.entries(sem).sort((a, b) => b[1].score - a[1].score)[0] : null;
+  return `<div class="card" style="background:var(--card2)">
+    <h2 style="font-size:15px">تفصيص الجملة</h2>
+    <table style="width:100%;border-collapse:collapse;font-size:13px">
+      <thead><tr style="color:var(--muted);text-align:start"><th style="text-align:start;padding:4px 8px">الكلمة</th><th style="text-align:start;padding:4px 8px">حسابها</th><th style="text-align:start;padding:4px 8px">ساهمت في</th></tr></thead>
+      <tbody>${rows}</tbody>
+    </table>
+    <p class="note" style="margin-top:10px">القراءة النهائية: ${top ? `${AR_LABEL[top[0]] || top[0]} ${top[1].score.toFixed(2)}` : 'مفيش'} · ${ar(tokens.length)} كلمة، ${ar(tokens.filter((t) => sem && Object.values(sem).some((v) => v.word === t && v.score >= 0.35)).length)} منهم ساهمت في القراءة.</p>
+  </div>`;
+}
+
 function semanticBlock(text) {
   if (!SEM) return `<div class="card" style="background:var(--card2)"><h2 style="font-size:15px">الطبقة الدلالية</h2><p class="note">بتتحمّل…</p></div>`;
   const top = semanticTop(text);
@@ -5985,7 +6005,8 @@ function probe() {
       <p class="note">الجملة بتتقري لوحدها هنا. في التقرير كل رسالة بتتقري مع ١٠ رسايل قبلها و١٠ بعدها.</p>
     </div>
     ${engineBlock(text)}
-    ${semanticBlock(text)}`;
+    ${semanticBlock(text)}
+    ${breakdownBlock(text)}`;
 }
 $('probeGo').onclick = probe;
 $('probe').addEventListener('keydown', (e) => { if (e.key === 'Enter') probe(); });
