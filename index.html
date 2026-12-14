@@ -5707,7 +5707,7 @@ async function loadQueue() {
   $('qBar').style.width = total ? Math.min(100, Math.round((done / total) * 100)) + '%' : '0%';
   $('queueState').textContent = done ? 'شغال' : 'لسه ما بدأش';
   $('qNote').textContent = meta
-    ? `الطابور: ${ar(meta.messages)} رسالة في ${ar(meta.windows)} نافذة من ${ar(meta.chats)} محادثة، بترتيبها الحقيقي (${ar(meta.windowSize)} رسالة في النافذة) · آخر دفعة: ${(prog && prog.updatedAt) || '—'}`
+    ? `الطابور: ${ar(meta.messages)} رسالة في ${ar(meta.windows)} نافذة من ${ar(meta.chats)} محادثة، بترتيبها الحقيقي (${ar(meta.windowSize)} رسالة في النافذة) · إصدار ${esc(meta.queueVersion || 'v1')} · آخر دفعة: ${(prog && prog.updatedAt) || '—'}`
     : 'الطابور لسه مش مبني.';
 }
 

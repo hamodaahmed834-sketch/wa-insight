@@ -37,6 +37,7 @@ files.forEach((f, ci) => {
     windows++;
     slice.forEach((m, i) => {
       lines.push(JSON.stringify({
+        mid: `${chat}:${windowId}:${i}`,
         window: windowId,
         chat,
         pos: i,
@@ -49,7 +50,7 @@ files.forEach((f, ci) => {
 });
 fs.writeFileSync(OUT, lines.join('\n') + '\n');
 fs.writeFileSync('data/queue-meta.json', JSON.stringify({
-  format: 'wa-insight/context-queue/1', windows, messages, chats: files.length,
+  format: 'wa-insight/context-queue/1', queueVersion: 'v1', windows, messages, chats: files.length,
   windowSize: SIZE, updatedAt: new Date().toISOString().slice(0, 16).replace('T', ' '),
 }));
 console.log('windows', windows, '· messages', messages, '· chats', files.length, '· file', (fs.statSync(OUT).size / 1048576).toFixed(1) + 'MB');
