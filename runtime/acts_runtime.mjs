@@ -11,7 +11,7 @@ const OUT = (s) => { if (typeof process !== "undefined" && process.stdout) proce
 // No import from the runtime here, on purpose: the runtime imports this module to put acts into
 // classify(), and a two-way import would be a cycle. The tokeniser is passed in instead.
 
-const NEG = "نفي", CONT = "استمرار", REQ = "طلب", CLOSE = "إقفال", SURR = "استسلام",
+const NEG = "نفي", CONT = "استمرار", REQ = "طلب", CLOSE = "إقفال", SURR = "استسلام", EXPULSE = "طرد", RULE = "قاعده", REMIND = "تذكير", MEDIATE = "تهدئه", REPROACH = "عتاب", COMPLAIN = "شكوى", WARN = "تحذير", WAIT = "انتظار",
   QUEST = "استفهام", THREAT = "تهديد", REFUSE = "رفض", BYE = "وداع", RECIP = "متقابل";
 const VERB_FUNCTIONS = new Set(["طلب", "استمرار", "إقفال", "استسلام", "تهديد", "تحذير"]);
 const NOTHING = new Set(["مش وظيفي", "غير معروف", null, undefined, ""]);
@@ -192,6 +192,14 @@ export function composeActs(tokens, L, splitter = null) {
     else if (fn === SURR) { addAct("surrender"); effect.push("surrender"); }
     else if (fn === QUEST) { addAct("question"); effect.push("question"); }
     else if (fn === THREAT) { addAct("threat"); effect.push("threat"); }
+    else if (fn === EXPULSE) { addAct("expulsion"); effect.push("طرد من الجروب"); }
+    else if (fn === WARN) { addAct("warning"); effect.push("تحذير"); }
+    else if (fn === WAIT) { addAct("waiting"); effect.push("انتظار"); }
+    else if (fn === RULE) { addAct("rule"); effect.push("قاعدة"); }
+    else if (fn === REMIND) { addAct("reminder"); effect.push("تذكير"); }
+    else if (fn === MEDIATE) { addAct("mediation"); effect.push("تهدئة"); }
+    else if (fn === REPROACH) { addAct("reproach"); effect.push("عتاب"); }
+    else if (fn === COMPLAIN) { addAct("complaint"); effect.push("شكوى"); }
     else if (fn === REFUSE) { addAct("refusal"); effect.push("رفض"); }
     else if (fn === BYE) { addAct("departure"); effect.push("وداع: انتهاء أو مغادرة"); }
     else if (fn === RECIP) {
@@ -499,6 +507,8 @@ export const ACT_AR = {
   reason: "سبب", softener: "تلطيف", continuation: "استكمال", addendum: "إضافة", question: "سؤال",
   surrender: "استسلام", threat: "تهديد", closing: "إقفال", provocation: "تهديد", betrayal: "خيانة", neglect: "إهمال", disrespect: "عدم احترام",
   surprise: "مفاجأة", reassurance: "طمأنة",
+  expulsion: "طرد", warning: "تحذير", rule: "قاعدة", reminder: "تذكير",
+  mediation: "تهدئة", reproach: "عتاب", complaint: "شكوى", waiting: "انتظار",
 };
 export function arDigits(n) {
   return String(n).replace(/[0-9]/g, (d) => "٠١٢٣٤٥٦٧٨٩"[+d]);

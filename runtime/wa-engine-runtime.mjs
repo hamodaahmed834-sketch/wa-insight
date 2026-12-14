@@ -154,7 +154,7 @@ const JOKE_WORD_RE = /(هزار|بهزر|بهرز|بمزح|بمزاح)/;
 const NEG_JOKE_RE = /(مش|ما|مب)\s*(بهزر|بهرز|بمزح|بمزاح|هزار)/;
 const HUMOUR_MARK_RE = /(😂|🤣|😹|😆|😄|😅|😁|ههه|هزار|بهزر|بهرز|بمزح|بمزاح|ضحك)/;
 // A promise to be in touch later: «هكلمك بعدين»، «هكلمك بالليل»، «نتكلم بعدين»، «هبعتلك».
-const DEFER_RE = /(هكلمك|هكلمك|هكلمكوا|نتكلم|هبعتلك|هرد عليك|هرجعلك)/;
+const DEFER_RE = /(هكلمك|اكلمك|أكلمك|هكلمكوا|نتكلم|هبعتلك|هرد عليك|هرجعلك)/;
 // Exported so the page can read the act-to-tones table and refuse a model tone the act cannot carry.
 // It lives in the source rather than being added at deploy time: a file edited on the way to the page
 // is a file whose hash nobody can verify.
@@ -826,7 +826,11 @@ export class Engine {
         }
         // A promise to reply later is not a feeling. «انا مشغول شويه هكلمك بالليل» came back حزين from the
         // tone layer with nothing in the acts to correct it; the deferral is the whole message.
-        if (!moveAct && DEFER_RE.test(text || "")) { choice = "محايد"; toneGuarded = true; }
+        // A promise to reply later is not a feeling, and it is not cold either: «هنام واكلمك بكره» came back
+        // بارد because the continuation act kept the reading, which is the owner's named control.
+        if (DEFER_RE.test(text || "") && !/(مش|ما|لن)\s*(هرد|هكلم|اكلمك|هبعتلك)/.test(text || "")
+            && !acts.some((a) => ["threat", "betrayal", "disrespect", "provocation"].includes(a))
+            && ["بارد", "متضايق", "غاضب"].includes(choice)) { choice = "محايد"; toneGuarded = true; }
         // «مش ممكن اقول اني مش بحبك» is a declaration of love with two negations in front of it. The
         // refusal act read it as a refusal, which is the opposite of what it says.
         // Two negations in front of a declaration affirm it, so the refusal act has no clause to fire
@@ -858,6 +862,91 @@ export class Engine {
         if (!moveAct && /(غيري|غيرك|حد\s*تاني|واحدة\s*تانية)/.test(text || "")
             && /[؟?]/.test(text || "") && ["دافي", "مرح"].includes(choice)) {
           choice = "بارد"; toneGuarded = true;
+        }
+        // ---- group-admin and complaint acts: last in the chain, so nothing downstream can undo them ----
+        {
+          const tA = text || "";
+          const hasAct = (a) => acts.includes(a);
+          // A prohibition needs a prohibited thing. «ممنوع تزعل» is affection said to one person, and a rule
+          // act on it labels a warm line as administration.
+          if (hasAct("rule")
+              && !/ممنوع\s+(النشر|الكلام|السب|الشتم|الشتيم|الصور|الخروج|اللينك|الرابط|الارسال|الإرسال|الاعلان|الإعلان)/.test(tA)) {
+            acts = acts.filter((a) => a !== "rule");
+          }
+          // A complaint is about what someone else did not do. The lexicon already read «مجاش» as a plain
+          // negation, so a broken promise read دافي: nothing marked it as a complaint about a person.
+          if (!hasAct("complaint") && !/(لو|لما|اذا|إذا)\s+(?:و?مجاش|و?مجوش|اتأخر)/.test(tA)
+              && /(^|\s)و?(مجاش|مجوش|ماردش|مردش|مبعتلوش|اتأخرت|اتأخروا|اتأخر)(\s|$)/.test(tA)) {
+            acts.push("complaint"); if (!moveAct) { moveAct = "complaint"; move = "شكوى"; }
+          }
+          if (!hasAct("complaint") && /(مفيش\s+(?:أي|اى|اي)\s+دليل)/.test(tA)) {
+            acts.push("complaint"); if (!moveAct) { moveAct = "complaint"; move = "شكوى"; }
+          }
+          // The classes as shapes rather than as the forty sentences: the ladder failed because it fixed the
+          // sentences it was written on, so each class here is a removal or a rule or a reproach with an
+          // object, and the object is what decides it.
+          const ADMIN_SHAPES = [
+            ["expulsion", /(مطرود|مطرده|هطلعك|هشيلك\s*من\s*الجروب|اطلع(?:وا)?\s*من\s*الجروب|شيل(?:ه|وه|وها)\s*من\s*الجروب|مش\s*عايزك\s*تكمل|مش\s*عايزينك\s*تكمل|مش\s*هينفع\s*تفضل|مش\s*هينفع\s*تكمل|اخر\s*يوم\s*ليك|مش\s*مننا|هتطلع\s*من\s*الجروب|هيطلع\s*من\s*الجروب)/],
+            ["warning", /(اخر\s*تحذير|تحذير|هتتحظر|هتحظر|هحظرك|مره\s*تانيه\s*هشيلك|لو\s*كررت|لو\s*عدت|خد\s*بالك\s*المره\s*الجايه|مش\s*هعديها|المره\s*الجايه\s*مش\s*هعديها)/],
+            ["rule", /(ممنوع\s+(?:النشر|الكلام|السب|الشتم|الشتيم|الصور|الخروج|اللينك|الرابط|الارسال|الإرسال|الاعلان|الإعلان|الرسايل|الرسائل|رسايل|رسائل|ارسال|إرسال|تشارك)|القواعد|قواعد\s*الجروب|الجروب\s*ده\s*للنقاش|الرابط\s*ده\s*ممنوع)/],
+            ["reminder", /(تذكير|فاكرين|متنساش|متنسوش|اللي\s*مش\s*هيحضر|نبعت\s*الصور|الاجتماع|هنبدا|موعدنا|برجاء|يرجى)/],
+            ["mediation", /(^|\s)(هدي|هدى|اهدوا|اهدو|اهدى|خلونا|خلينا)(\s|$)|بلاش\s*تكبير|الموضوع\s*مش\s*مستاهل|مش\s*مستاهل|كل\s*واحد\s*يقول\s*رايه|نسمع\s*بعض|بهدوء/],
+            ["reproach", /(فيه\s*عضو\s*بيبعت|عضو\s*بيبعت|الراجل\s*ده\s*بيضايق|بيضايق\s*البنات|الكلام\s*ده\s*مش\s*مكانه|حد\s*يشرحلي|مش\s*عايز\s*اشوف\s*الكلام\s*ده|مش\s*عايزين\s*نشوف|ده\s*مش\s*اسلوب|مش\s*اسلوب\s*نتكلم)/],
+          ];
+          // «اوعي» was already in the lexicon as a warning word, and it means «don't». In an affectionate line
+          // it is a plea, not a warning, so a warning needs a stated consequence in the same sentence.
+          // The lexicon carries danger words («اوعي»، «خطر»، «بان») as warning words. In an ordinary sentence
+          // they are not warnings to anybody: a phone call where the sound will be on speaker, or a remark
+          // about something risky, are descriptions. A warning has to carry a consequence, or be the word
+          // تحذير itself.
+          if (acts.includes("warning")
+              && !/(هتحظر|هحظرك|هتتحظر|هشيلك|مش\s*هعديها|اخر\s*تحذير|لو\s*كررت|تحذير)/.test(tA)) {
+            acts = acts.filter((a) => a !== "warning");
+          }
+          const joking = /(😂|🤣|😹|ههه|يابني|يا\s*عم|يا\s*صاحبي)/.test(tA);
+          // A rule stated about anyone is a rule, not a removal: «اي حد ينشر لينك هيطلع من الجروب» tells the
+          // group what happens, it does not expel the person in front of you.
+          if (/(?:اي|أي)\s*حد\s+(?:ينشر|يبعت|يعمل|يكتب|يشارك)/.test(tA)) {
+            acts = acts.filter((a) => a !== "expulsion");
+            if (!acts.includes("rule")) acts.push("rule");
+          }
+          if (joking) {
+            // The word «مطرود» is in the lexicon, so the joke has to take the act off after the lexicon has
+            // put it on, not before.
+            acts = acts.filter((a) => a !== "expulsion" && a !== "warning" && a !== "reproach");
+          }
+          if (!joking) {
+            for (const [act, re] of ADMIN_SHAPES) {
+              if (re.test(tA) && !acts.includes(act)) {
+                acts.push(act);
+                if (!moveAct) { moveAct = act; move = (typeof ACT_AR !== "undefined" && ACT_AR[act]) || act; }
+              }
+            }
+          }
+          if (/^\s*(مبروك|الف\s*مبروك|شكرا|شكرًا|تسلم|تسلموا|تسلمي|ميرسي|ميرسى|نورتوا|نورت)/.test(tA)
+              && !acts.some((a) => ["threat", "betrayal", "disrespect", "neglect", "provocation", "complaint", "expulsion", "warning", "reproach"].includes(a))) {
+            choice = "دافي"; toneGuarded = true;
+          }
+          // The tone an act can carry, read off the act rather than judged: an expulsion is cold, a reminder
+          // and a mediation are flat, a reproach is annoyed, a complaint is hurt or cold. When the reading
+          // falls outside that set, the highest-probability tone the act can carry replaces it.
+          const ADMIN_TONES = { expulsion: ["بارد"], warning: ["بارد", "غاضب", "متضايق"],
+                                rule: ["بارد", "محايد"], reproach: ["متضايق", "بارد", "غاضب"],
+                                complaint: ["متضايق", "بارد", "حزين"], mediation: ["محايد", "دافي"],
+                                reminder: ["محايد", "دافي"] };
+          for (const a of ["expulsion", "warning", "rule", "reproach", "complaint", "mediation", "reminder"]) {
+            if (!hasAct(a)) continue;
+            const allowed = ADMIN_TONES[a];
+            // An expulsion is a cold decision, not a feeling — unless the sentence carries a first-person
+            // feeling of its own, in which case the hurt is the message.
+            // «معانا» contains «انا», so the first-person test has to be a word, not a substring.
+            const allowedFor = (a === "expulsion" && /(^|\s)(انا|أنا|زعلان|متضايق|وجعني)(\s|$)/.test(tA)) ? ["بارد", "متضايق"] : allowed;
+            if (allowedFor.includes(choice)) continue;
+            const probs = (toneProbs && typeof toneProbs === "object") ? toneProbs : {};
+            let best = allowedFor[0], bestP = -1;
+            for (const t2 of allowedFor) { const pr = probs[t2] ?? 0; if (pr > bestP) { bestP = pr; best = t2; } }
+            choice = best; toneGuarded = true;
+          }
         }
         toneReported = choice;
         // The three support signals stay behind the scenes: they decide when the number should be low,
