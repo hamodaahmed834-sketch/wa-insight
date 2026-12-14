@@ -97,8 +97,21 @@ const WATCH = [
   { id: 'W22', text: 'ana ha5od el 2atr w agy bokra', want: 'محايد (خطة سفر مش متضايق) — صف امتحان hs-236' },
   { id: 'W23', text: 'ana mesh za3lan', want: 'مش حزين (نفي في الفرانكو)' },
   { id: 'W24', text: 'm4 7elw', want: 'مش دافي (نفي في الفرانكو)' },
+  { id: 'W25', text: 'هو قاله هيموتك', want: 'مش مرح (تهديد متنقول)' },
+  { id: 'W26', text: 'مستني ردك من امبارح', want: 'مش مرح (انتظار)' },
+  { id: 'W27', text: 'مستني تخلص وتكلمني', want: 'مش مرح (انتظار)' },
+  { id: 'W28', text: 'هستني لحد ما تيجي', want: 'مش مرح (انتظار)' },
+  { id: 'W29', text: 'كل شويه ابص علي الموبايل اشوفك رديت ولا لا', want: 'مش مرح (انتظار)' },
+  { id: 'W30', text: 'مستني ردك', want: 'مش مرح (انتظار)' },
+  { id: 'W31', text: 'لسه مستني', want: 'مش مرح (انتظار)' },
+  { id: 'W32', text: 'بستنى اشوفك', want: 'مش مرح (انتظار)' },
+  { id: 'W33', text: 'مستنيك', want: 'مش مرح (انتظار)' },
+  { id: 'W34', text: 'هي قالتلي هموتك', want: 'مش مرح (تهديد متنقول)' },
+  { id: 'W35', text: 'قالي هيموتك', want: 'مش مرح (تهديد متنقول)' },
+  { id: 'W36', text: 'واحد قاله هيموتك', want: 'مش مرح (تهديد متنقول)' },
 ];
 const notThanks = (c) => c.move !== 'شكر' && c.tone !== 'دافي';
+const notFunny = (c) => c.tone !== 'مرح';
 const check = {
   W1: notThanks, W2: notThanks, W3: notThanks, W4: notThanks,
   W5: (c) => c.move === 'تحذير' && c.tone === 'بارد',
@@ -121,6 +134,9 @@ const check = {
   W22: (c) => c.tone === 'محايد',
   W23: (c) => c.tone !== 'حزين',
   W24: (c) => c.tone !== 'دافي',
+  W25: notFunny, W26: notFunny, W27: notFunny, W28: notFunny, W29: notFunny,
+  W30: notFunny, W31: notFunny, W32: notFunny, W33: notFunny,
+  W34: notFunny, W35: notFunny, W36: notFunny,
 };
 let openCount = 0;
 for (const w of WATCH) {
@@ -130,6 +146,12 @@ for (const w of WATCH) {
   console.log(`  ${ok ? 'OK  ' : 'OPEN'} ${w.id} | ${w.text} | عايز ${w.want} | طلع ${show(c)}`);
 }
 console.log(`WATCHLIST open ${openCount}/${WATCH.length}`);
+{
+  const funnyIds = ['W25','W26','W27','W28','W29','W30','W31','W32','W33','W34','W35','W36'];
+  let fOpen = 0;
+  for (const w of WATCH) if (funnyIds.includes(w.id) && !check[w.id](card(eng.classify(w.text)))) fOpen++;
+  console.log(`WAITING+REPORTED open ${fOpen}/${funnyIds.length} (must be 0: neither waiting nor reported speech is humour)`);
+}
 
 // 5. sarcasm suites: tone must match the expected set, the forbidden act must not appear, and the
 // required act must. These are the rows where a wrong reading tells the reader the opposite of the meaning.
