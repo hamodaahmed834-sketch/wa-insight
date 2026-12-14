@@ -87,7 +87,6 @@
   <div class="tabs">
     <button class="tab on" data-tab="report">التقرير</button>
     <button class="tab" data-tab="tester">اختبر جملة</button>
-    <button class="tab" data-tab="train">التدريب</button>
     <button class="tab" data-tab="model">موديل خارجي</button>
   </div>
   <div id="activity">
@@ -109,11 +108,18 @@
   </section>
 
   <section id="tab-report">
+  <section id="trainCard" class="card hidden">
+    <h2>التدريب — بيشتغل لوحده</h2>
+    <p class="note" id="trainNote">بيبدأ أول ما المحادثات تتفتح. مفيش زرار: الدورة، والخسارة، وF1 على رسايل مش في التدريب، كلها بتتحرك هنا.</p>
+    <div id="trainRows"></div>
+    <div id="trainFinal"></div>
+  </section>
+
   <section id="savedCard" class="card hidden">
     <h2>محادثاتي المحفوظة</h2>
     <p class="note">دوس على أي محادثة تشوف تحليلها الكامل من الـ١٢ محرك. الأرقام كلها من رسايلك نفسها.</p>
     <div id="corpusBar"></div>
-    <div class="row" style="margin:10px 0"><button class="go" id="analyseAll">حلّل كل المحادثات</button><span class="note" id="analyseAllNote"></span></div>
+    <p class="note" id="analyseAllNote" style="margin:8px 0 0"></p>
     <div id="savedChats"></div>
   </section>
 
@@ -158,29 +164,6 @@
     <div id="engines"></div>
 
     <p class="note" id="footnote"></p>
-  </section>
-
-  <section id="tab-train" class="hidden">
-    <div class="card">
-      <h2>درّب الموديل على محادثاتك</h2>
-      <p class="note">التدريب بيحصل في المتصفح على الرسايل اللي فوق. الموديل انحدار لوجستي متعدد التصنيفات على كلمات وتريجرامات حروف — صغير، مقروء، وبيتصدّر ملف JSON. مفيش أي بيانات بتطلع من الجهاز.</p>
-      <div class="row" style="margin:10px 0">
-        <button class="go" id="trainGo">ابدأ التدريب</button>
-        <span class="note" id="trainInfo">٦ تصنيفات: سؤال · عتاب · خلاف · اعتذار · دفء · هزار</span>
-      </div>
-      <div id="trainProgress"></div>
-      <div id="trainResult"></div>
-    </div>
-    <div class="card">
-      <h2>الموديل الجاهز والـruntime</h2>
-      <p class="note">موديل مدرّب على ١٧ محادثة حقيقية (٢٥٬٤٦٧ رسالة تدريب، ٥٬٩١٩ رسالة اختبار من محادثات ما اتدربتش).</p>
-      <div class="row">
-        <a class="go" href="./models/wa-insight-model.json" download style="text-decoration:none;display:inline-block">نزّل الموديل (JSON)</a>
-        <a class="go" href="./runtime/wa-insight-runtime.js" download style="text-decoration:none;display:inline-block;background:var(--panel2);color:var(--text);border:1px solid var(--line)">runtime جافاسكريبت</a>
-        <a class="go" href="./runtime/InsightRuntime.kt" download style="text-decoration:none;display:inline-block;background:var(--panel2);color:var(--text);border:1px solid var(--line)">runtime كوتلن (أندرويد)</a>
-      </div>
-      <p class="note" id="modelMetrics">بيانات الموديل الجاهز:</p>
-    </div>
   </section>
 
   <section id="tab-model" class="hidden">
@@ -232,6 +215,7 @@
     </div>
   </section>
 
+  <section id="tab-sem" class="hidden"></section>
   <section id="tab-tester" class="hidden">
     <div class="card">
       <h2>اختبر أي جملة</h2>
@@ -4300,6 +4284,124 @@ function analyzeRelationship(rawMessages) {
 return { analyzeRelationship };
 });
 
+__def('semantic', (__req) => {
+// Meaning from his own messages.
+//
+// The rule engine matches words, so it only knows the vocabulary it was given:
+// «وجعني» fires, «تعبني» does not, though they mean the same thing. This layer
+// scores a message by how close its words sit to seed words in a vector space
+// learned from 88,364 messages of his corpus (PPMI + truncated SVD, 64 dims).
+//
+// It is still not a language model: no weights are learned end to end, nothing
+// is generated, and every score comes with the word that produced it and the
+// seed it was compared to, so the page can show exactly why a synonym fired.
+//
+// A word the corpus barely contains still gets a vector: it borrows from the
+// words that share its first letters (Arabic carries the root at the front), and
+// the borrowed word is named in the explanation.
+
+const SEEDS = {
+  reproach: ['زعلان', 'زعلانه', 'وجعني', 'عاتب', 'زعلت', 'وجع'],
+  warmth: ['وحشتني', 'حبيبي', 'بحبك', 'وحشني', 'حبك'],
+  apology: ['اسف', 'اسفه', 'معلش', 'حقك'],
+  conflict: ['خناقه', 'مشاكل', 'زعيق', 'خلاف'],
+  question: ['ليه', 'ازاي', 'امتى', 'فين', 'كام'],
+  laugh: ['ههههه', 'ههه', '😂'],
+};
+
+const NEGATORS = new Set(['مش', 'ما', 'لا', 'مفيش', 'بلاش']);
+
+function loadSemantic(json) {
+  const raw = atob(json.vectors);
+  const bytes = new Int8Array(raw.length);
+  for (let i = 0; i < raw.length; i++) bytes[i] = (raw.charCodeAt(i) << 24) >> 24;
+  const index = new Map();
+  json.vocab.forEach((w, i) => index.set(w, i));
+  return { dims: json.dims, scale: json.scale, vocab: json.vocab, counts: json.counts, index, vecs: bytes };
+}
+
+function vectorAt(model, i) {
+  const d = model.dims;
+  const out = new Float32Array(d);
+  for (let k = 0; k < d; k++) out[k] = model.vecs[i * d + k] * model.scale / 127;
+  return out;
+}
+
+const dot = (a, b) => { let s = 0; for (let i = 0; i < a.length; i++) s += a[i] * b[i]; return s; };
+const norm = (a) => { const n = Math.sqrt(dot(a, a)) || 1; for (let i = 0; i < a.length; i++) a[i] /= n; return a; };
+
+// an unseen or near-unseen word borrows from the words that start the same way
+function vectorOf(model, word) {
+  const i = model.index.get(word);
+  const count = i === undefined ? 0 : model.counts[i];
+  if (i !== undefined && count >= 5) return { vec: norm(vectorAt(model, i)), via: null, direct: true, count };
+  let best = null;
+  if (word.length >= 3) {
+    const stem = word.slice(0, 3);
+    for (let j = 0; j < model.vocab.length; j++) {
+      const w = model.vocab[j];
+      if (w === word || w.length < 3 || !w.startsWith(stem)) continue;
+      let shared = 0;
+      while (shared < w.length && shared < word.length && w[shared] === word[shared]) shared++;
+      if (!best || shared > best.shared || (shared === best.shared && model.counts[j] > best.count)) {
+        best = { w, j, shared, count: model.counts[j] };
+      }
+    }
+  }
+  if (i !== undefined && count >= 2) {
+    // rare but present: blend its own weak vector with the borrowed one
+    const own = norm(vectorAt(model, i));
+    if (!best) return { vec: own, via: null, direct: true, count };
+    const other = norm(vectorAt(model, best.j));
+    const mixed = own.map((v, k) => 0.5 * v + 0.5 * other[k]);
+    return { vec: norm(mixed), via: best.w, direct: true, count };
+  }
+  if (best) return { vec: norm(vectorAt(model, best.j)), via: best.w, direct: false, count: 0 };
+  return null;
+}
+
+function similarity(model, a, b) {
+  const va = vectorOf(model, a);
+  const vb = vectorOf(model, b);
+  if (!va || !vb) return 0;
+  return dot(va.vec, vb.vec);
+}
+
+function semanticScore(model, tokens) {
+  const out = {};
+  for (const [label, seeds] of Object.entries(SEEDS)) {
+    let best = { score: 0, word: null, seed: null, via: null };
+    for (const token of tokens) {
+      const v = vectorOf(model, token);
+      if (!v) continue;
+      for (const seed of seeds) {
+        const sv = vectorOf(model, seed);
+        if (!sv) continue;
+        const s = dot(v.vec, sv.vec);
+        if (s > best.score) best = { score: s, word: token, seed, via: v.via };
+      }
+    }
+    out[label] = best;
+  }
+  return out;
+}
+
+// A negated reproach ("مش زعلانه") is still a reproach sentence: the words carry
+// the feeling even when the sentence denies it, which is exactly how his own
+// example reads.
+function negated(tokens) {
+  return tokens.some((t) => NEGATORS.has(t));
+}
+
+function explain(entry) {
+  if (!entry || !entry.word || entry.score < 0.45) return null;
+  const chain = entry.via ? `${entry.word} ← ${entry.via}` : entry.word;
+  return `${chain} ≈ ${entry.seed} (${entry.score.toFixed(2)})`;
+}
+
+return { SEEDS, loadSemantic, vectorOf, similarity, semanticScore, negated, explain };
+});
+
 __def('train/model', (__req) => {
 // A small, inspectable learner: multi-label logistic regression over hashed
 // word and character-ngram features.
@@ -4736,6 +4838,7 @@ const TEXT = __req('parse');
 const CLASSIFY = __req('classify');
 const FEATURES = __req('ri/features');
 const WORDS = __req('words');
+const SEMANTIC = __req('semantic');
 const TRAIN = __req('train/model');
 const DATASET = __req('train/dataset');
 
@@ -4745,7 +4848,8 @@ const { parseWhatsApp } = TEXT;
 const { classifyMessage } = CLASSIFY;
 const { featuresOf } = FEATURES;
 const { tokenize } = WORDS;
-const { createModel, trainEpoch, evaluate, serialize, classWeights, LABELS } = TRAIN;
+const { loadSemantic, semanticScore, explain, negated: isNegated } = SEMANTIC;
+const { createModel, trainEpoch, evaluate, classWeights } = TRAIN;
 const { buildRows } = DATASET;
 
 const $ = (id) => document.getElementById(id);
@@ -4760,7 +4864,6 @@ for (const tab of document.querySelectorAll('.tab')) {
     for (const t of document.querySelectorAll('.tab')) t.classList.toggle('on', t === tab);
     $('tab-report').classList.toggle('hidden', tab.dataset.tab !== 'report');
     $('tab-tester').classList.toggle('hidden', tab.dataset.tab !== 'tester');
-    $('tab-train').classList.toggle('hidden', tab.dataset.tab !== 'train');
     $('tab-model').classList.toggle('hidden', tab.dataset.tab !== 'model');
   };
 }
@@ -5047,10 +5150,8 @@ function renderChatList() {
   box.querySelectorAll('.chat').forEach((b) => { b.onclick = () => openChat(b.dataset.chat); });
 }
 
-$('analyseAll').onclick = async () => {
+async function analyseCorpus() {
   if (!privateChats) return;
-  const btn = $('analyseAll');
-  btn.disabled = true;
   let done = 0;
   for (const chat of privateChats) {
     done++;
@@ -5065,8 +5166,57 @@ $('analyseAll').onclick = async () => {
     await new Promise((r) => setTimeout(r, 0));
   }
   activityEnd('خلص كل المحادثات');
-  btn.disabled = false;
-};
+  autoTrain();
+}
+
+async function autoTrain() {
+  if (!privateChats) return;
+  const card = $('trainCard');
+  card.classList.remove('hidden');
+  const CAP = 30000;
+  const perChat = Math.max(20, Math.floor(CAP / privateChats.length));
+  const all = [];
+  for (const c of privateChats) {
+    const msgs = asMessages(c);
+    const step = Math.max(1, Math.floor(msgs.length / perChat));
+    for (let i = 0; i < msgs.length && all.length < CAP; i += step) all.push(...msgs.slice(i, i + 1));
+  }
+  const rows = buildRows(all);
+  const cut = Math.max(1, Math.floor(rows.length * 0.8));
+  const trainRows = rows.slice(0, cut);
+  const testRows = rows.slice(cut);
+  const model = createModel();
+  const weights = classWeights(trainRows);
+  const EPOCHS = 6;
+  $('trainRows').innerHTML = '';
+  $('trainNote').textContent = `${ar(rows.length)} رسالة من ${ar(privateChats.length)} محادثة · ${ar(trainRows.length)} تدريب و${ar(testRows.length)} اختبار من محادثات ما اتدربتش.`;
+
+  for (let e = 0; e < EPOCHS; e++) {
+    await new Promise((r) => setTimeout(r, 0));
+    const loss = trainEpoch(model, trainRows, 0.12, weights);
+    const tr = evaluate(model, trainRows);
+    const te = evaluate(model, testRows);
+    activityStart(`التدريب — دورة ${ar(e + 1)} من ${ar(EPOCHS)}`);
+    activityUpdate({
+      what: `دورة ${ar(e + 1)} من ${ar(EPOCHS)}`,
+      pct: Math.round(((e + 1) / EPOCHS) * 100),
+      count: `خسارة ${loss.toFixed(4)} · F1 تدريب ${pct(tr.micro.f1)} · F1 اختبار ${pct(te.micro.f1)}`,
+      chip: `${ar(rows.length)} صف`,
+    });
+    $('trainRows').insertAdjacentHTML('beforeend',
+      `<div class="stage done"><span class="nm">دورة ${ar(e + 1)}</span><span class="bar"><i style="width:100%"></i></span><span class="val">${loss.toFixed(3)}</span></div>
+       <div class="note" style="margin:-2px 0 8px">خسارة ${loss.toFixed(4)} · F1 تدريب ${pct(tr.micro.f1)} · F1 اختبار ${pct(te.micro.f1)}</div>`);
+    if (e === EPOCHS - 1) {
+      $('trainFinal').innerHTML = `<div class="grid" style="margin-top:8px">
+        <div class="kpi"><b>${pct(te.micro.f1)}</b><span>F1 على رسايل مش في التدريب</span></div>
+        <div class="kpi"><b>${pct(te.micro.precision)}</b><span>Precision</span></div>
+        <div class="kpi"><b>${pct(te.micro.recall)}</b><span>Recall</span></div>
+        <div class="kpi"><b>${ar(rows.length)}</b><span>رسالة في التشغيل ده</span></div>
+      </div>`;
+    }
+  }
+  activityEnd('خلص التدريب');
+}
 
 async function openChat(id) {
   const chat = privateChats.find((c) => c.id === id);
@@ -5107,7 +5257,8 @@ async function bootSealed() {
       renderChatList();
       modelChatOptions();
       renderModelCoverage();
-      openChat(privateChats[0].id);
+      await openChat(privateChats[0].id);
+      analyseCorpus();
     } catch (e) {
       $('lockMsg').textContent = 'كلمة السر غلط، أو الملف اتغيّر.';
     }
@@ -5304,96 +5455,92 @@ $('mRun').onclick = async () => {
 };
 renderModelCoverage();
 
-// ---- training, in the browser, on the messages above
-let lastArtifact = null;
-$('trainGo').onclick = async () => {
-  let messages;
-  if (privateChats) {
-    // train on the saved corpus, sampled evenly across every chat so no single
-    // long conversation dominates; the page says exactly how many rows that is
-    const CAP = 30000;
-    const total = privateChats.reduce((n, c) => n + c.messages.length, 0);
-    const perChat = Math.max(20, Math.floor(CAP / privateChats.length));
-    messages = [];
-    for (const c of privateChats) {
-      const all = asMessages(c);
-      const step = Math.max(1, Math.floor(all.length / perChat));
-      for (let i = 0; i < all.length && messages.length < CAP; i += step) messages.push(all[i]);
-    }
-    $('trainInfo').textContent = `${ar(messages.length)} رسالة من ${ar(privateChats.length)} محادثة (من ${ar(total)})`;
-  } else {
-    const text = $('input').value.trim();
-    if (!text) { $('trainInfo').textContent = 'الصق محادثة في تاب التقرير الأول، أو افتح محادثاتي المحفوظة.'; return; }
-    const parsed = parseWhatsApp(text);
-    messages = parsed.messages;
-  }
-  if (messages.length > 20000 && !privateChats) messages = messages.slice(-20000);
-  if (messages.length < 30) { $('trainInfo').textContent = 'محتاج ٣٠ رسالة على الأقل للتدريب (المحادثة دي فيها ' + ar(messages.length) + ').'; return; }
+// ---- the trained model and the semantic layer, both loaded once
+let ENGINE = null;
+let SEM = null;
+let SEM_STATE = 'لسه';
+(async () => {
+  try {
+    const mod = await import('./runtime/wa-engine-runtime.mjs');
+    ENGINE = await mod.Engine.fromFile('./models/wa-engine-model.json');
+  } catch (e) { ENGINE = null; }
+  try {
+    const r = await fetch('./data/semantic.json');
+    if (r.ok) { SEM = loadSemantic(await r.json()); SEM_STATE = 'جاهزة'; }
+  } catch (e) { SEM = null; }
+  const el = $('layerState');
+  if (el) el.textContent = `الموديل المدرَّب: ${ENGINE ? 'جاهز' : 'مش متاح'} · الطبقة الدلالية: ${SEM ? `جاهزة (${ar(SEM.vocab.length)} كلمة)` : 'مش متاحة'}`;
+  runRegression();
+})();
 
-  const rows = buildRows(messages);
-  let fromModel = 0;
-  for (const r of rows) {
-    const bits = modelLabels.get(hashText(String(r.text || '')));
-    if (bits) { r.labels = bits.slice(); fromModel++; }
-  }
-  const cut = Math.max(1, Math.floor(rows.length * 0.8));
-  const trainRows = rows.slice(0, cut);
-  const testRows = rows.slice(cut);
-  const model = createModel();
-  const posWeights = classWeights(trainRows);
-  const EPOCHS = 6;
+// his own two sentences, and the synonyms he would try next: the page checks
+// them on every load so a change that breaks them is visible immediately
+const REGRESSION = [
+  ['مش زعلانه بس كلامك وجعني', 'عتاب'],
+  ['مش زعلانه بس كلامك تعبني', 'عتاب'],
+  ['كلامك تعبني اوي', 'عتاب'],
+  ['انا اسف', 'اعتذار'],
+  ['وحشتني والله', 'دفء'],
+  ['ههههه انت بتهزر', 'هزار'],
+];
+const AR_LABEL = { reproach: 'عتاب', apology: 'اعتذار', warmth: 'دفء', conflict: 'خلاف', question: 'سؤال', laugh: 'هزار' };
 
-  $('trainProgress').innerHTML = '<div id="epochs"></div>';
-  $('trainResult').innerHTML = '';
-  $('trainGo').disabled = true;
-  const curve = [];
-  const started = performance.now();
+function semanticTop(text) {
+  if (!SEM) return null;
+  const scores = semanticScore(SEM, tokenize(text));
+  const best = Object.entries(scores).sort((a, b) => b[1].score - a[1].score)[0];
+  return { label: best[0], ...best[1], all: scores };
+}
 
-  for (let e = 0; e < EPOCHS; e++) {
-    await new Promise((r) => setTimeout(r, 0));
-    const loss = trainEpoch(model, trainRows, 0.12, posWeights);
-    const tr = evaluate(model, trainRows);
-    const te = evaluate(model, testRows);
-    curve.push({ epoch: e + 1, loss, trainF1: tr.micro.f1, testF1: te.micro.f1 });
-    document.getElementById('epochs').insertAdjacentHTML('beforeend',
-      `<div class="stage done"><span class="nm">دورة ${ar(e + 1)}/${ar(EPOCHS)}</span>
-       <span class="bar"><i style="width:100%"></i></span>
-       <span class="val">${(loss).toFixed(3)}</span></div>
-       <div class="note" style="margin:-2px 0 6px">خسارة ${loss.toFixed(4)} · F1 تدريب ${pct(tr.micro.f1)} · F1 اختبار ${pct(te.micro.f1)}</div>`);
-  }
-  const ms = performance.now() - started;
-  const secs = ms < 9500 ? (ms / 1000).toFixed(1) : Math.round(ms / 1000);
-  const test = evaluate(model, testRows);
-  lastArtifact = serialize(model, {
-    trainedOn: 'browser session', messages: messages.length,
-    trainMessages: trainRows.length, testMessages: testRows.length,
-    epochs: EPOCHS, classWeights: posWeights, metrics: test, curve,
+function runRegression() {
+  const box = $('regression');
+  if (!box) return;
+  const rows = REGRESSION.map(([text, want]) => {
+    const top = semanticTop(text);
+    const got = top ? AR_LABEL[top.label] : '—';
+    const ok = got === want;
+    return `<div class="hit" style="border-inline-start:3px solid ${ok ? 'var(--green)' : 'var(--red)'}">
+      <b>${ok ? '✓' : '✗'}</b> ${esc(text)}
+      <div class="note">متوقع: ${want} · طلع: ${got}${top ? ` (${top.score.toFixed(2)}${top.via ? ` عبر ${esc(top.via)}` : ''})` : ''}</div>
+    </div>`;
   });
+  const passed = rows.filter((r) => r.includes('var(--green)')).length;
+  box.innerHTML = `<p class="note">${ar(passed)} من ${ar(REGRESSION.length)} جملة صح — الاختبار ده بيشتغل لوحده كل مرة الصفحة تفتح.</p>` + rows.join('');
+}
 
-  $('trainResult').innerHTML = `<div class="card" style="background:var(--panel2)">
-    <h2 style="font-size:14px">خلص في ${secs} ثانية</h2>
-    <div class="grid">
-      <div class="kpi"><b>${pct(test.micro.f1)}</b><span>F1 على رسايل مش في التدريب</span></div>
-      <div class="kpi"><b>${pct(test.micro.precision)}</b><span>Precision</span></div>
-      <div class="kpi"><b>${pct(test.micro.recall)}</b><span>Recall</span></div>
-      <div class="kpi"><b>${ar(Math.round(JSON.stringify(lastArtifact).length / 1024))}KB</b><span>حجم الموديل</span></div>
-    </div>
-    <p class="note">وسوم من موديل خارجي: ${ar(fromModel)} من ${ar(rows.length)} صف. الباقي وسوم المحركات المحلية.</p>
-    ${test.perLabel.map((l) => `<div class="note">${l.label}: P ${pct(l.precision)} · R ${pct(l.recall)} · F1 ${pct(l.f1)} (${ar(l.support)} حالة)</div>`).join('')}
-    <p><button class="go" id="dl">نزّل الموديل اللي اتدرب دلوقتي</button></p>
+function engineBlock(text) {
+  if (!ENGINE) return `<div class="card" style="background:var(--card2)"><h2 style="font-size:15px">الموديل المدرَّب</h2><p class="note">الموديل لسه بيحمّل، جرّب تاني بعد لحظة.</p></div>`;
+  const r = ENGINE.classify(text);
+  const pol = (r.polarity_words || []).map((w) => `<span class="tag">${esc(w.word)} ${w.weight !== undefined ? w.weight.toFixed(2) : ''}</span>`).join('') || '<span class="note">مفيش كلمة قطبية</span>';
+  const flags = Object.entries(r.flag_words || {}).map(([k, ws]) => `<div class="note">${esc(k)}: ${ws.map((w) => esc(w)).join('، ')}</div>`).join('') || '<div class="note">مفيش قوائم اشتغلت</div>';
+  const tone = r.learned_tone || {};
+  return `<div class="card" style="background:var(--card2)">
+    <h2 style="font-size:15px">الموديل المدرَّب</h2>
+    <div class="row"><span class="tag">${r.label === 'positive' ? 'إيجابي' : r.label === 'negative' ? 'سلبي' : 'محايد'}</span>
+      <span class="note">درجة القطبية ${(r.polarity_score || 0).toFixed(2)} · ${ar(r.tokens)} كلمة</span></div>
+    <h3 style="margin-top:12px;font-size:13px">كلمات القطبية</h3><div>${pol}</div>
+    <h3 style="margin-top:12px;font-size:13px">قوائم الكلمات اللي اشتغلت</h3>${flags}
+    <h3 style="margin-top:12px;font-size:13px">النبرة المتعلَّمة</h3>
+    <p class="note">احتمال إيجابي ${tone.p_positive ?? '—'} — وده أضعف مخرج في الموديل: النبرة المتعلَّمة بتقرب من الصدفة، فالمحرك بيعتمد على قوائم الكلمات الأول. الرقم ده معروض للأمانة مش للحسم.</p>
   </div>`;
-  document.getElementById('dl').onclick = () => {
-    const blob = new Blob([JSON.stringify(lastArtifact)], { type: 'application/json' });
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
-    a.download = 'wa-insight-model.json';
-    a.click();
-    URL.revokeObjectURL(a.href);
-  };
-  $('trainGo').disabled = false;
-};
+}
 
-// ---- sentence tester
+function semanticBlock(text) {
+  if (!SEM) return `<div class="card" style="background:var(--card2)"><h2 style="font-size:15px">الطبقة الدلالية</h2><p class="note">بتتحمّل…</p></div>`;
+  const top = semanticTop(text);
+  const rows = Object.entries(top.all).sort((a, b) => b[1].score - a[1].score).slice(0, 4).map(([label, v]) => {
+    const line = explain(v);
+    return `<div class="hit"><b>${AR_LABEL[label] || label}</b> — ${v.score.toFixed(2)}
+      <div class="note">${line ? esc(line) : 'مفيش كلمة قريبة من بذور التصنيف ده'}</div></div>`;
+  }).join('');
+  return `<div class="card" style="background:var(--card2)">
+    <h2 style="font-size:15px">الطبقة الدلالية</h2>
+    <p class="note">المعنى بيتقاس من المتجهات اللي اتعلمت من ${ar(SEM.vocab.length)} كلمة في محادثاتك: الكلمة بتتقارن بأقرب كلمة بذرة، ولو الكلمة مش موجودة بياخد معناها من أقرب كلمة ليها في الحروف — وده اللي بيخلي «تعبني» تتحسب زي «وجعني».</p>
+    ${rows}
+    <p class="note">الشرح جنب كل رقم: الكلمة اللي اشتغلت، والكلمة اللي جابت معناها، والبذرة اللي اتقارنت بيها.</p>
+  </div>`;
+}
+
 function probe() {
   const text = $('probe').value.trim();
   if (!text) return;
@@ -5421,13 +5568,14 @@ function probe() {
       <h2 style="font-size:14px;margin-top:12px">التصنيفات</h2>
       ${labels}
       <p class="note">الجملة بتتقري لوحدها هنا. في التقرير كل رسالة بتتقري مع ١٠ رسايل قبلها و١٠ بعدها.</p>
-    </div>`;
+    </div>
+    ${engineBlock(text)}
+    ${semanticBlock(text)}`;
 }
 $('probeGo').onclick = probe;
 $('probe').addEventListener('keydown', (e) => { if (e.key === 'Enter') probe(); });
 
 if (location.hash === '#tester') document.querySelector('[data-tab="tester"]').click();
-if (location.hash === '#train') document.querySelector('[data-tab="train"]').click();
 if (location.hash === '#traindemo') {
   $('input').value = DEMO;
   document.querySelector('[data-tab="train"]').click();

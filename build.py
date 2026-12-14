@@ -22,7 +22,7 @@ ORDER = [
     'ri/stats', 'ri/features', 'ri/initiation', 'ri/response', 'ri/reciprocity',
     'ri/emotional', 'ri/conflict', 'ri/reconciliation', 'ri/engagement', 'ri/consistency',
     'ri/changes', 'ri/context', 'ri/personality', 'ri/dynamics', 'ri/index',
-    'train/model', 'train/dataset', 'parse',
+    'semantic', 'train/model', 'train/dataset', 'parse',
 ]
 
 IMPORT_RE = re.compile(r"^import\s+\{([^}]*)\}\s+from\s+'([^']+)';?\s*$", re.M)
@@ -131,6 +131,7 @@ const TEXT = __req('parse');
 const CLASSIFY = __req('classify');
 const FEATURES = __req('ri/features');
 const WORDS = __req('words');
+const SEMANTIC = __req('semantic');
 const TRAIN = __req('train/model');
 const DATASET = __req('train/dataset');
 """
@@ -146,14 +147,16 @@ import { parseWhatsApp } from './parse.js';
 import { classifyMessage } from './classify.js';
 import { featuresOf } from './ri/features.js';
 import { tokenize } from './words.js';
-import { createModel, trainEpoch, evaluate, serialize, classWeights, LABELS } from './train/model.js';
+import { loadSemantic, semanticScore, explain, negated as isNegated } from './semantic.js';
+import { createModel, trainEpoch, evaluate, classWeights } from './train/model.js';
 import { buildRows } from './train/dataset.js';""",
 """const { analyzeRelationship } = RI;
 const { parseWhatsApp } = TEXT;
 const { classifyMessage } = CLASSIFY;
 const { featuresOf } = FEATURES;
 const { tokenize } = WORDS;
-const { createModel, trainEpoch, evaluate, serialize, classWeights, LABELS } = TRAIN;
+const { loadSemantic, semanticScore, explain, negated: isNegated } = SEMANTIC;
+const { createModel, trainEpoch, evaluate, classWeights } = TRAIN;
 const { buildRows } = DATASET;""")
     if 'const { analyzeRelationship } = RI;' not in script:
         sys.exit('could not rewrite the page imports')
@@ -164,8 +167,9 @@ const { buildRows } = DATASET;""")
     io.open(out_path, 'w', encoding='utf-8').write(html)
     # the model and the runtime are downloaded from the site, so they ship beside it
     import shutil
-    for src, dst in [(os.path.join(ROOT, 'public', 'models'), os.path.join(DIST, 'models')),
-                     (os.path.join(ROOT, 'runtime'), os.path.join(DIST, 'runtime'))]:
+    for src, dst in [(os.path.join(ROOT, 'models'), os.path.join(DIST, 'models')),
+                     (os.path.join(ROOT, 'runtime'), os.path.join(DIST, 'runtime')),
+                     (os.path.join(ROOT, 'data'), os.path.join(DIST, 'data'))]:
         if os.path.isdir(src):
             shutil.rmtree(dst, ignore_errors=True)
             shutil.copytree(src, dst)

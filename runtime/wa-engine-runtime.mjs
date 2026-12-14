@@ -1,0 +1,547 @@
+/**
+ * WA relationship-intelligence runtime (JavaScript, zero dependencies).
+ * Runs in Node 18+ and in the browser. Loads wa-engine-model.json and does
+ * parsing, featurising, scoring and the full relationship report.
+ *
+ *   import { Engine } from "./wa-engine-runtime.mjs";
+ *   const eng = await Engine.fromFile("./wa-engine-model.json"); // or Engine.fromModel(json)
+ *   eng.classify("مش عايز اتكلم");
+ *   eng.analyzeText(text, { mode: "window" });
+ *
+ * Node CLI: node wa-engine-runtime.mjs wa-engine-model.json chat.txt [--mode window]
+ */
+export const VERSION = "1.0.0";
+
+const AR_DIGITS_MAP = { "٠": "0", "١": "1", "٢": "2", "٣": "3", "٤": "4", "٥": "5", "٦": "6", "٧": "7", "٨": "8", "٩": "9", "۰": "0", "۱": "1", "۲": "2", "۳": "3", "۴": "4", "۵": "5", "۶": "6", "۷": "7", "۸": "8", "۹": "9" };
+const MARKS_RE = /[\u200e\u200f\u202a-\u202e\u2066-\u2069\u00a0\ufeff\u061c\u0640]/g;
+const DIAC_RE = /[\u0610-\u061a\u064b-\u065f\u0670\u06d6-\u06ed]/g;
+const LETTER_MAP = { "أ": "ا", "إ": "ا", "آ": "ا", "ٱ": "ا", "ى": "ي", "ة": "ه", "ؤ": "و", "ئ": "ي", "گ": "ك", "ڤ": "ف", "پ": "ب", "چ": "ج" };
+const FRANCO = { "2": "ء", "3": "ع", "4": "ث", "5": "خ", "6": "ط", "7": "ح", "8": "ق", "9": "ص" };
+const TOKEN_RE = /[A-Za-z\u0600-\u06FF0-9]+/g;
+const LATIN_RE = /[A-Za-z]/;
+const EMOJI_RE = /[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{2B00}-\u{2BFF}\u{2190}-\u{21FF}\u{FE0F}\u{2764}\u{2665}\u{2666}]/gu;
+const STRETCH_RE = /(.)\1{1,}/g;
+const STRETCHED_RE = /(.)\1{2,}/;
+const LETTER_TEST = /\p{L}/u;
+const WS_RE = /[ \t]+/g;
+export const NEGATORS = new Set(["مش", "ما", "لا", "بلاش", "مفيش", "ابدا", "ولا", "مب", "غير"]);
+
+export function clean(t) {
+  let s = t.replace(MARKS_RE, "").replace(/[٠-٩۰-۹]/g, (c) => AR_DIGITS_MAP[c] || c);
+  return s.replace(DIAC_RE, "");
+}
+export function lightClean(t) {
+  return t.replace(MARKS_RE, "").replace(/[٠-٩۰-۹]/g, (c) => AR_DIGITS_MAP[c] || c);
+}
+export function normToken(t) {
+  let s = t.toLowerCase();
+  let out = "";
+  for (const ch of s) out += LETTER_MAP[ch] || ch;
+  return out;
+}
+export function collapse(t) { return t.replace(STRETCH_RE, "$1"); }
+export function franco(t) {
+  if (!LATIN_RE.test(t)) return null;
+  let hit = false, out = "";
+  for (const ch of t) { if (FRANCO[ch]) { out += FRANCO[ch]; hit = true; } else out += ch; }
+  return hit ? out : null;
+}
+export function tokenize(text) {
+  const t = clean(text);
+  const raw = t.match(TOKEN_RE) || [];
+  const match = [];
+  for (const tok of raw) {
+    const b = normToken(tok);
+    match.push(b);
+    const c = collapse(b);
+    if (c !== b) match.push(c);
+    const f = franco(b);
+    if (f) { match.push(f); const fc = collapse(f); if (fc !== f) match.push(fc); }
+  }
+  return { raw, match, emoji: t.match(EMOJI_RE) || [] };
+}
+function laughter(t) {
+  const s = clean(t).toLowerCase();
+  return s.includes("ههه") || s.includes("هاها") || ["lol", "lmao", "😂", "🤣", "hahaha", "hehe"].some((k) => s.includes(k));
+}
+const pad = (n) => String(n).padStart(2, "0");
+const cpLen = (s) => [...s].length;
+function fmt(ts) {
+  const d = new Date(ts * 1000);
+  return `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())} ${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}`;
+}
+export function isoWeekKey(ts) {
+  const d = new Date(ts * 1000);
+  const day = (d.getUTCDay() + 6) % 7;
+  const thu = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() - day + 3));
+  const year = thu.getUTCFullYear();
+  const jan1 = Date.UTC(year, 0, 1);
+  const week = Math.floor((thu.getTime() - jan1) / (7 * 86400000)) + 1;
+  return `${year}-W${pad(week)}`;
+}
+export function monthKey(ts) {
+  const d = new Date(ts * 1000);
+  return `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}`;
+}
+
+// ------------------------------------------------------------------ parser
+const RE_AR = /^(\d{1,2})\/(\d{1,2})\/(\d{2,4})،\s*(\d{1,2}):(\d{2})\s*([صم])\s*-\s?(.*)$/;
+const RE_EN = /^\[(\d{1,2})\/(\d{1,2})\/(\d{2,4}),\s*(\d{1,2}):(\d{2})(?::(\d{2}))?\s*([AaPp][Mm])\]\s?(.*)$/;
+const SYSTEM = ["مشفرة تمامًا", "ضمن جهات الاتصال", "ذاتية الاختفاء", "المؤقِّت التلقائي", "المؤقت التلقائي",
+  "رفعت الحظر", "قامت بإضافتك", "قام بإضافتك", "أضافك", "أنشأ هذا الكروب",
+  "end-to-end encrypted", "messages and calls are end-to-end", "you blocked this person",
+  "you unblocked this person", "created group", "added you", "changed the subject",
+  "changed this group's icon", "joined using this group's invite link", "معرفة المزيد", "تعرّف على المزيد"];
+const PLACEHOLDER = ["تم استبعاد الوسائط", "تم استبعاد الوساي", "sticker omitted", "image omitted", "video omitted",
+  "gif omitted", "audio omitted", "document omitted", "contact card omitted", "media omitted",
+  "تم حذف هذه الرسالة", "this message was deleted", "لقد حذفت أنت هذه الرسالة",
+  "you deleted this message", "فيديو تم استبعاده", "صورة تم استبعادها"];
+const EDIT_RE = /<?\s*(?:‎)?\s*(?:تم تعديل هذه الرسالة|This message was edited)\s*>?/gi;
+
+function mkTs(y, mo, d, h, mi, se, ampm) {
+  let year = parseInt(y, 10); if (year < 100) year += 2000;
+  let hh = parseInt(h, 10) % 12;
+  if (ampm && (ampm.toLowerCase() === "pm" || ampm === "م")) hh += 12;
+  const ts = Date.UTC(year, parseInt(mo, 10) - 1, parseInt(d, 10), hh, parseInt(mi, 10), parseInt(se || 0, 10)) / 1000;
+  if (Number.isNaN(ts)) throw new Error("bad date");
+  return ts;
+}
+
+export function parseExport(text) {
+  const lines = text.replace(/\r\n/g, "\n").replace(/\r/g, "\n").split("\n");
+  let order = "dmy";
+  for (const ln of lines.slice(0, 4000)) {
+    const c = clean(ln);
+    const m = RE_AR.exec(c) || RE_EN.exec(c);
+    if (m) {
+      const a = parseInt(m[1], 10), b = parseInt(m[2], 10);
+      if (a > 12) { order = "dmy"; break; }
+      if (b > 12) { order = "mdy"; break; }
+    }
+  }
+  const out = [];
+  const stats = { system: 0, media: 0, messages: 0 };
+  let cur = null;
+  for (const rawLine of lines) {
+    const line = rawLine.replace(MARKS_RE, "");
+    if (!line.trim()) continue;
+    const conv = lightClean(line);
+    let m = RE_AR.exec(conv);
+    let d, mo, y, h, mi, se, ampm, rest;
+    if (m) { d = m[1]; mo = m[2]; y = m[3]; h = m[4]; mi = m[5]; se = null; ampm = m[6]; rest = m[7]; }
+    else {
+      m = RE_EN.exec(conv);
+      if (m) { d = m[1]; mo = m[2]; y = m[3]; h = m[4]; mi = m[5]; se = m[6]; ampm = m[7]; rest = m[8]; }
+      else { if (cur) cur.text += " " + line; continue; }
+    }
+    const a = parseInt(d, 10), b = parseInt(mo, 10);
+    const dd = order === "dmy" ? a : b, mm = order === "dmy" ? b : a;
+    let ts;
+    try { ts = mkTs(y, mm, dd, h, mi, se, ampm); }
+    catch { try { ts = mkTs(y, dd, mm, h, mi, se, ampm); } catch { stats.system++; cur = null; continue; } }
+    cur = null;
+    rest = rest.trim();
+    const low = rest.toLowerCase();
+    if (!rest.includes(":") || SYSTEM.some((p) => low.includes(p))) { stats.system++; continue; }
+    const idx = rest.indexOf(":");
+    const name = rest.slice(0, idx).trim();
+    if (!name || name.length > 64) { stats.system++; continue; }
+    const body = rest.slice(idx + 1).replace(EDIT_RE, "").trim();
+    const lowb = body.toLowerCase().trim().replace(/^[<>= ]+|[<>= ]+$/g, "");
+    if (!lowb || PLACEHOLDER.some((p) => lowb === p || (lowb.startsWith(p) && lowb.length <= p.length + 3))) { stats.media++; continue; }
+    cur = { side: name, ts, dt: fmt(ts), text: body.replace(WS_RE, " ").trim() };
+    out.push(cur);
+    stats.messages++;
+  }
+  return { messages: out, stats };
+}
+
+// ------------------------------------------------------------------ engine
+const MAX_GAP = 6 * 3600, EXCHANGE_GAP = 1800, WINDOW_SIZE = 10;
+const sigmoid = (z) => 1 / (1 + Math.exp(-Math.max(-60, Math.min(60, z))));
+
+export class Engine {
+  constructor(model) {
+    this.m = model;
+    this.lex = model.lexicons || {};
+    this.pol = { pos: new Set((model.polarity || {}).pos || []), neg: new Set((model.polarity || {}).neg || []) };
+    this.index = new Map();
+    for (const [name, words] of Object.entries(this.lex)) for (const w of words) {
+      if (!this.index.has(w)) this.index.set(w, []);
+      this.index.get(w).push(name);
+    }
+    this.topicIndex = new Map();
+    for (const [topic, words] of Object.entries(model.topics || {})) for (const w of words) {
+      if (!this.topicIndex.has(w)) this.topicIndex.set(w, []);
+      this.topicIndex.get(w).push(topic);
+    }
+    this.fast = new Map();
+    const fold = (mod) => {
+      const w = mod.weights.map((wi, i) => wi / (mod.std[i] || 1));
+      let c = mod.bias;
+      for (let i = 0; i < mod.weights.length; i++) c -= mod.weights[i] * mod.mean[i] / (mod.std[i] || 1);
+      return { w, c };
+    };
+    for (const [task, spec] of Object.entries(model.tasks || {})) {
+      for (const [mode, mod] of Object.entries(spec.modes)) this.fast.set(`${task}|${mode}`, fold(mod));
+    }
+    if (model.conversation_model) this.fast.set("conversation_model|chat", fold(model.conversation_model));
+  }
+  static fromModel(json) { return new Engine(json); }
+  static async fromFile(path) {
+    if (typeof process !== "undefined" && process.versions && process.versions.node) {
+      const fs = await import("node:fs/promises");
+      return new Engine(JSON.parse(await fs.readFile(path, "utf8")));
+    }
+    const res = await fetch(path);
+    return new Engine(await res.json());
+  }
+  score(key, x) {
+    const { w, c } = this.fast.get(key);
+    let z = c;
+    for (let i = 0; i < w.length; i++) z += w[i] * x[i];
+    return sigmoid(z);
+  }
+  scan(tokens) {
+    const lex = {}; for (const k of Object.keys(this.lex)) lex[k] = [];
+    const topics = {};
+    const n = tokens.length;
+    const push = (g) => {
+      const h = this.index.get(g);
+      if (h) for (const name of h) lex[name].push(g);
+      const th = this.topicIndex.get(g);
+      if (th) for (const tp of th) (topics[tp] = topics[tp] || []).push(g);
+    };
+    for (let i = 0; i < n; i++) {
+      push(tokens[i]);
+      if (i + 1 < n) push(tokens[i] + " " + tokens[i + 1]);
+      if (i + 2 < n) push(tokens[i] + " " + tokens[i + 1] + " " + tokens[i + 2]);
+    }
+    return { lex, topics };
+  }
+  polarity(tokens) {
+    let score = 0; const hits = [];
+    for (let i = 0; i < tokens.length; i++) {
+      const t = tokens[i];
+      let w = this.pol.pos.has(t) ? 1 : (this.pol.neg.has(t) ? -1 : 0);
+      if (w) {
+        if (i > 0 && NEGATORS.has(tokens[i - 1])) w = -w;
+        score += w; hits.push({ word: t, weight: w });
+      }
+    }
+    return { score, hits };
+  }
+  _base(m, gap, streak, repeatPrev, prevLen) {
+    const t = m.text;
+    const { raw, match, emoji } = tokenize(t);
+    const { lex, topics } = this.scan(match);
+    let arabic = 0, letters = 0;
+    for (const ch of t) { const c = ch.codePointAt(0); if (c >= 0x0600 && c <= 0x06ff) arabic++; if (LETTER_TEST.test(ch)) letters++; }
+    const nt = raw.length;
+    const dtu = new Date(m.ts * 1000);
+    const ang = 2 * Math.PI * dtu.getUTCHours() / 24;
+    const stretched = raw.some((x) => x.length >= 3 && new Set(x).size === 1);
+    const isQ = t.includes("؟") || t.includes("?");
+    const vec = [
+      Math.log1p(cpLen(t)), Math.log1p(nt),
+      isQ ? 1 : 0,
+      t.includes("!") ? 1 : 0,
+      (t.includes("...") || t.includes("…")) ? 1 : 0,
+      laughter(t) ? 1 : 0,
+      Math.min(emoji.length, 5) / 5,
+      match.some((x) => NEGATORS.has(x)) ? 1 : 0,
+      raw.some((x) => franco(x)) ? 1 : 0,
+      stretched ? 1 : 0,
+      letters ? arabic / letters : 0,
+      lex.greeting.length ? 1 : 0,
+      lex.goodbye.length ? 1 : 0,
+      lex.question_words.length ? 1 : 0,
+      lex.affection.length ? 1 : 0,
+      lex.repair.length ? 1 : 0,
+      lex.gratitude.length ? 1 : 0,
+      lex.refusal.length ? 1 : 0,
+      lex.vocative.length ? 1 : 0,
+      nt <= 3 ? 1 : 0,
+      repeatPrev ? 1 : 0,
+      Math.sin(ang), Math.cos(ang),
+      (dtu.getUTCDay() + 6) % 7 >= 4 ? 1 : 0,
+      Math.log1p(Math.min(gap, MAX_GAP)),
+      Math.min(streak, 5) / 5,
+      Math.log1p(prevLen),
+    ];
+    const meta = { tokens: match, raw, emoji, lex, topics, nt, conflict: lex.conflict.length > 0,
+      affection: lex.affection.length > 0, question: isQ ? 1 : 0, gap, side: m.side, repeat: repeatPrev };
+    return { vec, meta };
+  }
+  extract(messages) {
+    const recs = [], hist = [];
+    let n = 0, gapSum = 0, gapN = 0, confN = 0, affN = 0, qN = 0, firstTs = null, prev = null, streak = 0;
+    const sideCounts = {}, initCounts = {};
+    for (const m of messages) {
+      const gap = prev === null ? MAX_GAP : Math.max(0, m.ts - prev.ts);
+      if (gap >= EXCHANGE_GAP) initCounts[m.side] = (initCounts[m.side] || 0) + 1;
+      streak = (prev !== null && prev.side === m.side) ? streak + 1 : 1;
+      const rep = prev !== null && clean(m.text).trim() === clean(prev.text).trim();
+      const { vec, meta } = this._base(m, gap, streak, rep, prev === null ? 0 : cpLen(prev.text));
+      const wp = hist.slice(-WINDOW_SIZE).concat([meta]);
+      const wn = wp.length;
+      const sum = (f) => wp.reduce((a, x) => a + f(x), 0);
+      const window = [
+        Math.log1p(sum((x) => x.nt) / wn),
+        sum((x) => x.question) / wn,
+        wp.filter((x) => x.conflict).length / wn,
+        wp.filter((x) => x.affection).length / wn,
+        Math.log1p(sum((x) => x.gap) / wn),
+        wp.filter((x) => x.side === m.side).length / wn,
+        wp.filter((x) => x.repeat).length / wn,
+        wp.filter((x) => x.nt <= 3).length / wn,
+      ];
+      n += 1;
+      sideCounts[m.side] = (sideCounts[m.side] || 0) + 1;
+      if (firstTs === null) firstTs = m.ts;
+      if (prev !== null) { gapSum += Math.log1p(gap); gapN += 1; }
+      if (meta.conflict) confN++;
+      if (meta.affection) affN++;
+      if (meta.question) qN++;
+      const span = Math.max((m.ts - firstTs) / 86400, 1 / 24);
+      const totInit = Math.max(Object.values(initCounts).reduce((a, b) => a + b, 0), 1);
+      const convo = [
+        Math.log1p(span), Math.log1p(n / span),
+        gapN ? gapSum / gapN : Math.log1p(MAX_GAP),
+        ((initCounts[m.side] || 0) + 0.5) / (totInit + 1),
+        confN / n, affN / n, qN / n, sideCounts[m.side] / n,
+      ];
+      recs.push({ m, base: vec, window, convo, meta, gapBefore: gap, tokens: match2(meta), lex: meta.lex, topics: meta.topics });
+      hist.push(meta);
+      prev = m;
+    }
+    return recs;
+  }
+  vector(rec, mode) {
+    const nw = this.m.feature_families.window.length, nc = this.m.feature_families.convo.length;
+    let ctx;
+    if (mode === "message") ctx = new Array(nw + nc).fill(0);
+    else if (mode === "window") ctx = rec.window.concat(new Array(nc).fill(0));
+    else ctx = rec.window.concat(rec.convo);
+    return rec.base.concat(ctx);
+  }
+  classify(text) {
+    const { raw, match, emoji } = tokenize(text);
+    const { lex, topics } = this.scan(match);
+    const { score, hits } = this.polarity(match);
+    const tone = this.m.tone;
+    let s = tone.prior_log_odds; const seen = new Set(); const thits = [];
+    for (const t of match) {
+      if (tone.tokens[t] !== undefined && !seen.has(t)) { seen.add(t); s += tone.tokens[t]; thits.push({ word: t, log_odds: tone.tokens[t] }); }
+    }
+    thits.sort((a, b) => Math.abs(b.log_odds) - Math.abs(a.log_odds));
+    const pPos = sigmoid(s);
+    const band = (this.m.calibration && this.m.calibration.neutral_band) || [0.42, 0.58];
+    let label;
+    if (score > 0) label = "positive"; else if (score < 0) label = "negative";
+    else if (pPos > band[1]) label = "positive"; else if (pPos < band[0]) label = "negative"; else label = "neutral";
+    const flags = ["conflict", "repair", "affection", "greeting", "goodbye", "gratitude", "refusal", "question_words"].filter((k) => lex[k].length);
+    const flagWords = {}; for (const k of flags) flagWords[k] = lex[k].slice(0, 6);
+    return { label, polarity_score: score, polarity_words: hits, lexicon_flags: flags, flag_words: flagWords,
+      learned_tone: { p_positive: Math.round(pPos * 1e4) / 1e4, log_odds: Math.round(s * 1e3) / 1e3, top_words: thits.slice(0, 6), note: "trained on emoji distant labels; weak on its own" },
+      topics, emoji, tokens: raw.length };
+  }
+  predict(recs, mode) {
+    const out = { instant_reply: [], slow_reply: [] };
+    for (const r of recs) {
+      const x = this.vector(r, mode);
+      for (const task of Object.keys(out)) out[task].push(this.score(`${task}|${mode}`, x));
+    }
+    return out;
+  }
+  conversationForecast(recs) {
+    if (recs.length < 10) return null;
+    const cut = recs[recs.length - 1].m.ts;
+    let win = recs.filter((r) => r.m.ts >= cut - 30 * 86400);
+    if (win.length < 10) win = recs.slice(-10);
+    const span = Math.max((cut - win[0].m.ts) / 86400, 1);
+    const sides = {}; let conflict = 0, aff = 0, quest = 0;
+    for (const r of win) {
+      sides[r.m.side] = (sides[r.m.side] || 0) + 1;
+      if (r.lex.conflict.length) conflict++;
+      if (r.lex.affection.length) aff++;
+      if (r.m.text.includes("؟") || r.m.text.includes("?")) quest++;
+    }
+    const lags = [];
+    for (let i = Math.max(0, recs.length - 200); i < recs.length - 1; i++) lags.push(recs[i + 1].m.ts - recs[i].m.ts);
+    lags.sort((a, b) => a - b);
+    const med = lags.length ? lags[Math.floor(lags.length / 2)] : 3600;
+    const activeDays = new Set(win.map((r) => Math.floor(r.m.ts / 86400))).size;
+    const last7 = win.filter((r) => r.m.ts >= cut - 7 * 86400).length;
+    const prev7 = win.filter((r) => r.m.ts >= cut - 14 * 86400 && r.m.ts < cut - 7 * 86400).length;
+    const x = [Math.log1p(win.length / span), Math.log1p(activeDays), Math.log1p(med),
+      Math.max(...Object.values(sides)) / win.length, conflict / win.length, aff / win.length,
+      quest / win.length, Math.log1p(win.length), (last7 + 1) / (prev7 + 1),
+      Math.log1p((cut - win[win.length - 1].m.ts) / 3600), Math.log1p(span), Object.keys(sides).length / 2];
+    return { p_active_next_7d: Math.round(this.score("conversation_model|chat", x) * 1e4) / 1e4,
+      messages_last_30d: win.length, active_days_last_30d: activeDays };
+  }
+  analyze(messages, mode = "conversation") {
+    const recs = this.extract(messages);
+    if (!recs.length) return { error: "no messages" };
+    const r4 = (v) => (v === null || v === undefined ? null : Math.round(v * 1e4) / 1e4);
+    const r3 = (v) => (v === null || v === undefined ? null : Math.round(v * 1e3) / 1e3);
+    const sides = {};
+    for (const r of recs) sides[r.m.side] = (sides[r.m.side] || 0) + 1;
+    const top = Object.keys(sides).sort((a, b) => sides[b] - sides[a]).slice(0, 2);
+    const names = { [top[0]]: "طرف أ" };
+    if (top.length > 1) names[top[1]] = "طرف ب";
+    for (const s of Object.keys(sides)) if (!names[s]) names[s] = "طرف آخر";
+    const perSide = {};
+    for (const s of top) perSide[names[s]] = { messages: sides[s], share: r4(sides[s] / recs.length) };
+
+    const opens = {}; for (const s of top) opens[s] = 0;
+    for (const r of recs) if (r.gapBefore >= EXCHANGE_GAP && opens[r.m.side] !== undefined) opens[r.m.side]++;
+    const totOpens = Object.values(opens).reduce((a, b) => a + b, 0) || 1;
+    const initiation = { by_side: {}, exchanges: totOpens };
+    for (const s of top) initiation.by_side[names[s]] = { opens: opens[s], share: r4(opens[s] / totOpens) };
+
+    const lat = {}; for (const s of top) lat[s] = [];
+    for (let i = 0; i < recs.length; i++) {
+      for (let j = i + 1; j < recs.length; j++) {
+        if (recs[j].m.side !== recs[i].m.side) { if (lat[recs[i].m.side]) lat[recs[i].m.side].push(recs[j].m.ts - recs[i].m.ts); break; }
+      }
+    }
+    const pct = (v, p) => { if (!v.length) return null; const s = v.slice().sort((a, b) => a - b); return s[Math.min(s.length - 1, Math.floor(s.length * p))]; };
+    const response = { by_side: {}, fast_seconds: 30, slow_seconds: 900 };
+    for (const s of top) {
+      const v = lat[s];
+      response.by_side[names[s]] = { replies: v.length, median_s: v.length ? Math.trunc(pct(v, 0.5)) : null,
+        p90_s: v.length ? Math.trunc(pct(v, 0.9)) : null,
+        instant_share: v.length ? r4(v.filter((x) => x <= 30).length / v.length) : null,
+        slow_share: v.length ? r4(v.filter((x) => x > 900).length / v.length) : null };
+    }
+    const msgRatio = top.length > 1 ? sides[top[0]] / sides[top[1]] : 1;
+    const initRatio = (top.length > 1 && opens[top[1]]) ? opens[top[0]] / opens[top[1]] : 1;
+    const m0 = response.by_side[names[top[0]]].median_s;
+    const m1 = top.length > 1 ? response.by_side[names[top[1]]].median_s : null;
+    const latRatio = (m0 && m1) ? m1 / m0 : 1;
+    const balance = 1 / (1 + Math.abs(Math.log(Math.max(msgRatio, 1e-6))) + Math.abs(Math.log(Math.max(initRatio, 1e-6))) * 0.5 + Math.abs(Math.log(Math.max(latRatio, 1e-6))) * 0.5);
+    const reciprocity = { message_ratio: r3(msgRatio), initiation_ratio: r3(initRatio), latency_ratio: r3(latRatio), balance: r3(balance) };
+
+    const emotion = {};
+    for (const s of top) {
+      const mine = recs.filter((r) => r.m.side === s);
+      let pos = 0, neg = 0, aff = 0, em = 0;
+      for (const r of mine) {
+        const sc = this.polarity(r.tokens).score;
+        if (sc > 0) pos++; if (sc < 0) neg++;
+        if (r.lex.affection.length) aff++;
+        em += r.meta.emoji.length;
+      }
+      emotion[names[s]] = { positive_share: r3(pos / mine.length), negative_share: r3(neg / mine.length),
+        affection_rate: r3(aff / mine.length), emoji_per_message: r3(em / mine.length) };
+    }
+    const conflictIdx = [];
+    recs.forEach((r, i) => { if (r.lex.conflict.length) conflictIdx.push(i); });
+    const episodes = []; let curE = [];
+    for (const i of conflictIdx) {
+      if (curE.length && recs[i].m.ts - recs[curE[curE.length - 1]].m.ts > 6 * 3600) { episodes.push(curE); curE = []; }
+      curE.push(i);
+    }
+    if (curE.length) episodes.push(curE);
+    const conflict = { marker_messages: conflictIdx.length, share: r4(conflictIdx.length / recs.length),
+      episodes: episodes.length, longest_episode_messages: episodes.reduce((a, e) => Math.max(a, e.length), 0) };
+    const repairIdx = [];
+    recs.forEach((r, i) => { if (r.lex.repair.length) repairIdx.push(i); });
+    let repaired = 0;
+    for (const e of episodes) {
+      const after = e[e.length - 1];
+      if (repairIdx.some((i) => i > after && i <= after + 10)) repaired++;
+    }
+    const repair = { marker_messages: repairIdx.length, episodes: episodes.length, episodes_with_repair: repaired,
+      repair_rate: episodes.length ? r3(repaired / episodes.length) : null };
+
+    const weeks = {};
+    for (const r of recs) { const k = isoWeekKey(r.m.ts); weeks[k] = (weeks[k] || 0) + 1; }
+    const wk = Object.keys(weeks).sort().map((k) => [k, weeks[k]]);
+    let slope = null;
+    if (wk.length >= 4) {
+      const ys = wk.map((x) => x[1]), xs = ys.map((_, i) => i);
+      const mx = xs.reduce((a, b) => a + b, 0) / xs.length, my = ys.reduce((a, b) => a + b, 0) / ys.length;
+      const den = xs.reduce((a, x) => a + (x - mx) ** 2, 0) || 1;
+      slope = r3(xs.reduce((a, x, i) => a + (x - mx) * (ys[i] - my), 0) / den);
+    }
+    const engagement = { messages: recs.length, weeks: wk.length, per_week: Math.round(recs.length / Math.max(wk.length, 1) * 10) / 10,
+      weekly_series: wk.slice(-12), trend_per_week: slope };
+
+    const months = {};
+    for (const r of recs) { const k = monthKey(r.m.ts); months[k] = (months[k] || 0) + 1; }
+    const counts = Object.values(months);
+    const meanC = counts.reduce((a, b) => a + b, 0) / counts.length;
+    const sdC = Math.sqrt(counts.reduce((a, c) => a + (c - meanC) ** 2, 0) / counts.length);
+    const consistency = { months: counts.length, monthly_messages_mean: Math.round(meanC * 10) / 10,
+      monthly_messages_cv: meanC ? r3(sdC / meanC) : null, stability: r3(1 / (1 + (meanC ? sdC / meanC : 0))) };
+    const changes = [];
+    if (counts.length >= 4) {
+      for (const [k, c] of Object.entries(months)) {
+        const z = (c - meanC) / (sdC || 1);
+        if (Math.abs(z) >= 1.5) changes.push({ month: k, z: Math.round(z * 100) / 100, messages: c });
+      }
+      changes.sort((a, b) => Math.abs(b.z) - Math.abs(a.z));
+    }
+    const topicCounts = {};
+    for (const r of recs) for (const t of Object.keys(r.topics)) topicCounts[t] = (topicCounts[t] || 0) + 1;
+    const topicsSorted = Object.entries(topicCounts).sort((a, b) => b[1] - a[1]).slice(0, 6);
+    const context = { topics: topicsSorted.map(([t, n]) => ({ topic: t, messages: n, share: r3(n / recs.length) })) };
+
+    const personality = {};
+    for (const s of top) {
+      const mine = recs.filter((r) => r.m.side === s);
+      const n = mine.length || 1;
+      personality[names[s]] = {
+        avg_words: Math.round(mine.reduce((a, r) => a + r.meta.raw.length, 0) / n * 100) / 100,
+        question_rate: r3(mine.filter((r) => r.m.text.includes("؟") || r.m.text.includes("?")).length / n),
+        emoji_rate: r3(mine.reduce((a, r) => a + r.meta.emoji.length, 0) / n),
+        affection_rate: r3(mine.filter((r) => r.lex.affection.length).length / n),
+        conflict_rate: r3(mine.filter((r) => r.lex.conflict.length).length / n),
+        opens_share: r3((opens[s] || 0) / (totOpens || 1)),
+      };
+    }
+    const affRate = Object.values(emotion).reduce((a, v) => a + v.affection_rate, 0) / Math.max(Object.keys(emotion).length, 1);
+    const drivers = { message_balance: r3(msgRatio), initiation_balance: r3(initRatio), latency_balance: r3(latRatio),
+      conflict_share: conflict.share, affection_rate: r3(affRate), trend_per_week: slope };
+    let state = "متوازنة";
+    if (balance < 0.55) state = "غير متوازنة";
+    if (conflict.share > 0.05 && (repair.repair_rate || 0) < 0.5) state = "متوترة";
+    else if (conflict.share > 0.05) state = "فيها خلافات بتتصالح";
+    if ((slope || 0) < -1 && wk.length >= 6) state = "بتبعد";
+    else if ((slope || 0) > 1 && wk.length >= 6) state = "بتزيد";
+    const dynamics = { state, balance: r3(balance), drivers };
+
+    const preds = this.predict(recs, mode);
+    const mean = (a) => r3(a.reduce((x, y) => x + y, 0) / a.length);
+    const predictions = { mode, instant_reply_mean: mean(preds.instant_reply), slow_reply_mean: mean(preds.slow_reply),
+      forecast: this.conversationForecast(recs) };
+
+    return {
+      engine_version: this.m.engine_version, model_format: this.m.format, mode,
+      chat: { messages: recs.length, sides: perSide, first: recs[0].m.dt, last: recs[recs.length - 1].m.dt,
+        span_days: Math.round((recs[recs.length - 1].m.ts - recs[0].m.ts) / 86400 * 10) / 10 },
+      initiation, response, reciprocity, emotion, conflict, repair, engagement, consistency,
+      behavioral_changes: { change_points: changes.slice(0, 5) }, context, personality, dynamics, predictions,
+    };
+  }
+  analyzeText(text, opts = {}) {
+    const { messages, stats } = parseExport(text);
+    const rep = this.analyze(messages, opts.mode || "conversation");
+    rep.parse = stats;
+    return rep;
+  }
+}
+function match2(meta) { return meta.tokens; }
+
+// ------------------------------------------------------------------ CLI
+if (typeof process !== "undefined" && process.argv && process.argv[1] && process.argv[1].endsWith("wa-engine-runtime.mjs")) {
+  const [, , modelPath, chatPath, ...rest] = process.argv;
+  const mode = rest.includes("--mode") ? rest[rest.indexOf("--mode") + 1] : "conversation";
+  const fs = await import("node:fs/promises");
+  const eng = await Engine.fromFile(modelPath);
+  const text = await fs.readFile(chatPath, "utf8");
+  console.log(JSON.stringify(eng.analyzeText(text, { mode }), null, 1));
+}
