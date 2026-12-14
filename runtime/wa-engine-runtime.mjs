@@ -1795,6 +1795,58 @@ export class Engine {
             choice = "متضايق"; toneGuarded = true; shapeTone = true;
           }
         }
+        // ---- «مش بحبك» is not «بحبك» -------------------------------------------------------------------
+        // 34 of 37 errors on the trainer's 13,8483-message run: the negation before «بحبك» disappeared and
+        // the engine saw only the love word. A negation on the love verb flips it — بارد, or متضايق when the
+        // same line carries a reproach. «مش بكرهك» is the opposite case and is handled by the next block.
+        {
+          const _nl = String(text || "");
+          const NEG_LOVE = /(?:^|[\s،.:؛!؟\n])(?:و|ف)?(?:مش|ما|مب|مبت|لا)\s+(?:بحبك|بحبكش|بعشقك|بحبكم)(?![\u0621-\u064A])/;
+          // A nested negation affirms the love: «مش ممكن أقول إني مش بحبك» means «I do love you».
+          const META_NEG = /(مش\s+ممكن|مستحيل|مينفعش|مقدرش|ماقدرش|عمرك\s+تقول|مش\s+هقدر\s+اقول)/;
+          if (NEG_LOVE.test(_nl) && !META_NEG.test(_nl)) {
+            const BLAME = /(تبقى|تبقي|عشان|علشان|زعلان|زعلانه|انت\s+اللي|انتي\s+اللي|عليك|بس)/;
+            choice = BLAME.test(_nl) ? "متضايق" : "بارد";
+            toneGuarded = true; shapeTone = true;
+          }
+        }
+        // ---- an explicit «بحبك» is warmth ---------------------------------------------------------------
+        // A clear declaration of love read محايد or غاضب: «انا فعلا بحبك ومش بفضل حد عليك» was محايد because
+        // the negation of «بفضل» fired as refusal, and «اكيد بحبك مش بكرهك» was غاضب because the reproach act
+        // fired. Neither negation touches the love word — one denies preferring someone else, the other
+        // denies hate, which affirms it.
+        {
+          const _lv = String(text || "");
+          const NEG_LOVE2 = /(?:^|[\s،.:؛!؟\n])(?:و|ف)?(?:مش|ما|مب|مبت|لا)\s+(?:بحبك|بحبكش|بعشقك|بحبكم)(?![\u0621-\u064A])/;
+          const LOVE = /(?:^|[\s،.:؛!؟\n])(?:و|ف)?(?:بحبك|بعشقك|بحبكم)(?![\u0621-\u064A])/;
+          // The declaration has to be the sentence's thrust, not one verb inside a long story: a short line,
+          // or an affirmation cue («اكيد»، «فعلا»، «والله»)، or the «مش بكرهك» that affirms it.
+          const AFFIRM = /(اكيد|أكيد|فعلا|بجد|والله|مش\s+بكرهك|مش\s+كارهك|اكيد\s+بحبك)/;
+          const _lvt = _lv.split(/[\s،.:؛!؟\n]+/).filter(Boolean);
+          if (LOVE.test(_lv) && !NEG_LOVE2.test(_lv) && (_lvt.length <= 5 || AFFIRM.test(_lv))) {
+            // «ومش بفضل حد عليك» is not a refusal of the love, it strengthens it: the act guard would
+            // otherwise pull the reading back to بارد or متضايق.
+            acts = acts.filter((a) => a !== "refusal" && a !== "negation");
+            if (moveAct === "refusal" || moveAct === "negation") { moveAct = null; move = null; }
+            choice = "دافي"; toneGuarded = true; shapeTone = true;
+          }
+        }
+        // ---- a negative emoji vetoes warmth -------------------------------------------------------------
+        // 180 errors on the trainer's run, the largest group by count: «بجد يا احمد 🙄» and «قلبك اسود😒» read
+        // دافي. The emoji map only spoke when the emoji was the whole message; in a short message the words
+        // won. A negative emoji does not share the tone — it blocks دافي and مرح and names its own family.
+        {
+          const _ne = String(text || "");
+          const NEG_EMO = /(😒|🙄|😢|😭|💔|😞|😔|😡|😠|😤|😑)/;
+          // Laughter still wins: «😂😂😂💔» and «همووووت😂💔» are jokes, not heartbreak.
+          const LAUGH_E2 = /(😂|🤣|😆|😅)/;
+          const _net = _ne.split(/[\s،.:؛!؟\n]+/).filter(Boolean);
+          if (NEG_EMO.test(_ne) && !LAUGH_E2.test(_ne) && _net.length <= 6 && (choice === "دافي" || choice === "مرح")) {
+            const ANGRY_E = /(😡|😠|😤)/, SAD_E = /(😢|😭|💔|😞|😔)/;
+            choice = ANGRY_E.test(_ne) ? "غاضب" : SAD_E.test(_ne) ? "حزين" : "متضايق";
+            toneGuarded = true; shapeTone = true;
+          }
+        }
         // ---- humour needs evidence, and waiting is never humour -----------------------------------------
         // The model reads waiting and reported speech as funny: «مستني ردك من امبارح» came back مرح, and so did
         // «هو قاله هيموتك» — a sentence reporting a death threat. A funny reading is only allowed when the
