@@ -27,6 +27,13 @@ const WS_RE = /[ \t]+/g;
 import { loadLayer, composeTextFull, supports, isGreeting, ACT_AR, arDigits } from "./acts_runtime.mjs";
 // The acts that make the headline: what the message is doing, which the composer knows structurally.
 // The order the headline is chosen in: the specific doing first, the sentence properties last.
+// A headline has to be a meaning, not a grammatical feature: «نفي» and «توكيد» are properties of a
+// sentence, «خيانة» and «رفض» are what it is doing. The move reports the doing; the syntax comes back
+// separately for the details panel, so a third of his messages never headline as grammar.
+const MEANINGFUL_ACTS = new Set(["betrayal", "neglect", "provocation", "threat", "reassurance",
+  "refusal", "request", "question", "closing", "surrender"]);
+const SYNTACTIC_ACTS = new Set(["negation", "emphasis", "addendum", "continuation", "reason",
+  "softener", "surprise", "vocative"]);
 const MOVE_ORDER = ["betrayal", "neglect", "provocation", "threat", "reassurance", "refusal", "question",
   "closing", "surrender", "request", "negation", "emphasis", "softener", "surprise", "reason",
   "continuation", "addendum", "vocative"];
@@ -475,7 +482,7 @@ export class Engine {
     // reads as having given up. So: the move first (the act the composer actually knows), the tone
     // under it, always present, with its measured accuracy from the clarity map.
     let toneReported = null, toneRaw = null, toneProbs = null;
-    let unresolvedReason = null, unresolved = null, move = null, moveAct = null, toneGuarded = false;
+    let unresolvedReason = null, unresolved = null, move = null, moveAct = null, moveSyntactic = null, toneGuarded = false;
     if (this.actsLayer && this.m.supervised && this.m.supervised.models
         && this.m.supervised.models.tone_subword) {
       try {
@@ -486,7 +493,9 @@ export class Engine {
         const hostile = acts.some((a) => a === "threat" || a === "refusal" || a === "negation");
         // Specific beats generic. نفي is a property of the sentence; طمأنة is what it is doing, and the
         // headline must be the doing — otherwise the panel contradicts itself with two act names.
-        moveAct = MOVE_ORDER.find((a) => acts.includes(a)) || acts[0] || null;
+        moveAct = MOVE_ORDER.find((a) => MEANINGFUL_ACTS.has(a) && acts.includes(a)) || null;
+        const synAct = MOVE_ORDER.find((a) => SYNTACTIC_ACTS.has(a) && acts.includes(a)) || null;
+        moveSyntactic = synAct ? (ACT_AR[synAct] || synAct) : null;
         // The guard follows the headline, not the first act in the list: «ومش هسيبك» carries reason,
         // negation and reassurance, and the reading must be constrained by طمأنة, not by نفي.
         const decisive = (moveAct && DECISIVE_ACTS.has(moveAct)) ? moveAct : acts.find((a) => DECISIVE_ACTS.has(a));
@@ -517,7 +526,7 @@ export class Engine {
         toneReported = lab3; toneRaw = Math.round(p3 * 1e4) / 1e4; toneProbs = probs3;
       } catch (exc) { /* nothing to add */ }
     }
-    return { label, acts, trace, move, move_act: moveAct, tone_reported: toneReported,
+    return { label, acts, trace, move, move_act: moveAct, move_syntactic: moveSyntactic, tone_reported: toneReported,
       tone_raw: toneRaw, tone_probs: toneProbs, tone_guarded: toneGuarded,
       unresolved_reason: unresolvedReason, unresolved, polarity_score: score, polarity_words: hits, lexicon_flags: flags, flag_words: flagWords,
       learned_tone: { p_positive: Math.round(pPos * 1e4) / 1e4, log_odds: Math.round(s * 1e3) / 1e3, top_words: thits.slice(0, 6), note: "trained on emoji distant labels; weak on its own" },

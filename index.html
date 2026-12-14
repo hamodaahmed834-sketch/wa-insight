@@ -6146,9 +6146,9 @@ function verdictBlock(text) {
     .filter((e) => e && e.word && FN_PHRASE[e.function])
     .slice(0, 2)
     .map((e) => `«${e.word}» ${FN_PHRASE[e.function]}`);
-  const reason = arabicActEffects.length
-    ? arabicActEffects.join(' · ')
-    : (fnBits.length && move ? fnBits.join(' · ') : 'مفيش حركة واضحة في الجملة، فالقراءة جاية من الكلمات.');
+  const reason = move
+    ? (arabicActEffects.length ? arabicActEffects.join(' · ') : (fnBits.length ? fnBits.join(' · ') : 'الحركة دي واضحة من تركيب الجملة.'))
+    : 'مفيش حركة واضحة في الجملة، فالقراءة جاية من الكلمات.';
   const clauses = [];
   if (disagree && move) clauses.push('والطبقتين شايفينها غير بعض، فخدها كاحتمال');
   const plain = clauses.length ? `${reason} — ${clauses.join('، ')}` : reason;
@@ -6165,7 +6165,7 @@ function verdictBlock(text) {
       <div class="note" style="margin-top:8px">
         ${disagree ? `الطبقة التانية شايفاها «${esc(ct.label === chosen.label ? sw.label : ct.label)}» — عشان كده القراءة دي احتمال.<br>` : ''}
         الأفعال اللي المحرك طلعها: ${engineActs.length ? esc(engineActs.map((a) => (/[A-Za-z]/.test(a) ? 'فعل' : a)).join('، ')) : 'مفيش'}<br>
-        الحركة اللي طلعت: ${move ? esc(move) : 'مفيش'}<br>
+        الحركة اللي طلعت: ${move ? esc(move) : 'مفيش'}${(typeof r.move_syntactic === 'string' && r.move_syntactic) ? ` — والتركيب النحوي: ${esc(r.move_syntactic)}` : ''}<br>
         الطبقة اللي ردت: ${chosen === gt ? 'موديل الجمل المولّدة' : (chosen === sw ? 'موديل الكلمات الجزئية' : 'موديل الكلمات الكاملة')} — قاعدة الاختيار من الموديل نفسه: ${selectionRule ? esc(selectionRule) : 'مفيش، فالأقوى بيرد'}<br>
         وضوح القراءة ${clarityP === null ? '—' : Math.round(clarityP * 100) + '٪'} — مش ثقة الموديل: دي دقة مقاسة على ٤١٢٥ صف موسوم، لنفس نطاق الثقة الخام اللي الموديل طلعه (${rawShare === null ? '—' : Math.round(rawShare * 100) + '٪'}). النطاق من ٤٠٪ لـ ٩٠٪ كله بيتحرك بين ٣٤٪ و٤٠٪، فبنكتب «حوالي ٣٨٪» بدل رقم بيدّعي دقة مش موجودة. فوق ٩٠٪ الدقة ٥٩٪. تحت ${Math.round(UNCLEAR * 100)}٪ بس بنقول «مش واضحة».<br>
         أقرب نبرة (مخبية تحت الحد): ${chosen ? esc(chosen.label) : '—'}<br>
