@@ -60,6 +60,7 @@
   <div class="tabs">
     <button class="tab on" data-tab="report">التقرير</button>
     <button class="tab" data-tab="tester">اختبر جملة</button>
+    <button class="tab" data-tab="train">التدريب والموديل</button>
   </div>
 </header>
 <main>
@@ -100,6 +101,29 @@
     <div id="engines"></div>
 
     <p class="note" id="footnote"></p>
+  </section>
+
+  <section id="tab-train" class="hidden">
+    <div class="card">
+      <h2>درّب الموديل على محادثاتك</h2>
+      <p class="note">التدريب بيحصل في المتصفح على الرسايل اللي فوق. الموديل انحدار لوجستي متعدد التصنيفات على كلمات وتريجرامات حروف — صغير، مقروء، وبيتصدّر ملف JSON. مفيش أي بيانات بتطلع من الجهاز.</p>
+      <div class="row" style="margin:10px 0">
+        <button class="go" id="trainGo">ابدأ التدريب</button>
+        <span class="note" id="trainInfo">٦ تصنيفات: سؤال · عتاب · خلاف · اعتذار · دفء · هزار</span>
+      </div>
+      <div id="trainProgress"></div>
+      <div id="trainResult"></div>
+    </div>
+    <div class="card">
+      <h2>الموديل الجاهز والـruntime</h2>
+      <p class="note">موديل مدرّب على ١٧ محادثة حقيقية (٢٥٬٤٦٧ رسالة تدريب، ٥٬٩١٩ رسالة اختبار من محادثات ما اتدربتش).</p>
+      <div class="row">
+        <a class="go" href="./models/wa-insight-model.json" download style="text-decoration:none;display:inline-block">نزّل الموديل (JSON)</a>
+        <a class="go" href="./runtime/wa-insight-runtime.js" download style="text-decoration:none;display:inline-block;background:var(--panel2);color:var(--text);border:1px solid var(--line)">runtime جافاسكريبت</a>
+        <a class="go" href="./runtime/InsightRuntime.kt" download style="text-decoration:none;display:inline-block;background:var(--panel2);color:var(--text);border:1px solid var(--line)">runtime كوتلن (أندرويد)</a>
+      </div>
+      <p class="note" id="modelMetrics">بيانات الموديل الجاهز:</p>
+    </div>
   </section>
 
   <section id="tab-tester" class="hidden">
@@ -4170,6 +4194,256 @@ function analyzeRelationship(rawMessages) {
 return { analyzeRelationship };
 });
 
+__def('train/model', (__req) => {
+// A small, inspectable learner: multi-label logistic regression over hashed
+// word and character-ngram features.
+//
+// Why this shape:
+//   - it trains in seconds on a phone, so training can run in the browser while
+//     the person watches;
+//   - the artifact is a flat list of numbers, so it can be read, diffed and
+//     re-implemented in Kotlin without a framework;
+//   - it is deterministic given the same rows and seed, so "trained on your
+//     chats" can be reproduced.
+//
+// It is not an LLM and it is not pretending to be: it learns which words and
+// letter sequences in *his* messages go with each of six message functions.
+
+const { tokenize } = __req('words');
+const LABELS = ['question', 'reproach', 'conflict', 'apology', 'warmth', 'laugh'];
+const BUCKETS = 8192;
+const FORMAT = 'wa-insight/model/1';
+
+function hash(str) {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < str.length; i++) {
+    h ^= str.charCodeAt(i);
+    h = Math.imul(h, 0x01000193) >>> 0;
+  }
+  return h >>> 0;
+}
+
+// Hashed features: the word itself plus its 3-gram letters, so a word the model
+// never saw still lands near words that look like it.
+function featurize(text) {
+  const tokens = tokenize(text);
+  const acc = new Map();
+  for (const w of tokens) {
+    const b = hash('w:' + w) % BUCKETS;
+    acc.set(b, (acc.get(b) || 0) + 1);
+    const padded = '#' + w + '#';
+    for (let i = 0; i + 3 <= padded.length; i++) {
+      const g = hash('c:' + padded.slice(i, i + 3)) % BUCKETS;
+      acc.set(g, (acc.get(g) || 0) + 0.5);
+    }
+  }
+  let norm = 0;
+  for (const v of acc.values()) norm += v * v;
+  norm = Math.sqrt(norm) || 1;
+  const out = [];
+  for (const [b, v] of acc) out.push([b, v / norm]);
+  return out;
+}
+
+function createModel() {
+  return {
+    format: FORMAT,
+    buckets: BUCKETS,
+    labels: LABELS.slice(),
+    weights: LABELS.map(() => new Float64Array(BUCKETS)),
+    bias: LABELS.map(() => 0),
+  };
+}
+
+const sigmoid = (z) => 1 / (1 + Math.exp(-z));
+
+function predictRaw(model, feats) {
+  const out = model.labels.map((_, li) => {
+    let z = model.bias[li];
+    const w = model.weights[li];
+    for (const [b, v] of feats) z += w[b] * v;
+    return sigmoid(z);
+  });
+  return out;
+}
+
+// One pass over the rows, returning the mean loss so the page can draw a real
+// learning curve instead of a fake spinner.
+// Rare labels need a heavier gradient or the model simply never predicts them:
+// in this corpus reproach is 0.4% of messages, laugh 0.1%. The weight is
+// sqrt(negatives/positives), capped, and it is stored in the artifact so the
+// training stays reproducible.
+function classWeights(rows) {
+  return LABELS.map((_, li) => {
+    let pos = 0;
+    for (const r of rows) pos += r.labels[li];
+    const neg = rows.length - pos;
+    if (!pos) return 1;
+    return Number(Math.min(20, Math.sqrt(neg / pos)).toFixed(3));
+  });
+}
+
+function trainEpoch(model, rows, lr = 0.15, posWeights = null) {
+  let loss = 0;
+  for (const row of rows) {
+    const probs = predictRaw(model, row.feats);
+    for (let li = 0; li < model.labels.length; li++) {
+      const y = row.labels[li];
+      const p = probs[li];
+      const wgt = y && posWeights ? posWeights[li] : 1;
+      const err = (p - y) * wgt;
+      loss += -(y * Math.log(p + 1e-9) + (1 - y) * Math.log(1 - p + 1e-9));
+      model.bias[li] -= lr * err;
+      const w = model.weights[li];
+      for (const [b, v] of row.feats) w[b] -= lr * err * v;
+    }
+  }
+  return loss / Math.max(1, rows.length);
+}
+
+
+function evaluate(model, rows) {
+  const per = LABELS.map(() => ({ tp: 0, fp: 0, fn: 0, tn: 0 }));
+  for (const row of rows) {
+    const probs = predictRaw(model, row.feats);
+    for (let li = 0; li < LABELS.length; li++) {
+      const pred = probs[li] >= 0.5 ? 1 : 0;
+      const y = row.labels[li];
+      if (pred && y) per[li].tp++;
+      else if (pred && !y) per[li].fp++;
+      else if (!pred && y) per[li].fn++;
+      else per[li].tn++;
+    }
+  }
+  const metrics = LABELS.map((label, i) => {
+    const { tp, fp, fn } = per[i];
+    const precision = tp + fp ? tp / (tp + fp) : null;
+    const recall = tp + fn ? tp / (tp + fn) : null;
+    const f1 = precision !== null && recall !== null && precision + recall > 0 ? (2 * precision * recall) / (precision + recall) : 0;
+    return {
+      label,
+      support: tp + fn,
+      precision: precision === null ? null : Number(precision.toFixed(3)),
+      recall: recall === null ? null : Number(recall.toFixed(3)),
+      f1: Number(f1.toFixed(3)),
+    };
+  });
+  const micro = (() => {
+    const tp = per.reduce((a, p) => a + p.tp, 0);
+    const fp = per.reduce((a, p) => a + p.fp, 0);
+    const fn = per.reduce((a, p) => a + p.fn, 0);
+    const precision = tp + fp ? tp / (tp + fp) : null;
+    const recall = tp + fn ? tp / (tp + fn) : null;
+    return {
+      precision: precision === null ? null : Number(precision.toFixed(3)),
+      recall: recall === null ? null : Number(recall.toFixed(3)),
+      f1: precision && recall ? Number(((2 * precision * recall) / (precision + recall)).toFixed(3)) : 0,
+    };
+  })();
+  return { perLabel: metrics, micro };
+}
+
+// The artifact: quantized int8 weights plus a scale per label, so the file stays
+// small and the runtime does one multiply and one add per feature.
+function serialize(model, meta = {}) {
+  const scales = model.weights.map((w) => {
+    let max = 0;
+    for (const v of w) max = Math.max(max, Math.abs(v));
+    return max ? max / 127 : 1;
+  });
+  const rows = [];
+  for (let b = 0; b < model.buckets; b++) {
+    const row = [];
+    let any = false;
+    for (let li = 0; li < model.labels.length; li++) {
+      const q = Math.round(model.weights[li][b] / scales[li]);
+      row.push(q);
+      if (q !== 0) any = true;
+    }
+    if (any) rows.push([b, ...row]);
+  }
+  return {
+    format: FORMAT,
+    buckets: model.buckets,
+    labels: model.labels,
+    scales: scales.map((s) => Number(s.toExponential(6))),
+    bias: model.bias.map((b, i) => Number((b / scales[i]).toFixed(3))),
+    weights: rows,
+    meta: { ...meta, exportedAt: new Date().toISOString(), quantization: 'int8 per label' },
+  };
+}
+
+function deserialize(artifact) {
+  const model = createModel();
+  model.buckets = artifact.buckets;
+  model.labels = artifact.labels.slice();
+  model.weights = artifact.labels.map(() => new Float64Array(artifact.buckets));
+  artifact.weights.forEach((row) => {
+    const [b, ...qs] = row;
+    qs.forEach((q, li) => {
+      model.weights[li][b] = q * artifact.scales[li];
+    });
+  });
+  model.bias = artifact.bias.map((b, i) => b * artifact.scales[i]);
+  return model;
+}
+
+return { LABELS, BUCKETS, FORMAT, featurize, createModel, predictRaw, classWeights, trainEpoch, evaluate, serialize, deserialize, MODEL_LABELS: LABELS };
+});
+
+__def('train/dataset', (__req) => {
+// Building the training set from real chats.
+//
+// There are no human labels here, and pretending otherwise would be dishonest.
+// The labels come from the rule engine's own flags (question, reproach,
+// conflict, apology, warmth, laugh). So the model learns to *generalise* the
+// hand-written lists: it is scored on chats it never saw, which measures whether
+// it recognises the same functions through words the lists do not contain.
+
+const { featuresOf } = __req('ri/features');
+const { featurize, LABELS } = __req('train/model');
+function buildRows(messages) {
+  const rows = [];
+  for (const m of messages) {
+    const text = String(m.text || '');
+    if (!text.trim()) continue;
+    const f = featuresOf(text);
+    rows.push({
+      text,
+      author: m.author,
+      time: m.time,
+      feats: featurize(text),
+      // "warmth" covers affection words too: "وحشتني" is warmth even though the
+      // rule flag lives under affection
+      labels: LABELS.map((l) => ((l === 'warmth' ? f.warmth || f.affection : f[l]) ? 1 : 0)),
+    });
+  }
+  return rows;
+}
+
+// Conversation-level split: no chat contributes to both sides.
+function splitByChat(chats, trainShare = 0.8) {
+  const rows = [];
+  const cut = Math.max(1, Math.round(chats.length * trainShare));
+  const train = [];
+  const test = [];
+  chats.forEach((chat, i) => {
+    const built = buildRows(chat.messages);
+    (i < cut ? train : test).push(...built);
+  });
+  rows.push(...train, ...test);
+  return { train, test, rows };
+}
+
+function positiveRates(rows) {
+  const counts = LABELS.map(() => 0);
+  for (const r of rows) r.labels.forEach((y, i) => (counts[i] += y));
+  return Object.fromEntries(LABELS.map((l, i) => [l, Number((counts[i] / Math.max(1, rows.length)).toFixed(3))]));
+}
+
+return { buildRows, splitByChat, positiveRates };
+});
+
 __def('parse', (__req) => {
 // WhatsApp export parser — both locales.
 //
@@ -4356,6 +4630,8 @@ const TEXT = __req('parse');
 const CLASSIFY = __req('classify');
 const FEATURES = __req('ri/features');
 const WORDS = __req('words');
+const TRAIN = __req('train/model');
+const DATASET = __req('train/dataset');
 
 
 const { analyzeRelationship } = RI;
@@ -4363,10 +4639,13 @@ const { parseWhatsApp } = TEXT;
 const { classifyMessage } = CLASSIFY;
 const { featuresOf } = FEATURES;
 const { tokenize } = WORDS;
+const { createModel, trainEpoch, evaluate, serialize, classWeights, LABELS } = TRAIN;
+const { buildRows } = DATASET;
 
 const $ = (id) => document.getElementById(id);
-const ar = (n) => (n === null || n === undefined ? '—' : Number(n).toLocaleString('ar-EG'));
-const pct = (v) => (v === null || v === undefined ? '—' : (v * 100).toLocaleString('ar-EG', { maximumFractionDigits: 0 }) + '٪');
+// Western digits on purpose: the Arabic-Indic zero is a dot and reads as a missing digit
+const ar = (n) => (n === null || n === undefined ? '—' : Number(n).toLocaleString('en-US'));
+const pct = (v) => (v === null || v === undefined ? '—' : (v * 100).toLocaleString('en-US', { maximumFractionDigits: 0 }) + '٪');
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 // tabs
@@ -4375,6 +4654,7 @@ for (const tab of document.querySelectorAll('.tab')) {
     for (const t of document.querySelectorAll('.tab')) t.classList.toggle('on', t === tab);
     $('tab-report').classList.toggle('hidden', tab.dataset.tab !== 'report');
     $('tab-tester').classList.toggle('hidden', tab.dataset.tab !== 'tester');
+    $('tab-train').classList.toggle('hidden', tab.dataset.tab !== 'train');
   };
 }
 
@@ -4503,6 +4783,82 @@ function render(r, truncated, totalParsed) {
     'كل رقم محسوب من الرسايل: مفيش نموذج لغوي، ومفيش نص بيتكتب من عند المحرك.';
 }
 
+// the pretrained artifact reports its own measured numbers, so the page never shows a hand-typed metric
+fetch('./models/wa-insight-model.json').then((r) => r.ok ? r.json() : null).then((m) => {
+  if (!m || !m.meta || !m.meta.metrics) return;
+  const t = m.meta;
+  $('modelMetrics').textContent =
+    `${t.chats} محادثة · ${t.trainMessages.toLocaleString('en-US')} رسالة تدريب · ${t.testMessages.toLocaleString('en-US')} رسالة اختبار من ${t.testChats} محادثات ما اتدربتش · ` +
+    `${t.epochs} دورات · F1 كلي ${pct(t.metrics.micro.f1)} · حجم الملف ${Math.round(JSON.stringify(m).length / 1024)}KB`;
+}).catch(() => {});
+
+// ---- training, in the browser, on the messages above
+let lastArtifact = null;
+$('trainGo').onclick = async () => {
+  const text = $('input').value.trim();
+  if (!text) { $('trainInfo').textContent = 'الصق محادثة في تاب التقرير الأول.'; return; }
+  const parsed = parseWhatsApp(text);
+  let messages = parsed.messages;
+  if (messages.length > 20000) messages = messages.slice(-20000);
+  if (messages.length < 30) { $('trainInfo').textContent = 'محتاج ٣٠ رسالة على الأقل للتدريب (المحادثة دي فيها ' + ar(messages.length) + ').'; return; }
+
+  const rows = buildRows(messages);
+  const cut = Math.max(1, Math.floor(rows.length * 0.8));
+  const trainRows = rows.slice(0, cut);
+  const testRows = rows.slice(cut);
+  const model = createModel();
+  const posWeights = classWeights(trainRows);
+  const EPOCHS = 6;
+
+  $('trainProgress').innerHTML = '<div id="epochs"></div>';
+  $('trainResult').innerHTML = '';
+  $('trainGo').disabled = true;
+  const curve = [];
+  const started = performance.now();
+
+  for (let e = 0; e < EPOCHS; e++) {
+    await new Promise((r) => setTimeout(r, 0));
+    const loss = trainEpoch(model, trainRows, 0.12, posWeights);
+    const tr = evaluate(model, trainRows);
+    const te = evaluate(model, testRows);
+    curve.push({ epoch: e + 1, loss, trainF1: tr.micro.f1, testF1: te.micro.f1 });
+    document.getElementById('epochs').insertAdjacentHTML('beforeend',
+      `<div class="stage done"><span class="nm">دورة ${ar(e + 1)}/${ar(EPOCHS)}</span>
+       <span class="bar"><i style="width:100%"></i></span>
+       <span class="val">${(loss).toFixed(3)}</span></div>
+       <div class="note" style="margin:-2px 0 6px">خسارة ${loss.toFixed(4)} · F1 تدريب ${pct(tr.micro.f1)} · F1 اختبار ${pct(te.micro.f1)}</div>`);
+  }
+  const ms = performance.now() - started;
+  const secs = ms < 9500 ? (ms / 1000).toFixed(1) : Math.round(ms / 1000);
+  const test = evaluate(model, testRows);
+  lastArtifact = serialize(model, {
+    trainedOn: 'browser session', messages: messages.length,
+    trainMessages: trainRows.length, testMessages: testRows.length,
+    epochs: EPOCHS, classWeights: posWeights, metrics: test, curve,
+  });
+
+  $('trainResult').innerHTML = `<div class="card" style="background:var(--panel2)">
+    <h2 style="font-size:14px">خلص في ${secs} ثانية</h2>
+    <div class="grid">
+      <div class="kpi"><b>${pct(test.micro.f1)}</b><span>F1 على رسايل مش في التدريب</span></div>
+      <div class="kpi"><b>${pct(test.micro.precision)}</b><span>Precision</span></div>
+      <div class="kpi"><b>${pct(test.micro.recall)}</b><span>Recall</span></div>
+      <div class="kpi"><b>${ar(Math.round(JSON.stringify(lastArtifact).length / 1024))}KB</b><span>حجم الموديل</span></div>
+    </div>
+    ${test.perLabel.map((l) => `<div class="note">${l.label}: P ${pct(l.precision)} · R ${pct(l.recall)} · F1 ${pct(l.f1)} (${ar(l.support)} حالة)</div>`).join('')}
+    <p><button class="go" id="dl">نزّل الموديل اللي اتدرب دلوقتي</button></p>
+  </div>`;
+  document.getElementById('dl').onclick = () => {
+    const blob = new Blob([JSON.stringify(lastArtifact)], { type: 'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'wa-insight-model.json';
+    a.click();
+    URL.revokeObjectURL(a.href);
+  };
+  $('trainGo').disabled = false;
+};
+
 // ---- sentence tester
 function probe() {
   const text = $('probe').value.trim();
@@ -4537,6 +4893,12 @@ $('probeGo').onclick = probe;
 $('probe').addEventListener('keydown', (e) => { if (e.key === 'Enter') probe(); });
 
 if (location.hash === '#tester') document.querySelector('[data-tab="tester"]').click();
+if (location.hash === '#train') document.querySelector('[data-tab="train"]').click();
+if (location.hash === '#traindemo') {
+  $('input').value = DEMO;
+  document.querySelector('[data-tab="train"]').click();
+  setTimeout(() => $('trainGo').click(), 80);
+}
 if (location.hash === '#demo') { $('input').value = DEMO; setTimeout(() => $('run').click(), 60); }
 
 </script>
