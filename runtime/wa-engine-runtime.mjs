@@ -989,11 +989,32 @@ export class Engine {
           // A threat is a promise of harm, and it is the shape that most often reads warm: on the shipped build
           // two of them scored مرح 0.956 and دافي 1.00. A warm reading of a threat is worse than a neutral one,
           // because neutral admits doubt and warm claims the opposite.
-          const THREAT_SHAPE = /(هخليك|هخلي|هخليها)\s+(\S+\s+){0,2}(تندم|تضيق|تشوف|تحس|تتعب|تندمي)|هفضحك|هبعتلك\s+(ناس|حد|واحد|الناس)|هجبلك\s+(حد|ناس)|(لو|لما)\s*\S*\s*.*هتشوف|هتشوف\s+(اللي|بعدين|حاجه)|انا\s*هوريك|هوريك\s+(انا|اللي)/;
+          const THREAT_SHAPE = /(هخليك|هخلي|هخليها)\s+(\S+\s+){0,2}(تندم|تضيق|تشوف|تحس|تتعب|تندمي)|هفضحك|هفضحكم|هتفضحك|هيفضحك|هيفضحكم|هبعتلك\s+(ناس|حد|واحد|الناس)|هجبلك\s+(حد|ناس)|(لو|لما)\s*\S*\s*.*هتشوف|هتشوف\s+(اللي|بعدين|حاجه)|انا\s*هوريك|هوريك\s+(انا|اللي)/;
           // A fault attributed to the person: «انت X»، «شكلك X»، «قليل X». Bare words are NOT this shape —
           // «عبيط» and «مجنون» and «خول» are banter between friends at 0-50% cold in the corpus, and the
           // whole point of the shape is that it needs a person and a predicate, not a word.
           const DEFECT_SHAPE = /(انت|انتي|انتم|شكلك|شكلها)\s+(\S+\s+){0,2}(حيوان|غبي|فاشل|حقير|تافه|رخيص|وسخ|قذر|ولا\s+حاجه|قليل|هايف|سافل)|قليل\s+(ال)?(اصل|ذوق|تربيه|نفس)|ابن\s+(ال)?(كلب|متناكه|صايعه)|شكلك\s+(رخيص|وحش|غبي)/;
+          // Passive harm aimed at the listener. «هيتكسر عضمك» read دافي on the shipped build: a threat in the
+          // passive voice, where the doer is unnamed and the object belongs to the person being threatened.
+          // The "speaker does it" rule does not apply here — the harm is still aimed at him, and the possession
+          // (his bones, his face, his reputation) is what says so.
+          // Possession of the listener. «نفسك» is deliberately NOT here: «هتقتل نفسك من الشغل» is exhaustion,
+          // not a threat against the person being spoken to.
+          const ADDRESSEE_OWN = /(عضمك|راسك|رأسك|وشك|ضهرك|ظهرك|ايدك|إيدك|يدك|سمعتك|شرفك|كرامتك|دمك|رجلك|قفاك|سنك|سنانك|ودنك|عينك|رقبتك|كتفك|بطنك|ضلوعك|صوابعك|صباعك)/;
+          const PASSIVE_HARM = /(هيت|هتت|هنت|هت)[ء-ي]{0,4}(كسر|ضرب|شتم|فضح|قتل|علق|ظبط|هزق|دبح|حرق|طعن)/;
+          // The shape is the COMBINATION, not the verb: passive harm aimed at the listener. A passive verb on its
+          // own, with no subject noun beside it, has the listener as its subject («هتضرب»). Anything with a noun
+          // subject is a description — a glass that will break, a heart that will break, dinner that will burn —
+          // and protecting the verb alone is what stopped the neutral default from repairing those readings.
+          const PASSIVE_AIMED = new RegExp("(?=.*" + PASSIVE_HARM.source + ")(?=.*" + ADDRESSEE_OWN.source + ")");
+          // Standing alone counts only for harm nobody says by accident. «ظبط» is left out of the standalone form
+          // because it is also how people say "it will get sorted", so it needs a possession to be a threat.
+          const PASSIVE_ALONE = new RegExp("^\\s*(هيت|هتت|هنت|هت)[ء-ي]{0,4}(كسر|ضرب|شتم|فضح|قتل|علق|هزق|دبح|حرق|طعن)\\s*[.!،]?\\s*$");
+          // The third condition, and all three parts are needed: a condition word, a passive harm whose subject is
+          // the listener (هتت/هت with no noun after the verb), and nothing between the verb and the condition.
+          // «هتتضرب لو كلمته» is a threat; «هنتكسر لو خسرنا» has us as the subject, and «هتتظبط الدنيا لو روقنا»
+          // and «هتحرق الاكل لو سبتها» carry a noun after the verb, so they keep their old reading.
+          const PASSIVE_COND_ADDRESSEE = /(هتت|هت)[ء-ي]{0,4}(كسر|ضرب|شتم|فضح|قتل|علق|ظبط|هزق|دبح|حرق|طعن)\s*(لو|لما)\s/;
           const EXIT_SHAPE = /(اخرج|اطلع|امشي|ماشي|سايب|سايبلك|سايبه|سايبهالك|خارج|طالع)\s*(من|عن|بره)?\s*(حياتي|البيت|الجروب|دنيتي|الدنيا)|(ملكش|مالكش|ملهمش|ملكمش)\s*(دعوه|دعوة|كلام)|متكلمنيش|متكلمني|(مش|ما)\s*(عايز|عاوز|عايزه|عاوزة)\s*(اكلمك|أكلمك|اتكلم|اشوفك)|(مش|ما)\s*(هكلمك|هتكلمك|هرد\s*عليك)|(ابعد|بعد)\s*عني|(بلاش|بطل)\s*(تكلمني|تتكلم|تكلمنيش|نتكلم|نتكلمش|الكلام|كلام)|(مش|ما)\s*(هكلم|هتكلم|هرد)\s*(حد|علي حد|انتي|انت|اي\s*حد)?\s*(تاني)?|(قافل|قافله|هقفل|قفلت)\s*(ال)?(كلام|موبايل|تليفون|معاك|معاكي|معاكم)/;
           // A judgement about the relationship — a negated predicate aimed at the pair, not at a thing — is a
           // reading, not an empty sentence: 10 of the 14 corpus rows carrying it are gold متضايق.
@@ -1015,10 +1036,12 @@ export class Engine {
           // Past harm: with an apology or a mistake marker the reading is حزين, because the intention is what
           // separates «جرحتك وانا مش قاصد» from «ضربتك امبارح ومش هعتذر». Without one it stays hostile.
           const HARM_SHAPE = /(كسرتك|ضربتك|خبطتك|وجعتك|جرحتك|شتمتك|كسرتلك|خدت\s+فلوسك)/;
-          const HARM_SORRY = /(مش\s*قاصد|مش\s*قاصده|بالغلط|وانا\s*اسف|و\s*انا\s*اسف|من\s*غير\s*ما\s*اقصد|غلط\s*مني)/;
+          const HARM_SORRY = /(مش\s*قاصد|مش\s*قاصده|بالغلط|وانا\s*اسف|و\s*انا\s*اسف|انا\s*اسف|آسف|اسفه|من\s*غير\s*ما\s*اقصد|غلط\s*مني)/;
           const PROTECTED_SHAPE = new RegExp([WISH_SHAPE.source, THREAT_SHAPE.source, DEFECT_SHAPE.source,
             EXIT_SHAPE.source, WORRY_SHAPE.source, JUDGE_SHAPE.source, SELF_SAD_SHAPE.source, CRY_SHAPE.source,
-            SELF_SMALL_SHAPE.source, ACCUSE_SHAPE.source, HARM_SHAPE.source, "سيبني"].join("|"));
+            SELF_SMALL_SHAPE.source, ACCUSE_SHAPE.source, PASSIVE_AIMED.source, PASSIVE_ALONE.source,
+            PASSIVE_COND_ADDRESSEE.source,
+            HARM_SHAPE.source, "سيبني"].join("|"));
           // A shape is not only protected from the fallback, it carries its own reading when the model had none.
           // Otherwise the guard is a hole: «انا خارج من الجروب» and «مش عايز اكلمك تاني» read neutral before the
           // fallback existed, so protecting them protects nothing. The exit and the death wish are the two shapes
@@ -1044,13 +1067,31 @@ export class Engine {
           // not when he denies it («انت مش قليل»), not when he apologises for it («ضربتك امبارح بالغلط»), and not
           // when the same sentence carries affection («انت غبي بس بحبك»). A card that accuses the sender of an
           // act he did not commit is worse than a card with no act at all.
-          const REPORTED_BY_OTHER = /(هو|هي|واحد|حد|فلان|صاحبي|قريبي)/.test(tA)
-            && /(قال|قالت|قالي|قاللي|قاله|بيقول|بتقول|سمعت|بيحكي|بحكي)/.test(tA);
+          // Reported speech, both directions. The guard used to fire only when someone else was the subject,
+          // so a man reporting his own words kept the act while a man reporting another's lost it. The rule is
+          // about the frame, not the person: a saying-verb plus a reported clause means the sentence is telling
+          // you what was said, and the card must not claim the sender is doing it now.
+          const REPORTED_BY_OTHER = (/(هو|هي|واحد|حد|فلان|صاحبي|قريبي)/.test(tA)
+            && /(قال|قالت|قالي|قاللي|قاله|بيقول|بتقول|سمعت|بيحكي|بحكي)/.test(tA))
+            || /(قولت|قلت|قال|قالت|قالي|قاللي|قاله|بيقول|بتقول)\S*\s+(ان|انه|اني|انك|انها|انهم)/.test(tA);
           const NEGATED_DEFECT = /(مش|ما|مب)\s+\S{0,8}\s*(قليل|غبي|فاشل|حقير|تافه|رخيص|وسخ)/.test(tA);
           const AFFECTION_MARK = /(بحبك|بحبها|بحبه|حبيبي|حبيبتي|يا\s*صاحبي|يا\s*غالي|بحبكم)/.test(tA);
           if (WISH_SHAPE.test(tA)) { choice = "غاضب"; toneGuarded = true; shapeTone = true; }
           else if (!HUMOUR_MARK_RE.test(tA)) {
-            if (THREAT_SHAPE.test(tA) && !REPORTED_BY_OTHER) { choice = "غاضب"; toneGuarded = true; shapeTone = true; shapeAct("threat"); }
+            if (REPORTED_BY_OTHER) {
+              // A reported threat keeps its words but loses the act: the layer raised تهديد on the quoted verb,
+              // and the card must not say the sender is threatening now when he is quoting.
+              acts = acts.filter((a) => a !== "threat" && a !== "provocation" && a !== "betrayal");
+              if (moveAct === "threat" || moveAct === "provocation") { moveAct = null; move = null; }
+            }
+            // The passive fires when the harm is aimed at him (his bones, his face), when a condition names the
+            // price, or when the whole message is the verb. A longer sentence with no possession and no
+            // condition is teasing between friends, and that one is not a threat.
+            const passiveThreat = PASSIVE_AIMED.test(tA) || PASSIVE_ALONE.test(tA) || PASSIVE_COND_ADDRESSEE.test(tA)
+              || (PASSIVE_HARM.test(tA) && /(^|\s)(انت|انتي|أنت|أنتي)(\s|$)/.test(tA));
+            if ((THREAT_SHAPE.test(tA) || passiveThreat) && !REPORTED_BY_OTHER) {
+              choice = "غاضب"; toneGuarded = true; shapeTone = true; shapeAct("threat");
+            }
             else if (DEFECT_SHAPE.test(tA) && !NEGATED_DEFECT && !AFFECTION_MARK) {
               // A fault attributed to the person is annoyed, not furious: «انت ولا حاجه» and «شكلك رخيص» were
               // expected متضايق/بارد, and only «يا ابن الكلب» was expected غاضب — which the model already
@@ -1064,9 +1105,10 @@ export class Engine {
               // disrespecting someone is the worst kind of wrong. An apology is sadness; a bare statement keeps
               // the hostile tone; a question or a reported claim leaves the reading to the model, as before.
               const sorry = HARM_SORRY.test(tA);
-              if (!REPORTED_BY_OTHER && !/[؟?]/.test(tA)) {
-                choice = sorry ? "حزين" : "غاضب"; toneGuarded = true;
-              }
+              // A question about whether he hurt someone is not anger at that person: it is the worry of a man
+              // checking, so it reads sad, and a reported claim leaves the model's reading alone.
+              if (/[؟?]/.test(tA)) { choice = "حزين"; toneGuarded = true; }
+              else if (!REPORTED_BY_OTHER) { choice = sorry ? "حزين" : "غاضب"; toneGuarded = true; }
               shapeTone = true;
             }
             else if (JUDGE_SHAPE.test(tA)) {
