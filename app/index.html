@@ -1432,7 +1432,7 @@ function verdictBlock(text) {
     ? arabicActEffects.join(' · ')
     : (fnBits.length && move ? fnBits.join(' · ') : 'مفيش حركة واضحة في الجملة، فالقراءة جاية من الكلمات.');
   const clauses = [];
-  if (disagree) clauses.push('والطبقتين شايفينها غير بعض، فخدها كاحتمال');
+  if (disagree && move) clauses.push('والطبقتين شايفينها غير بعض، فخدها كاحتمال');
   const plain = clauses.length ? `${reason} — ${clauses.join('، ')}` : reason;
 
   return `<div class="card" style="background:var(--card2);border:1px solid var(--line)">
