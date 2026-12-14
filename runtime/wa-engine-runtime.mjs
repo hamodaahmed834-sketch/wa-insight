@@ -48,9 +48,19 @@ const DECISIVE_ACTS = new Set(["betrayal", "neglect", "provocation", "threat", "
 // than hurt. Left out of the set so an accusation lands on a feeling; re-fit when the rows are split
 // by who is speaking.
 const NOT_WARM = ["محايد", "متضايق", "قلق", "غاضب", "حزين"];
+// From the 87 rare-act rows, each measured rather than judged:
+//   طمأنة 25 rows: 20 دافي، 4 مرح، 1 محايد — no negative row at all, the cleanest signature we have.
+//   تهديد 7 rows: متضايق 3، حزين 2، قلق 1، غاضب 1 — never warm and usually hurt rather than furious,
+//     so محايد is out and غاضب must not be the default.
+//   رفض 20 rows: محايد 11، متضايق 4 — flat, not hostile. A refusal read as غاضب is wrong more often
+//     than right, the opposite of what a keyword rule would produce.
+const THREAT_TONES = ["متضايق", "حزين", "قلق", "غاضب"];
+const REFUSAL_TONES = ["محايد", "متضايق"];
 const WARM_TONES = ["دافي", "مرح", "محايد"];
-const TONE_GUARD = { provocation: NOT_WARM, betrayal: NOT_WARM, threat: NOT_WARM, neglect: NOT_WARM,
-                     reassurance: WARM_TONES };
+// A promise to be in touch later: «هكلمك بعدين»، «هكلمك بالليل»، «نتكلم بعدين»، «هبعتلك».
+const DEFER_RE = /(هكلمك|هكلمك|هكلمكوا|نتكلم|هبعتلك|هرد عليك|هرجعلك)/;
+const TONE_GUARD = { provocation: THREAT_TONES, betrayal: NOT_WARM, threat: THREAT_TONES,
+                     neglect: NOT_WARM, reassurance: WARM_TONES, refusal: REFUSAL_TONES };
 
 export const NEGATORS = new Set(["مش", "ما", "لا", "بلاش", "مفيش", "ابدا", "ولا", "مب", "غير"]);
 
@@ -511,6 +521,9 @@ export class Engine {
           toneGuarded = choice !== lab2;
         }
         if (greeting && !hostile) { choice = "دافي"; toneGuarded = true; }
+        // A promise to reply later is not a feeling. «انا مشغول شويه هكلمك بالليل» came back حزين from the
+        // tone layer with nothing in the acts to correct it; the deferral is the whole message.
+        if (!moveAct && DEFER_RE.test(text || "")) { choice = "محايد"; toneGuarded = true; }
         toneReported = choice;
         // The three support signals stay behind the scenes: they decide when the number should be low,
         // never whether to show a reading.
