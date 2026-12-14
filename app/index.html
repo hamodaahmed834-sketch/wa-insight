@@ -88,6 +88,7 @@
     <button class="tab on" data-tab="report">التقرير</button>
     <button class="tab" data-tab="tester">اختبر جملة</button>
     <button class="tab" data-tab="model">موديل خارجي</button>
+    <button class="tab" data-tab="log">السجل</button>
   </div>
   <div id="activity">
     <div class="line"><span class="who"><span class="pulse"></span><span id="actWho">—</span></span><span class="what" id="actWhat"></span></div>
@@ -164,6 +165,18 @@
     <div id="engines"></div>
 
     <p class="note" id="footnote"></p>
+  </section>
+
+  <section id="tab-log" class="hidden">
+    <div class="card">
+      <h2>السجل — كل دورة بتسيب أثر</h2>
+      <p class="note">كل تحسين بيتسجل هنا: إيه اللي اتوسم، بأنهي موديل، الأرقام اللي طلعت، وإيه اللي اتغيّر بعده. الأرقام دي محسوبة مش مكتوبة باليد.</p>
+      <div id="logRows" class="note">بيحمّل…</div>
+    </div>
+    <div class="card" id="labelCard">
+      <h2>الوسوم اللي جاية من موديل</h2>
+      <div id="labelInfo" class="note">لسه مفيش ملف وسوم من موديل. لما يوصل data/labels.json الطبقة الدلالية هتتعلم منه بدل البذور المكتوبة.</div>
+    </div>
   </section>
 
   <section id="tab-model" class="hidden">
@@ -251,6 +264,7 @@ for (const tab of document.querySelectorAll('.tab')) {
     $('tab-report').classList.toggle('hidden', tab.dataset.tab !== 'report');
     $('tab-tester').classList.toggle('hidden', tab.dataset.tab !== 'tester');
     $('tab-model').classList.toggle('hidden', tab.dataset.tab !== 'model');
+    $('tab-log').classList.toggle('hidden', tab.dataset.tab !== 'log');
   };
 }
 
@@ -969,6 +983,7 @@ let SEM_STATE = 'لسه';
     const r = await fetch('./data/semantic.json');
     if (r.ok) { SEM = loadSemantic(await r.json()); SEM_STATE = 'جاهزة'; }
   } catch (e) { SEM = null; }
+  await loadLabelsAndLog();
   const el = $('layerState');
   if (el) el.textContent = `الموديل المدرَّب: ${ENGINE ? 'جاهز' : 'مش متاح'} · الطبقة الدلالية: ${SEM ? `جاهزة (${ar(SEM.vocab.length)} كلمة)` : 'مش متاحة'}`;
   runRegression();
@@ -991,6 +1006,38 @@ function semanticTop(text) {
   const scores = semanticScore(SEM, tokenize(text));
   const best = Object.entries(scores).sort((a, b) => b[1].score - a[1].score)[0];
   return { label: best[0], ...best[1], all: scores };
+}
+
+let CENTROIDS = null;
+
+async function loadLabelsAndLog() {
+  // the log: every iteration, with the numbers it produced
+  try {
+    const r = await fetch('./data/iterations.json');
+    if (r.ok) {
+      const log = await r.json();
+      $('logRows').innerHTML = log.iterations.map((it) => `
+        <div class="hit" style="border-inline-start:3px solid var(--tint)">
+          <b>${esc(it.title)}</b> <span class="note">${esc(it.at || '')}</span>
+          <div class="note">${esc(it.what)}</div>
+          ${(it.numbers || []).map((n) => `<span class="tag">${esc(n)}</span>`).join('')}
+          <div class="note" style="margin-top:6px">${esc(it.changed || '')}</div>
+        </div>`).join('');
+    }
+  } catch (e) {}
+
+  // labels produced by a model: centroids replace the hand-written seeds
+  try {
+    const r = await fetch('./data/labels.json');
+    if (!r.ok) return;
+    const data = await r.json();
+    if (!SEM || !Array.isArray(data.items) || !data.items.length) return;
+    CENTROIDS = learnCentroids(SEM, data.items.map((it) => ({ text: it.text, label: it.tone || it.label, tokens: tokenize(it.text) })));
+    const rows = Object.entries(CENTROIDS).map(([label, c]) => `
+      <div class="hit"><b>${esc(label)}</b> — ${ar(c.support)} جملة من الموديل
+        <div class="note">أقوى كلماتها: ${c.topWords.map((w) => esc(w)).join('، ')}</div></div>`).join('');
+    $('labelInfo').innerHTML = `<p class="note">${ar(data.items.length)} جملة موسومة بـ${esc(data.model || 'موديل')}. الطبقة الدلالية بتستخدم مراكز الوسوم دي بدل البذور المكتوبة، وأي دفعة جديدة بتوسّعها.</p>` + rows;
+  } catch (e) {}
 }
 
 function runRegression() {

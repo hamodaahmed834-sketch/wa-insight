@@ -111,3 +111,55 @@ export function explain(entry) {
   const chain = entry.via ? `${entry.word} ← ${entry.via}` : entry.word;
   return `${chain} ≈ ${entry.seed} (${entry.score.toFixed(2)})`;
 }
+
+// ---- labels that come from a model, not from a list I wrote
+//
+// When a model has labelled sentences (data/labels.json), the layer stops
+// guessing from hand-written seeds: each label becomes the centroid of the
+// sentences a model gave it, in the same vector space. A new sentence is scored
+// by its closeness to those centroids, so the vocabulary is whatever the model
+// used, and it grows every time new labels land.
+
+export function learnCentroids(model, labelled) {
+  const groups = new Map();
+  for (const item of labelled) {
+    const label = item.label || item.tone || item.intent;
+    if (!label) continue;
+    const tokens = item.tokens || String(item.text || '').split(/\s+/).filter(Boolean);
+    const acc = groups.get(label) || { n: 0, v: new Float32Array(model.dims), words: new Map() };
+    for (const t of tokens) {
+      const v = vectorOf(model, t);
+      if (!v) continue;
+      for (let k = 0; k < model.dims; k++) acc.v[k] += v.vec[k];
+      acc.words.set(t, (acc.words.get(t) || 0) + 1);
+    }
+    acc.n++;
+    groups.set(label, acc);
+  }
+  const out = {};
+  for (const [label, acc] of groups) {
+    const v = acc.v;
+    const n = Math.sqrt(v.reduce((s, x) => s + x * x, 0)) || 1;
+    out[label] = {
+      centroid: v.map((x) => x / n),
+      support: acc.n,
+      topWords: [...acc.words.entries()].sort((a, b) => b[1] - a[1]).slice(0, 8).map(([w, c]) => `${w}×${c}`),
+    };
+  }
+  return out;
+}
+
+export function scoreCentroids(model, tokens, centroids) {
+  const out = {};
+  for (const [label, c] of Object.entries(centroids)) {
+    let best = { score: 0, word: null };
+    for (const t of tokens) {
+      const v = vectorOf(model, t);
+      if (!v) continue;
+      const s = dot(v.vec, c.centroid);
+      if (s > best.score) best = { score: s, word: t, via: v.via };
+    }
+    out[label] = { ...best, support: c.support, topWords: c.topWords };
+  }
+  return out;
+}
