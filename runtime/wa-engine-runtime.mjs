@@ -776,6 +776,39 @@ export class Engine {
             && !acts.some((a) => a === "threat" || a === "disrespect" || a === "betrayal")) {
           choice = "محايد"; toneGuarded = true;
         }
+        // A hurt clause is a person hurt by the other person, not a body part that aches.
+        const HURT_PERSON = /((?:متضايق|زعلان|مضايق|زعلانة)\s*(?:منك|منه|منها|مني|من)|(?:مش\s*(?:بتكلم|بكلم|هكلم))\s*(?:معاك|معاه|معاها)|ضايقني|زعلني|وجعني\s*(?:انت|انتي|كلامك|تصرفك))/;
+        // ---- the resolver: one place where signals are ranked, and one place that can decline ----
+        // Group-admin severity is precedence over acts; a hostile clause after a praise token is precedence
+        // over clauses; a hurt clause under a laughing emoji is precedence over the marker. Same shape three
+        // times, so it is one resolver. It returns a decision or nothing, and the nothing is the point: when
+        // both halves are true first-person feelings it must decline rather than let the last clause win.
+        let resolved = null;
+        {
+          const t0 = text || "";
+          const PRAISE_R = /(موهوب|عبقري|شاطر|جامد|نجم|ثقتك|ممتاز|محترم|مسؤول|برافو|عاش|ربنا\s*(?:يخليك|يديم)|يا\s*سلام|ذكاءك|عسل|تسلم\s*ايديك|تسلم\s*ايدك)/;
+          const HOSTILE_P = /(يندم|تندم|مفيش\s*(?:أي|اى|اي)|مستحملك|مستحملينك|الكارثة|الغباء|بوظتها|لخبطه|لخبطة|آخر\s*(?:شخص|واحد)|يديرلك|محتاج\s*تحديث|بقيت\s*غريب|مشاكل|أسوأ|التأخير|سبت\s*كل|ضيعت)/;
+          // The hurt clause needs a person to be hurt BY. A message about a sore throat with a joke on the end
+          // was read as being hurt by the person on the other end, because a bare ache verb counted as hurt.
+          const EMOJI_LAUGH = /(😂|🤣|😹|😆)/;
+          const FEEL = /(^|\s)(أنا|انا|نفسي|وحشتني|مبسوط|زعلان|مضايق|خايف|فرحان|فخور|بحب)/;
+          const halves = t0.split(/\s+(?:بس|لكن|رغم|غير\s*إن|إلا\s*إن)\s+/).map((x) => x.trim()).filter(Boolean);
+          const bothFeelings = halves.length >= 2 && halves.every((h) => FEEL.test(h));
+          if (bothFeelings) {
+            // decline on purpose: two true feelings cannot be ranked, so the model's reading stands
+          } else if (EMOJI_LAUGH.test(t0) && HURT_PERSON.test(t0)) {
+            resolved = "متضايق";
+          } else if (PRAISE_R.test(t0) && HOSTILE_P.test(t0)
+                     && !acts.some((a) => a === "threat" || a === "betrayal")) {
+            resolved = "متضايق";
+          } else if (/(^|\s)(انت|أنت|انتي|أنتي|بيك|ليك|عليك|معاك|انتم|أنتم|عليكم|ليكم|بيكم|يا)(\s|$)/.test(t0)
+                     && PRAISE_R.test(t0) && !HOSTILE_P.test(t0) && !EMOJI_LAUGH.test(t0)
+                     && !/(^|\s)(بس|لكن|رغم)(\s|$)/.test(t0) && !/[؟?]/.test(t0)
+                     && !acts.some((a) => a === "threat" || a === "disrespect" || a === "betrayal" || a === "negation")) {
+            resolved = "دافي";
+          }
+        }
+        if (resolved) { choice = resolved; toneGuarded = true; }
         if (greeting && !hostile) { choice = "دافي"; toneGuarded = true; }
         // Laughter forces the reading. Measured on the shipped build: the layer produced مرح on 2 of the
         // frozen 300 and 7 of the short bench, which is the guard doing its job on false jokes and then
@@ -784,7 +817,10 @@ export class Engine {
           const marker = LAUGH_FORCE_RE.test(text || "") || (JOKE_WORD_RE.test(text || "") && !NEG_JOKE_RE.test(text || ""));
           const strong = /(مش\s*ممكن|مش\s*هقدر|مستحيل|مش\s*اقدر)\s+(اقول|أقول)/.test(text || "")
             && /(مش\s*بحبك)/.test(text || "");
-          if (marker && !hostile && !strong && !WITHDRAWAL_FAMILY_RE.test(text || "") && choice !== "مرح") {
+          // A laughing emoji softens a hurt clause, it does not erase it: «متضحكش انا لسه متضايق منك 😂» is
+          // annoyed with a joke on the end, and forcing مرح there discards the half he meant.
+          const hurtClause = HURT_PERSON.test(text || "");
+          if (marker && !hostile && !strong && !hurtClause && !WITHDRAWAL_FAMILY_RE.test(text || "") && choice !== "مرح") {
             choice = "مرح"; toneGuarded = true; humourForced = true;
           }
         }
