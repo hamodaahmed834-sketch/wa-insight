@@ -6082,9 +6082,20 @@ function runRegression() {
 
 // The model's verdict is the classification. Everything else on this page is
 // secondary and says so, so the engine never looks dumber than it is.
+// one call site for a reading, so a previous message can be passed when the runtime accepts it
+function readMessage(text, previousText) {
+  if (!ENGINE) return null;
+  const prev = previousText || (typeof window !== 'undefined' && window.__prevMessage) || undefined;
+  try {
+    return prev === undefined ? ENGINE.classify(text) : ENGINE.classify(text, prev);
+  } catch (e) {
+    return ENGINE.classify(text);
+  }
+}
+
 function verdictBlock(text) {
   if (!ENGINE) return `<div class="card" style="background:var(--card2)"><h2 style="font-size:15px">قراءة المحرك</h2><p class="note">المحرك لسه بيحمّل…</p></div>`;
-  const r = ENGINE.classify(text);
+  const r = readMessage(text);
   const ml = r.model_labels || {};
   const ct = ml.tone, sw = ml.tone_subword, gt = ml.generated_tone;
   // the artifact states which layer decides; with no rule in the artifact, fall back to strongest corpus layer
@@ -6195,7 +6206,7 @@ function verdictBlock(text) {
 
 function engineBlock(text) {
   if (!ENGINE) return `<div class="card" style="background:var(--card2)"><h2 style="font-size:15px">الموديل المدرَّب</h2><p class="note">الموديل لسه بيحمّل، جرّب تاني بعد لحظة.</p></div>`;
-  const r = ENGINE.classify(text);
+  const r = readMessage(text);
   const pol = (r.polarity_words || []).map((w) => `<span class="tag">${esc(w.word)} ${w.weight !== undefined ? w.weight.toFixed(2) : ''}</span>`).join('') || '<span class="note">مفيش كلمة قطبية</span>';
   const flags = Object.entries(r.flag_words || {}).map(([k, ws]) => `<div class="note">${esc(k)}: ${ws.map((w) => esc(w)).join('، ')}</div>`).join('') || '<div class="note">مفيش قوائم اشتغلت</div>';
   const tone = r.learned_tone || {};
