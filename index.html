@@ -140,14 +140,13 @@
     </div>
   </section>
 
-  <section id="statusCard" class="card hidden" style="border:1px solid rgba(48,209,88,.35)">
-    <div class="row" style="justify-content:space-between;align-items:flex-start">
-      <div>
-        <h2 style="margin:0"><span style="color:var(--green)">✓</span> خلص التحليل والتدريب</h2>
-        <p class="note" id="statusLine" style="margin:6px 0 0"></p>
-      </div>
+  <section id="statusCard" class="card">
+    <div class="row" style="justify-content:space-between;align-items:baseline">
+      <h2 style="margin:0">شغال دلوقتي</h2>
       <span class="chip" id="statusClock"></span>
     </div>
+    <p class="note" id="statusLine" style="margin:8px 0 0"></p>
+    <p class="note" id="statusNext" style="margin:6px 0 0"></p>
   </section>
 
   <section id="tickerCard" class="card">
@@ -5400,7 +5399,7 @@ async function bootSealed() {
     const r = await fetch('./data/corpus.enc.json', { cache: 'no-store' });
     if (r.ok) sealed = await r.json();
   } catch (e) { sealed = null; }
-  if (!sealed) { startStatusPolling(); bootBaked(); return; } // nothing sealed: the baked numbers run on their own
+  if (!sealed) { loadProgress(); startStatusPolling(); bootBaked(); return; } // nothing sealed: the baked numbers run on their own
   $('lockCard').classList.remove('hidden');
   const go = async () => {
     $('lockMsg').textContent = 'بفك التشفير…';
@@ -5682,6 +5681,17 @@ function startStatusPolling() {
   STATUS_TIMER = setInterval(pollStatus, 5000);
 }
 
+async function loadProgress() {
+  try {
+    const r = await fetch('./data/progress.json', { cache: 'no-store' });
+    if (!r.ok) return;
+    const p = await r.json();
+    $('statusLine').textContent = `دلوقتي: ${p.now}`;
+    $('statusNext').textContent = `آخر تغيير (${p.updatedAt}): ${p.lastChange} · الجاي: ${p.next}`;
+    $('statusClock').textContent = 'آخر تحديث ' + p.updatedAt;
+  } catch (e) {}
+}
+
 async function bootBaked() {
   let corpus = null;
   try {
@@ -5719,11 +5729,11 @@ async function bootBaked() {
 
 function finishState() {
   const total = BAKED.chats.reduce((n, c) => n + c.messages, 0);
-  $('statusCard').classList.remove('hidden');
-  $('statusLine').textContent = `اتحللت ${ar(BAKED.chats.length)} محادثة و${ar(total)} رسالة، واتدرب الموديل على ${ar(108636)} صف. الأرقام الأخيرة فوق لسه ظاهرة، والصفحة مش واقفة: الشريط تحت بيتبدّل بين آخر الدورات.`;
-  const stamp = () => { $('statusClock').textContent = 'خلص ' + new Date().toLocaleTimeString('ar-EG'); };
-  stamp();
-  setInterval(stamp, 1000);
+  const totals = document.createElement('p');
+  totals.className = 'note';
+  totals.style.margin = '6px 0 0';
+  totals.textContent = `الأرقام: ${ar(BAKED.chats.length)} محادثة و${ar(total)} رسالة محلَّلة، والتدريب في المتصفح على ${ar(108636)} صف. التحسين مستمر — شوف «شغال دلوقتي» فوق و«السجل» تحت.`;
+  if (!$('statusTotals')) { totals.id = 'statusTotals'; $('statusCard').appendChild(totals); }
   startTicker();
 }
 
@@ -6068,7 +6078,8 @@ function verdictBlock(text) {
     <h2 style="font-size:15px;margin-bottom:6px">قراءة الموديل</h2>
     ${qBlock}
     ${head}
-    <div class="note" style="margin-top:6px">كلمات الحسم: ${words || '—'}</div>
+    <div class="note" style="margin-top:6px">كلمات الحسم (طبقة الكلمات الجزئية): ${words || '—'}</div>
+    <div class="note">بكلام مفهوم (طبقة الكلمات الكاملة): ${(ct && ct.top_words || []).slice(0, 4).map((w) => `${esc(w.word)} ${Number(w.contribution).toFixed(2)}`).join('، ') || '—'}</div>
   </div>`;
 }
 
