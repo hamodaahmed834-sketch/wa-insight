@@ -271,11 +271,21 @@ function futureForm(tok) {
 
 // «انا هقتلك من الضحك يا وله 😂» is not a threat. A laughing marker in the words or an emoji in the
 // message suppresses the threat and betrayal acts outright — the cheapest correct rule in the system.
+// Present-tense accusation: a betrayal said to someone's face has no future verb and no rival noun.
+// «بتخوني»، «بتكلمي حد تاني»، «بتكدبي عليا»، «انت مع مين»، «شفتك مع حد». The labeller's 120 rows are
+// full of these and most are present tense, so the future-only detector missed the commonest form.
+const ACCUSE_RE = /(بتخون|بتكذب|بتكدب|بتكلمي?\s+(?:حد|واحد|بنت)|بتكلم\s+حد|مع\s+مين|شفتك\s+مع|بتضحكي?\s+عليا|خنتيني)/;
 const JOKE_RE = /(من الضحك|هزار|بهزر|بهرز|بمزح|بمزاح|هضحك|😂|🤣|😹|😆)/;
 
 export function detectProvocation(text) {
   const toks = (text || "").trim().split(/\s+/).filter(Boolean).map(stripEdge);
   if (JOKE_RE.test(text || "")) return [null, null];
+  const acc = (text || "").match(ACCUSE_RE);
+  if (acc) {
+    return ["betrayal", { word: acc[0], function: "خيانة", is_act: true,
+      effect: `خيانة: اتهام في الحاضر — «${acc[0]}»`,
+      gloss: "اتهام مباشر بالخيانة أو بحد تاني، من غير فعل مستقبل" }];
+  }
   if (!toks.length) return [null, null];
   const futures = [];
   toks.forEach((t, i) => { const f = futureForm(t); if (f) futures.push([i, f]); });
