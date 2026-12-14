@@ -1,0 +1,33 @@
+{
+  "format": "wa-insight/status/1",
+  "job": "analysis",
+  "state": "running",
+  "startedAt": "2026-12-14T12:07:10+02:00",
+  "updatedAt": "2026-12-14T12:07:10+02:00",
+  "corpus": {
+    "chats": 17,
+    "messages": 110770
+  },
+  "progress": {
+    "messageIndex": 15000,
+    "messagesDone": 15000,
+    "chatIndex": 5,
+    "chatId": "chat-05",
+    "chatLabel": "محادثة 5",
+    "chatsDone": 4,
+    "analysesDone": 5
+  },
+  "engines": {
+    "total": 12,
+    "done": 12
+  },
+  "lastBatch": {
+    "messages": 15000,
+    "ms": 1036
+  },
+  "finishedAt": null,
+  "results": {
+    "path": "data/analysis-results.json",
+    "computedAt": "2026-12-14T12:07:10+02:00"
+  }
+}
