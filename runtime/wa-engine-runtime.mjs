@@ -30,14 +30,14 @@ import { loadLayer, composeTextFull, supports, isGreeting, ACT_AR, arDigits } fr
 // A headline has to be a meaning, not a grammatical feature: «نفي» and «توكيد» are properties of a
 // sentence, «خيانة» and «رفض» are what it is doing. The move reports the doing; the syntax comes back
 // separately for the details panel, so a third of his messages never headline as grammar.
-const MEANINGFUL_ACTS = new Set(["betrayal", "neglect", "provocation", "threat", "reassurance",
+const MEANINGFUL_ACTS = new Set(["betrayal", "disrespect", "neglect", "provocation", "threat", "reassurance",
   "refusal", "request", "question", "closing", "surrender"]);
 const SYNTACTIC_ACTS = new Set(["negation", "emphasis", "addendum", "continuation", "reason",
   "softener", "surprise", "vocative"]);
-const MOVE_ORDER = ["betrayal", "neglect", "provocation", "threat", "reassurance", "refusal", "question",
+const MOVE_ORDER = ["betrayal", "disrespect", "neglect", "provocation", "threat", "reassurance", "refusal", "question",
   "closing", "surrender", "request", "negation", "emphasis", "softener", "surprise", "reason",
   "continuation", "addendum", "vocative"];
-const DECISIVE_ACTS = new Set(["betrayal", "neglect", "provocation", "threat", "reassurance", "question", "negation", "closing", "refusal"]);
+const DECISIVE_ACTS = new Set(["betrayal", "disrespect", "neglect", "provocation", "threat", "reassurance", "question", "negation", "closing", "refusal"]);
 // Tones a decisive act's own rows can support. تهديد excludes the warm tones by the owner's reading.
 // Measured on the 120 accusation rows, not on anybody's judgement: only 10 of 120 read warm, 7 of those
 // carry laughing emoji, and none of the direct accusations without emoji read warm. محايد is legitimate —
@@ -59,7 +59,7 @@ const REFUSAL_TONES = ["محايد", "متضايق"];
 const WARM_TONES = ["دافي", "مرح", "محايد"];
 // A promise to be in touch later: «هكلمك بعدين»، «هكلمك بالليل»، «نتكلم بعدين»، «هبعتلك».
 const DEFER_RE = /(هكلمك|هكلمك|هكلمكوا|نتكلم|هبعتلك|هرد عليك|هرجعلك)/;
-export const TONE_GUARD = { provocation: THREAT_TONES, betrayal: NOT_WARM, threat: THREAT_TONES,
+export const TONE_GUARD = { provocation: THREAT_TONES, betrayal: NOT_WARM, threat: THREAT_TONES, disrespect: NOT_WARM,
                      neglect: NOT_WARM, reassurance: WARM_TONES, refusal: REFUSAL_TONES };
 
 export const NEGATORS = new Set(["مش", "ما", "لا", "بلاش", "مفيش", "ابدا", "ولا", "مب", "غير"]);
@@ -524,6 +524,19 @@ export class Engine {
         // A promise to reply later is not a feeling. «انا مشغول شويه هكلمك بالليل» came back حزين from the
         // tone layer with nothing in the acts to correct it; the deferral is the whole message.
         if (!moveAct && DEFER_RE.test(text || "")) { choice = "محايد"; toneGuarded = true; }
+        // «مش ممكن اقول اني مش بحبك» is a declaration of love with two negations in front of it. The
+        // refusal act read it as a refusal, which is the opposite of what it says.
+        if (/(مش\s*ممكن|مش\s*هقدر|مستحيل|مش\s*اقدر)\s+(اقول|أقول)/.test(text || "")
+            && /(مش\s*بحبك|مش\s*بحبك)/.test(text || "")) { choice = "دافي"; toneGuarded = true; }
+        // A reproach after the reassurance keeps the reproach: «انا معاك ومش هسيبك … بس لما بتحتاجك مش
+        // بتلاقيني وده اللي مضايقني». The act wins and the turn must not disappear with it.
+        if (decisive === "reassurance" && /(^|\s)بس(\s|$)/.test(text || "")
+            && /(مضايقني|بتضايقني|زعلان|زعلانة|وجعني|مش بتلاقيني|مش بترد)/.test(text || "")) {
+          choice = "متضايق"; toneGuarded = true;
+        }
+        // A greeting that opens a message and then draws a boundary is cool, not flat: «صباح الخير يا
+        // حبيبي … انا مش عايز اتكلم في موضوع امبارح». The refusal guard flattened it to محايد.
+        if (decisive === "refusal" && greeting) { choice = "بارد"; toneGuarded = true; }
         toneReported = choice;
         // The three support signals stay behind the scenes: they decide when the number should be low,
         // never whether to show a reading.

@@ -290,6 +290,20 @@ const ACCUSE_RE = /(بتخون|بتكذب|بتكدب|بتكلمي?\s+(?:حد|و�
 // where the speaker is describing their own flatness rather than the other person's neglect.
 const NEGLECT_RE = /(مش\s*مهتم|مو\s*مهتم|مبتهتم|بتطنش|سايبني|سيباني|مش\s*بترد|مش\s*بتسال|مش\s*بتسأل|مش\s*فاضي\s*ليا|مش\s*حاسس\s*بيا|مش\s*حاسه\s*بيا|مكبره\s*دماغك|مش\s*بتسأل\s*عني|نسيتني|نسيتيني)/;
 const SELF_FLAT_RE = /(^|\s)انا\s*(مش|مو|مب)\s*مهتم/;
+
+// Betrayal in the past or present, which the future-only detector missed and which is the sentence class
+// he cares most about: «انا عجبتني وحده تاني غيرك» is attraction with a rival named, and it needs no
+// future verb. Same structural test as the future path, tense changed.
+const ATTRACT_VERB_RE = /(عجبتني|عجبنى|عجبنى|عاجبني|عاجبنى|عاجباني|حبيت|كلمت|كلمتها|شوفت|شفت|قابلت|اتكلمت|بتكلم|بشوف|بكلم)/;
+const RIVAL_RE = /(غيرك|غيرى|غيري|حد\s*تاني|حد\s*تانى|واحده\s*تاني|واحدة\s*تانية|واحد\s*تاني|وحده\s*تاني|بنت\s*تانية|شخص\s*تاني)/;
+// A question is not an accusation: «كلمت حد غيرك؟»، «بتكلم حد تاني؟». A wrong خيانة on a plain question
+// is worse for him than a missed one, so the past/present path stands down on interrogatives.
+const INTERROGATIVE_RE = /[؟?]|(^|\s)(هل|مين|فين|امتى|إمتى|ليه|كام|ايه|إيه|ازاي|إزاي|مش\s*سامع)(\s|$)/;
+const NEG_BEFORE_RE = /(مش|ما|مب|عمري|عمرى)\s+(عجبتني|عاجبني|حبيت|كلمت|شوفت|شفت|قابلت)/;
+
+// «عدم احترام» — he named it separately from betrayal: «خيانة وعدم احترام». A draft to be corrected by
+// labels; it should fire a little wide on the obvious cases rather than miss «بتتكلم معايا كده».
+const DISRESPECT_RE = /(قلة\s*أدب|قلة\s*ادب|قليل\s*الأدب|قليل\s*الادب|مش\s*محترم|مش\s*محترمة|بتتكلم\s*معايا\s*كده|بتتكلمي\s*معايا\s*كده|قدام\s*الناس|مش\s*هسمحلك|تتهزق|اتكلم\s*عدل|اتكلمي\s*عدل)/;
 const JOKE_RE = /(من الضحك|هزار|بهزر|بهرز|بمزح|بمزاح|هضحك|😂|🤣|😹|😆)/;
 
 export function detectProvocation(text) {
@@ -300,7 +314,21 @@ export function detectProvocation(text) {
       effect: "إهمال: شكوى من عدم الاهتمام — مش غضب، زعل هادي",
       gloss: "شكوى إن الطرف التاني مش مهتم أو سايبه أو ناسيه" }];
   }
-  const acc = (text || "").match(ACCUSE_RE);
+  if (DISRESPECT_RE.test(text || "")) {
+    const m = (text || "").match(DISRESPECT_RE);
+    return ["disrespect", { word: m[0], function: "عدم احترام", is_act: true,
+      effect: `عدم احترام: «${m[0]}»`,
+      gloss: "كلام فيه قلة احترام أو تهديد بالحدود، مش خيانة" }];
+  }
+  if (ATTRACT_VERB_RE.test(text || "") && RIVAL_RE.test(text || "") && !NEG_BEFORE_RE.test(text || "")
+      && !INTERROGATIVE_RE.test(text || "")) {
+    const v = (text || "").match(ATTRACT_VERB_RE), r = (text || "").match(RIVAL_RE);
+    return ["betrayal", { word: v[0], function: "خيانة", is_act: true,
+      effect: `خيانة: إعجاب أو تواصل مع حد تاني — «${v[0]}» + «${r[0]}»`,
+      gloss: "فعل إعجاب أو تواصل في الماضي أو الحاضر ومعاه بديل صريح" }];
+  }
+  // The same guard on the present-tense accusation path: «بتكلم حد تاني؟» is a question.
+  const acc = INTERROGATIVE_RE.test(text || "") ? null : (text || "").match(ACCUSE_RE);
   if (acc) {
     return ["betrayal", { word: acc[0], function: "خيانة", is_act: true,
       effect: `خيانة: اتهام في الحاضر — «${acc[0]}»`,
@@ -440,7 +468,7 @@ const DECISIVE = new Set(["provocation", "betrayal", "reassurance"]);
 export const ACT_AR = {
   request: "طلب", vocative: "نداء", negation: "نفي", refusal: "رفض", emphasis: "توكيد",
   reason: "سبب", softener: "تلطيف", continuation: "استكمال", addendum: "إضافة", question: "سؤال",
-  surrender: "استسلام", threat: "تهديد", closing: "إقفال", provocation: "تهديد", betrayal: "خيانة", neglect: "إهمال",
+  surrender: "استسلام", threat: "تهديد", closing: "إقفال", provocation: "تهديد", betrayal: "خيانة", neglect: "إهمال", disrespect: "عدم احترام",
   surprise: "مفاجأة", reassurance: "طمأنة",
 };
 export function arDigits(n) {
