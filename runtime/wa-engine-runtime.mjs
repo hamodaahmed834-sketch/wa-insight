@@ -808,6 +808,12 @@ export class Engine {
     // rule above itself: the list of shapes grows, and a fallback that has to be told each one by name is
     // the same bug with a new list every round.
     let shapeTone = false;
+      // «مش طايق نفسي» is a mood, not a request: here «نفسي» is the self, not "I want". The act comes from
+      // the lexicon reading «نفسي» as طلب, so it is dropped where the frame is a complaint about the self.
+      if (/(?:مش|مب|مبت|ما)\s+(?:طايق|طايقه|طايقة|قادر|قادرة|قادره)\s+نفسي/.test(text || "")) {
+        acts = acts.filter((a) => a !== "request");
+        if (moveAct === "request") { moveAct = null; move = null; }
+      }
     if (this.actsLayer && this.m.supervised && this.m.supervised.models
         && this.m.supervised.models.tone_subword) {
       try {
@@ -1583,7 +1589,9 @@ export class Engine {
           const _gm = _g.match(FEEL_ABSENT);
           if (_gm && !NEG_ANY3.test(_g)) {
             const rest = _g.replace(FEEL_ABSENT, " ").trim().split(/\s+/).filter(Boolean);
-            if (rest.length <= 2 && rest.every((w) => OK_EXTRA.has(w))) {
+                        // A mood emoji merges with the word; a laughing one does not («مش قادر 😂😂» is banter).
+            const IS_EMOJI_TOK = (w) => /^[\u{1F622}\u{1F62D}\u{1F494}\u{1F625}\u{1F620}\u{1F621}\u{1F92C}\u{1F612}\u{1F644}\uFE0F]+$/u.test(w);
+            if (rest.length <= 2 && rest.every((w) => OK_EXTRA.has(w) || IS_EMOJI_TOK(w))) {
               const t = FEEL_TONE[_gm[0]] || "متضايق";
               choice = t; toneGuarded = true; shapeTone = true;
             }
@@ -1603,7 +1611,9 @@ export class Engine {
           const _gm = _g.match(FEEL_ABSENT);
           if (_gm && !NEG_ANY3.test(_g)) {
             const rest = _g.replace(FEEL_ABSENT, " ").trim().split(/\s+/).filter(Boolean);
-            if (rest.length <= 2 && rest.every((w) => OK_EXTRA.has(w))) {
+                        // A mood emoji merges with the word; a laughing one does not («مش قادر 😂😂» is banter).
+            const IS_EMOJI_TOK = (w) => /^[\u{1F622}\u{1F62D}\u{1F494}\u{1F625}\u{1F620}\u{1F621}\u{1F92C}\u{1F612}\u{1F644}\uFE0F]+$/u.test(w);
+            if (rest.length <= 2 && rest.every((w) => OK_EXTRA.has(w) || IS_EMOJI_TOK(w))) {
               const t = FEEL_TONE[String(_gm[0]).trim()] || "متضايق";
               choice = t; toneGuarded = true; shapeTone = true;
             }
@@ -1640,15 +1650,37 @@ export class Engine {
             [/(?:^|[\s،.:؛!؟\n])(?:و|ف)?(?:مخنوق|مخنوقه|مخنوقة|مقموط|مقموطه|مقموطة|مش\s+قادر|مش\s+قادرة|مش\s+قادره|مش\s+طايق|مش\s+طايقة|مش\s+طايقه)(?![\u0621-\u064A])/, "متضايق"],
             [/(?:^|[\s،.:؛!؟\n])(?:و|ف)?(?:تعبت\s+(?:اوي|قوي|خالص|جدا|كتير)|تعبان\s+اوي|تعبانه\s+اوي)(?![\u0621-\u064A])/, "متضايق"],
           ];
-          const MOOD_FILLER = new Set(["انا","أنا","احنا","هو","هي","هم","و","ف","بجد","فعلا","جدا","اوي","خالص","قوي","والله","كده","دلوقتي","من","الشغل","الدنيا"]);
+          const MOOD_FILLER = new Set(["انا","أنا","احنا","هو","هي","هم","و","ف","بجد","فعلا","جدا","اوي","خالص","قوي","والله","كده","دلوقتي","من","الشغل","الدنيا","نفسي","نفسى"]);
           const NEG_BEFORE_MOOD = /(?:^|[\s،.:؛!؟\n])(?:و|ف)?(?:مش|ما|لا|مب|مبت)\s+(?:مخنوق|مخنوقه|مخنوقة|مقموط|مقموطه|مقموطة)(?![\u0621-\u064A])/;
           if (!NEG_BEFORE_MOOD.test(_mw)) {
             for (const [re, t] of MOOD_ABSENT_MAP) {
               const m = _mw.match(re);
               if (!m) continue;
               const rest = _mw.replace(re, " ").trim().split(/[\s،.:؛!؟\n]+/).filter(Boolean);
-              if (rest.length <= 2 && rest.every((w) => MOOD_FILLER.has(w))) { choice = t; toneGuarded = true; shapeTone = true; }
+                            const IS_EMOJI_TOK2 = (w) => /^[\u{1F622}\u{1F62D}\u{1F494}\u{1F625}\u{1F620}\u{1F621}\u{1F92C}\u{1F612}\u{1F644}\uFE0F]+$/u.test(w);
+              if (rest.length <= 2 && rest.every((w) => MOOD_FILLER.has(w) || IS_EMOJI_TOK2(w))) { choice = t; toneGuarded = true; shapeTone = true; }
               break;
+            }
+          }
+        }
+        // ---- an intensifier intensifies the mood word, it does not turn it warm -------------------------
+        // «قلقان اوي» came back دافي while «قلقان» was قلق: the model reads «اوي» as affection. The word
+        // carries the family; the intensifier only raises it. The frame stays four tokens so a real
+        // sentence keeps its context.
+        {
+          const _i = String(text || "");
+          const INTENS = /(?:^|[\s،.:؛!؟\n])(?:اوي|أوي|قوي|خالص|كتير|جدا|جداً|موت|بشده)(?![\u0621-\u064A])/;
+          const FAMILY = [
+            [/(?:^|[\s،.:؛!؟\n])(?:و|ف)?(?:قلق|قلقان|قلقانه|قلقانة|متوتر|متوترة|خايف|خايفه|خايفة)(?![\u0621-\u064A])/, "قلق"],
+            [/(?:^|[\s،.:؛!؟\n])(?:و|ف)?(?:متضايق|متضايقه|متضايقة|مضايق|ضايق|زهقان|زهقانه|طفشان|طفشانه|مخنوق|مقموط|مقرف|قرفان|تعبان|تعبانه|مش\s+قادر|مش\s+طايق)(?![\u0621-\u064A])/, "متضايق"],
+            [/(?:^|[\s،.:؛!؟\n])(?:و|ف)?(?:حزين|حزينه|زعلان|زعلانه|مكسور|مقهور|محبط)(?![\u0621-\u064A])/, "حزين"],
+            [/(?:^|[\s،.:؛!؟\n])(?:و|ف)?(?:غضبان|غضبانه|عصبي|متعصب|متغاظ|متنرفز)(?![\u0621-\u064A])/, "غاضب"],
+            [/(?:^|[\s،.:؛!؟\n])(?:و|ف)?(?:مبسوط|مبسوطه|فرحان|فرحانه|مرتاح|مرتاحه)(?![\u0621-\u064A])/, "دافي"],
+          ];
+          if (INTENS.test(_i)) {
+            const _itoks = _i.split(/[\s،.:؛!؟\n]+/).filter(Boolean);
+            if (_itoks.length <= 4) {
+              for (const [re, t] of FAMILY) { if (re.test(_i)) { choice = t; toneGuarded = true; shapeTone = true; break; } }
             }
           }
         }
@@ -1680,8 +1712,27 @@ export class Engine {
         // only warm when nothing is done to it; a harm verb on it is sadness, never affection.
         {
           const _hh = String(text || "");
-          const HEART_HARM = /(?:^|[\s،.:؛!؟\n])(?:قلبي|قلبى|قلبها|قلبه|قلبك)\s+(?:وجعني|وجعنى|بيوجعني|توجعني|تعبني|كسرني|مكسور|ضايقني|حزين)(?![\u0621-\u064A])|(?:كسرت|وجعت|جرحت|ضايقت|كسر|وجع|جرح|ضايق)\s+(?:قلبي|قلبى)(?![\u0621-\u064A])/;
-          if (HEART_HARM.test(_hh) && choice !== "غاضب") { choice = "حزين"; toneGuarded = true; shapeTone = true; }
+          const HEART_HARM = /(?:^|[\s،.:؛!؟\n])(?:قلبي|قلبى|قلبها|قلبه|قلبك)\s+(?:وجعني|وجعنى|بيوجعني|توجعني|تعبني|كسرني|مكسور|ضايقني|حزين|اتكسر|انكسر|موجوع|بيوجع|تعبان)(?![\u0621-\u064A])|(?:كسرت|وجعت|جرحت|ضايقت|كسر|وجع|جرح|ضايق)\s+(?:قلبي|قلبى)(?![\u0621-\u064A])/;
+          // A negated heart is not a broken one: «مش قلبي مكسور» / «قلبي مش مكسور».
+          const HEART_NEG = /(?:مش|ما|لا|مب|مبت)\s+(?:قلبي|قلبى|قلبك|قلبها|قلبه)|(?:قلبي|قلبى|قلبك|قلبها|قلبه)\s+(?:مش|ما|مب|مبت)/;
+          // A joy cause wins: «قلبي وجعني من الضحك»، «قلبي مكسور من كتر الضحك»، «من كتر ما بحبك». The heart
+          // is the cause of the joy, not its object, so the sad shape does not apply and the sentence keeps
+          // the reading it had.
+          const JOY_CAUSE = /(?:من\s+(?:الضحك|الفرحة|الفرحه|كتر\s+الضحك|كتر\s+ما\s+(?:بحبك|احبك)|كتر\s+الحب|كتر\s+الفرح)|هيتكسر|هتتكسر|هينكسر|هتنكسر)/;
+          if (HEART_HARM.test(_hh) && !HEART_NEG.test(_hh) && !JOY_CAUSE.test(_hh) && choice !== "غاضب") { choice = "حزين"; toneGuarded = true; shapeTone = true; }
+        }
+        // ---- laughter on a short complaint is banter ---------------------------------------------------
+        // «مش قادر 😂😂» is a joke; the mood-word frame reads it sad. A laughing emoji on a four-word
+        // complaint is evidence of humour, so the tone goes to مرح. A hurt aimed at the listener keeps its
+        // tone: «متضحكش انا لسه متضايق منك 😂» is not banter.
+        {
+          const _l = String(text || "");
+          const LAUGH_E = /(😂|🤣|😹|😆|😅)/;
+          const HURT_LISTENER = /(منك|مني|منه|منها|انت|انتي|كلامك|تصرفك|جرحتني|وجعتني)/;
+          const _lt = _l.split(/[\s،.:؛!؟\n]+/).filter(Boolean);
+          if (LAUGH_E.test(_l) && _lt.length <= 4 && !HURT_LISTENER.test(_l) && (choice === "متضايق" || choice === "حزين")) {
+            choice = "مرح"; toneGuarded = true; shapeTone = true;
+          }
         }
         // ---- humour needs evidence, and waiting is never humour -----------------------------------------
         // The model reads waiting and reported speech as funny: «مستني ردك من امبارح» came back مرح, and so did
