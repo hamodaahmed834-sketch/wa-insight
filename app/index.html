@@ -1432,9 +1432,7 @@ function verdictBlock(text) {
   const role = roleOf(text);
 
   const plain = chosen
-    ? (role
-        ? `${role}${!unclear && gloss[chosen.label] ? ` — ${gloss[chosen.label]}` : ''}`
-        : `القراءة دي جاية من ${readable || 'الكلام نفسه'}${!unclear && gloss[chosen.label] ? ` — ${gloss[chosen.label]}` : ''}`)
+    ? (role ? role : `القراءة دي جاية من ${readable || 'الكلام نفسه'}`)
     : 'المحرك مش لاقي كلمة يبني عليها القراءة.';
 
   return `<div class="card" style="background:var(--card2);border:1px solid var(--line)">
