@@ -4991,7 +4991,8 @@ for (const tab of document.querySelectorAll('.tab')) {
     for (const t of document.querySelectorAll('.tab')) t.classList.toggle('on', t === tab);
     $('tab-report').classList.toggle('hidden', tab.dataset.tab !== 'report');
     $('tab-tester').classList.toggle('hidden', tab.dataset.tab !== 'tester');
-    $('tab-model').classList.toggle('hidden', tab.dataset.tab !== 'model');
+    const modelTab = $('tab-model');
+    if (modelTab) modelTab.classList.toggle('hidden', tab.dataset.tab !== 'model');
     $('tab-log').classList.toggle('hidden', tab.dataset.tab !== 'log');
   };
 }
