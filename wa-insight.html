@@ -6153,17 +6153,19 @@ function verdictBlock(text) {
   const threatAct = (t) => {
     const n = String(t || '').replace(/[إأآ]/g, 'ا').replace(/ى/g, 'ي').replace(/ـ/g, '').replace(/\s+/g, ' ');
     const toks = n.split(' ').map((w) => w.replace(/^[وف]/, '')).filter(Boolean);
-    const FUTURE_WORDS = ['هروح', 'هرتبط', 'هسيب', 'هعمل', 'هجيب', 'هتجوز', 'هكلم', 'هرد', 'هبقى', 'هقعد', 'همشي', 'هاخد', 'هغير', 'هدور'];
-    const future = toks.find((w) => FUTURE_WORDS.includes(w)) || toks.find((w) => /^ه(روح|رتبط|سيب|عمل|جيب|تجوز|كلم|رد|بقى|قعد|مشي|اخد|غير|دور)/.test(w));
-    const target = (n.match(/(منك|عليك|بيك|فيك|ليك|معاك|انت)/g) || []);
+    const FUTURE_WORDS = ['هروح', 'هرتبط', 'هسيب', 'هعمل', 'هجيب', 'هتجوز', 'هكلم', 'هرد', 'هبقى', 'هقعد', 'همشي', 'هاخد', 'هغير', 'هدور', 'هشوف', 'هرجع', 'هبعد', 'هنسى', 'هكمل'];
+    const future = toks.find((w) => FUTURE_WORDS.includes(w)) || toks.find((w) => /^ه(روح|رتبط|سيب|عمل|جيب|تجوز|كلم|رد|بقى|قعد|مشي|اخد|غير|دور|شوف|رجع|بعد|نسي|كمل)/.test(w));
+    const target = (n.match(/(منك|عليك|بيك|فيك|ليك|معاك|انت|انتي)/g) || []).concat(toks.filter((w) => /ك$/.test(w) && w.length >= 4));
     const replace = (n.match(/(واحد|واحده|حد تاني|حد غيرك|غيرك|بدالك|تاني|جديدة|جديد)/g) || []);
     const compare = (n.match(/(احسن من|افضل من|ازي(ه|ها)|زيها|زييه|ولا انت)/g) || []);
-    const fired = !!future && target.length > 0 && (replace.length > 0 || compare.length > 0);
+    const negatedFuture = !!future && /(مش|ما|لأ|لا)\s+\S*ه(رجع|رتبط|سيب)/.test(n);
+    const fired = !!future && (target.length > 0 || replace.length > 0 || compare.length > 0 || negatedFuture);
     const bits = [];
     if (future) bits.push(`«${future}» نية مستقبلية`);
     if (target.length) bits.push(`موجهة ليك («${target[0]}»)`);
     if (replace.length) bits.push(`استبدال («${replace[0]}»)`);
     if (compare.length) bits.push(`مقارنة («${compare[0]}»)`);
+    if (negatedFuture && !target.length && !replace.length && !compare.length) bits.push('نية عدم الرجوع');
     return { fired, bits, future: future || null };
   };
   const threat = threatAct(text);
@@ -6195,7 +6197,18 @@ function verdictBlock(text) {
             ? `القراءة دي جاية من ${namedWords}`
             : (chosen ? 'مفيش فعل واضح في الجملة، فالقراءة جاية من أوزان الكلمات' : 'المحرك مش لاقي كلمة يبني عليها القراءة.')));
 
-  const plain = reason;
+  // field contract: when the engine returns (acts, trace), the reason is the engine's own effects, never a gloss
+  const engineActs = Array.isArray(r.acts) ? r.acts : null;
+  const engineTrace = Array.isArray(r.trace) ? r.trace : null;
+  const engineReason = (() => {
+    if (!engineActs || !engineTrace) return null;
+    const actEffects = engineTrace.filter((e) => e && e.is_act && e.effect).map((e) => e.effect);
+    if (actEffects.length) return actEffects.join(' · ');
+    const fallback = engineTrace.find((e) => e && e.word === null && e.effect);
+    return fallback ? fallback.effect : null;
+  })();
+  const baseReason = engineReason || reason;
+  const plain = disagree ? `${baseReason} — والطبقتين شايفينها غير بعض، فخدها كاحتمال` : baseReason;
 
   return `<div class="card" style="background:var(--card2);border:1px solid var(--line)">
     <h2 style="font-size:15px;margin-bottom:8px">قراءة المحرك</h2>
