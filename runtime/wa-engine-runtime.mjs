@@ -893,9 +893,16 @@ export class Engine {
           // these and the corpus has 348 rows with the shape, so this is the shape rather than the list.
           // Two exclusions, both measured: the negative imperative «متزعلش»، «متقلقيش» is consolation and
           // reads warm, and «معلش»/«مفيش» are words of their own that the lexicon already handles.
-          if (!hasAct("negation") && !hasAct("complaint")
-              && /(^|\s)م[\u0621-\u064A]{2,}ش(\s|$)/.test(tA)
-              && !/(متزعلش|متقلقيش|متخافش|متنساش|متكلمنيش|متضايقش|معلش|مفيش)/.test(tA)) {
+          // The negative imperative is a shape, not a word list: «متـ…ش» opening the sentence is an order not
+          // to do something («متضحكش»، «متزعلش»), while a past stem ending in ت is the speaker reporting
+          // («متكلمتش» = I did not talk). The list stays as a fallback for the imperative forms that appear
+          // mid-sentence («بس متقلقيش»).
+          const shHit = tA.match(/(^|\s)(م[\u0621-\u064A]{2,}ش)(\s|$)/);
+          const shWord = shHit ? shHit[2] : null;
+          const imperative = !!shWord && /^مت/.test(shWord) && !/ت$/.test(shWord.slice(2, -1))
+            && tA.trim().startsWith(shWord);
+          if (!hasAct("negation") && !hasAct("complaint") && shWord && !imperative
+              && !/(متزعلش|متقلقيش|متخافش|متنساش|متكلمنيش|متضحكش|متضايقش|معلش|مفيش)/.test(tA)) {
             acts.push("negation");
           }
           if (!hasAct("complaint") && /(مفيش\s+(?:أي|اى|اي)\s+دليل)/.test(tA)) {
@@ -908,7 +915,7 @@ export class Engine {
             ["expulsion", /(مطرود|مطرده|هطلعك|هشيلك\s*من\s*الجروب|اطلع(?:وا)?\s*(?:بره|من)\s*الجروب|اخرج(?:وا)?\s*(?:بره|من)\s*الجروب|شيل(?:ه|وه|وها)\s*من\s*الجروب|مش\s*عايزك\s*تكمل|مش\s*عايزينك\s*تكمل|مش\s*هينفع\s*تفضل|مش\s*هينفع\s*تكمل|اخر\s*يوم\s*ليك|مش\s*مننا|هتطلع\s*من\s*الجروب|هيطلع\s*من\s*الجروب)/],
             ["warning", /(اخر\s*تحذير|تحذير|هتتحظر|هتحظر|هحظرك|مره\s*تانيه\s*هشيلك|لو\s*كررت|لو\s*عدت|خد\s*بالك\s*المره\s*الجايه|مش\s*هعديها|المره\s*الجايه\s*مش\s*هعديها)/],
             ["rule", /(ممنوع\s+(?:نشر|ارسال|إرسال|النشر|الكلام|السب|الشتم|الشتيم|الصور|الخروج|اللينك|اللينكات|لينكات|لينك|الروابط|روابط|الرابط|الارسال|الإرسال|الاعلان|الإعلان|الرسايل|الرسائل|رسايل|رسائل|ارسال|إرسال|تشارك)|القواعد|قواعد\s*الجروب|الجروب\s*ده\s*للنقاش|الرابط\s*ده\s*ممنوع)/],
-            ["reminder", /(تذكير|فاكرين|متنساش|متنسوش|اللي\s*مش\s*هيحضر|نبعت\s*الصور|الاجتماع|هنبدا|موعدنا|برجاء|يرجى)/],
+            ["reminder", /(تذكير|فاكرين|متنساش|متنسوش|اللي\s*مش\s*(?:ه)?يحضر|اللي\s*مش\s*(?:ه)?تيجي|نبعت\s*الصور|الاجتماع|هنبدا|موعدنا|برجاء|يرجى)/],
             ["mediation", /(^|\s)(هدي|هدى|اهدوا|اهدو|اهدى|خلونا|خلينا)(\s|$)|بلاش\s*تكبير|الموضوع\s*مش\s*مستاهل|مش\s*مستاهل|كل\s*واحد\s*يقول\s*رايه|نسمع\s*بعض|بهدوء/],
             ["reproach", /(فيه\s*عضو\s*بيبعت|عضو\s*بيبعت|الراجل\s*ده\s*بيضايق|بيضايق\s*البنات|الكلام\s*ده\s*مش\s*مكانه|حد\s*يشرحلي|مش\s*عايز\s*اشوف\s*الكلام\s*ده|مش\s*عايزين\s*نشوف|ده\s*مش\s*اسلوب|مش\s*اسلوب\s*نتكلم)/],
           ];
