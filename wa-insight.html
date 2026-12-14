@@ -6143,7 +6143,7 @@ function verdictBlock(text) {
   const arabicActEffects = actEffects.filter((e) => hasArabic(e) && !/[A-Za-z]/.test(e));
   const FN_PHRASE = { 'استفهام': 'سؤال', 'نفي': 'نفي', 'إقفال': 'إقفال', 'نداء': 'نداء', 'تهديد': 'تهديد', 'خيانة': 'خيانة', 'طمأنة': 'طمأنة', 'استمرار': 'استمرار', 'رفض': 'رفض', 'استدراك': 'استدراك', 'تخفيف': 'تخفيف' };
   const fnBits = engineTrace
-    .filter((e) => e && e.word && e.is_act && FN_PHRASE[e.function])
+    .filter((e) => e && e.word && FN_PHRASE[e.function])
     .slice(0, 2)
     .map((e) => `«${e.word}» ${FN_PHRASE[e.function]}`);
   const reason = arabicActEffects.length
