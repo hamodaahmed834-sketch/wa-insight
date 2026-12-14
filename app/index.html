@@ -115,9 +115,9 @@
       <span class="chip" id="queueState">بيحمّل</span>
     </div>
     <div class="grid" style="grid-template-columns:repeat(3,1fr);gap:10px;margin-top:10px">
-      <div class="kpi" style="text-align:center"><b id="qLabelled">—</b><span>نص اتوسم</span></div>
-      <div class="kpi" style="text-align:center"><b id="qTotal">—</b><span>إجمالي النصوص</span></div>
-      <div class="kpi" style="text-align:center"><b id="qMsgs">—</b><span>رسالة مغطاة</span></div>
+      <div class="kpi" style="text-align:center"><b id="qLabelled">—</b><span>رسالة اتوسمت</span></div>
+      <div class="kpi" style="text-align:center"><b id="qTotal">—</b><span>إجمالي الرسايل</span></div>
+      <div class="kpi" style="text-align:center"><b id="qMsgs">—</b><span>نوافذ</span></div>
     </div>
     <div class="bar-l" style="margin-top:10px"><i id="qBar" style="width:0%"></i></div>
     <p class="note" id="qNote" style="margin-top:8px"></p>
@@ -981,16 +981,15 @@ async function loadQueue() {
   let meta = null, prog = null;
   try { const r = await fetch('./data/queue-meta.json', { cache: 'no-store' }); if (r.ok) meta = await r.json(); } catch (e) {}
   try { const r = await fetch('./data/labels_progress.json', { cache: 'no-store' }); if (r.ok) prog = await r.json(); } catch (e) {}
-  const total = meta ? meta.distinct : 0;
-  const done = prog && prog.labelled ? prog.labelled : 0;
-  const msgs = prog && prog.messages ? prog.messages : 0;
+  const total = meta ? meta.messages : 0;
+  const done = prog && prog.messages ? prog.messages : (prog && prog.labelled ? prog.labelled : 0);
   $('qTotal').textContent = total ? ar(total) : '—';
   $('qLabelled').textContent = ar(done);
-  $('qMsgs').textContent = msgs ? ar(msgs) : '0';
+  $('qMsgs').textContent = meta ? ar(meta.windows) : '—';
   $('qBar').style.width = total ? Math.min(100, Math.round((done / total) * 100)) + '%' : '0%';
   $('queueState').textContent = done ? 'شغال' : 'لسه ما بدأش';
   $('qNote').textContent = meta
-    ? `الطابور: ${ar(total)} نص مختلف من ${ar(meta.messages)} رسالة في ${ar(meta.chats)} محادثة (المتكرر بيتوسم مرة واحدة) · آخر دفعة: ${(prog && prog.updatedAt) || '—'}`
+    ? `الطابور: ${ar(meta.messages)} رسالة في ${ar(meta.windows)} نافذة من ${ar(meta.chats)} محادثة، بترتيبها الحقيقي (${ar(meta.windowSize)} رسالة في النافذة) · آخر دفعة: ${(prog && prog.updatedAt) || '—'}`
     : 'الطابور لسه مش مبني.';
 }
 
@@ -1381,18 +1380,23 @@ function verdictBlock(text) {
   const sure = chosen ? chosen.confident !== false : false;
   const layerLabel = genOk ? 'موديل الجمل المولّدة' : 'موديل الكلمات الجزئية';
   const polAr = r.label === 'positive' ? 'إيجابي' : r.label === 'negative' ? 'سلبي' : 'محايد';
-  const bestGuess = chosen && !sure ? `<div class="note" style="margin-top:4px">أقرب احتمال: ${esc(chosen.label)} ${(chosen.p * 100).toFixed(0)}٪ — احتمال مش إجابة</div>` : '';
-  const head = chosen && sure
-    ? `<div style="font-size:26px;font-weight:700;letter-spacing:-.02em">${esc(chosen.label)} <span class="note" style="font-size:15px">${(chosen.p * 100).toFixed(0)}٪</span></div>
-       <div class="note" style="margin-top:2px">الطبقة اللي ردت: ${layerLabel} · النبرة العامة: ${polAr} ${r.polarity_score ? `(${r.polarity_score.toFixed(2)})` : ''}</div>`
-    : `<div style="font-size:22px;font-weight:700">مش واثق</div><div class="note">الطبقة مش واثقة · النبرة العامة: ${polAr}</div>${bestGuess}`;
+  const readable = (ct && ct.top_words || []).slice(0, 3).map((w) => esc(w.word)).join('، ');
+  const asserts = chosen ? chosen.asserts !== false && chosen.confident !== false : false;
+  const disagree = ct && sw && ct.label && sw.label && ct.label !== sw.label
+    ? `<div class="note" style="margin-top:4px">الطبقتين مش متفقين: الكلمات الكاملة شايفاها «${esc(ct.label)}» والكلمات الجزئية «${esc(sw.label)}» — فالقراءة دي مش محسومة.</div>`
+    : '';
+  const head = chosen
+    ? `<div style="font-size:26px;font-weight:700;letter-spacing:-.02em">المحرك بيقراها: ${esc(chosen.label)}</div>
+       <div class="note" style="margin-top:4px">${readable ? `السبب في الكلام: ${readable}` : 'مفيش كلمة واحدة قادت القراءة'} · الطبقة: ${layerLabel}</div>
+       ${asserts ? '' : '<div class="note" style="margin-top:4px">القراءة دي ضعيفة — المحرك مش قادر يمسك سبب واضح.</div>'}
+       ${disagree}`
+    : `<div style="font-size:22px;font-weight:700">مفيش قراءة</div><div class="note">المحرك مش لاقي حاجة يبني عليها.</div>`;
   const words = (chosen && chosen.top_words || []).slice(0, 4).map((w) => `${esc(w.word)} ${w.contribution > 0 ? '+' : ''}${Number(w.contribution).toFixed(2)}`).join('، ');
   return `<div class="card" style="background:var(--card2);border:1px solid var(--line)">
     <h2 style="font-size:15px;margin-bottom:6px">قراءة الموديل</h2>
     ${qBlock}
     ${head}
-    <div class="note" style="margin-top:6px">كلمات الحسم (طبقة الكلمات الجزئية): ${words || '—'}</div>
-    <div class="note">بكلام مفهوم (طبقة الكلمات الكاملة): ${(ct && ct.top_words || []).slice(0, 4).map((w) => `${esc(w.word)} ${Number(w.contribution).toFixed(2)}`).join('، ') || '—'}</div>
+    <div class="note" style="margin-top:6px">القراءة اتبنت على: ${words || '—'}</div>
   </div>`;
 }
 
