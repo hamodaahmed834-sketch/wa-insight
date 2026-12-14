@@ -113,15 +113,15 @@ import { loadLayer, composeTextFull, supports, isGreeting, ACT_AR, arDigits } fr
 // The admin and complaint acts are doings, not grammar: an expulsion or a complaint is what the message is
 // doing, so it belongs in the headline. They were added to the acts but not to this list, which is why the
 // same act showed a title when a shape produced it and no title when the lexicon did.
-const MEANINGFUL_ACTS = new Set(["betrayal", "disrespect", "neglect", "provocation", "threat", "reassurance",
+const MEANINGFUL_ACTS = new Set(["betrayal", "disrespect", "neglect", "provocation", "threat", "wish_harm", "reassurance",
   "refusal", "request", "question", "closing", "surrender",
   ]);
 const SYNTACTIC_ACTS = new Set(["negation", "emphasis", "addendum", "continuation", "reason",
   "softener", "surprise", "vocative"]);
-const MOVE_ORDER = ["betrayal", "disrespect", "neglect", "provocation", "threat", "reassurance", "refusal", "question",
+const MOVE_ORDER = ["betrayal", "disrespect", "neglect", "provocation", "threat", "wish_harm", "reassurance", "refusal", "question",
   "closing", "surrender", "request", "negation", "emphasis", "softener", "surprise", "reason",
   "continuation", "addendum", "vocative"];
-const DECISIVE_ACTS = new Set(["betrayal", "disrespect", "neglect", "provocation", "threat", "reassurance", "question", "negation", "closing", "refusal"]);
+const DECISIVE_ACTS = new Set(["betrayal", "disrespect", "neglect", "provocation", "threat", "wish_harm", "reassurance", "question", "negation", "closing", "refusal"]);
 // Tones a decisive act's own rows can support. تهديد excludes the warm tones by the owner's reading.
 // Measured on the 120 accusation rows, not on anybody's judgement: only 10 of 120 read warm, 7 of those
 // carry laughing emoji, and none of the direct accusations without emoji read warm. محايد is legitimate —
@@ -1076,7 +1076,13 @@ export class Engine {
             || /(قولت|قلت|قال|قالت|قالي|قاللي|قاله|بيقول|بتقول)\S*\s+(ان|انه|اني|انك|انها|انهم)/.test(tA);
           const NEGATED_DEFECT = /(مش|ما|مب)\s+\S{0,8}\s*(قليل|غبي|فاشل|حقير|تافه|رخيص|وسخ)/.test(tA);
           const AFFECTION_MARK = /(بحبك|بحبها|بحبه|حبيبي|حبيبتي|يا\s*صاحبي|يا\s*غالي|بحبكم)/.test(tA);
-          if (WISH_SHAPE.test(tA)) { choice = "غاضب"; toneGuarded = true; shapeTone = true; }
+          if (WISH_SHAPE.test(tA)) {
+            choice = "غاضب"; toneGuarded = true; shapeTone = true;
+            // A wish is not a threat and not a request: a threat promises harm the speaker will do, a wish
+            // asks the world for it. Its own act so a second engine produces the same card; the tone stays
+            // angry, because the wish is hostile — it is the act that was wrong, not the feeling.
+            shapeAct("wish_harm");
+          }
           else if (!HUMOUR_MARK_RE.test(tA)) {
             if (REPORTED_BY_OTHER) {
               // A reported threat keeps its words but loses the act: the layer raised تهديد on the quoted verb,

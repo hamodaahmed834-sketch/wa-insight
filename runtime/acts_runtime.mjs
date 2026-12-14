@@ -507,7 +507,7 @@ export const ACT_AR = {
   reason: "سبب", softener: "تلطيف", continuation: "استكمال", addendum: "إضافة", question: "سؤال",
   surrender: "استسلام", threat: "تهديد", closing: "إقفال", provocation: "تهديد", betrayal: "خيانة", neglect: "إهمال", disrespect: "عدم احترام",
   surprise: "مفاجأة", reassurance: "طمأنة",
-  expulsion: "طرد", warning: "تحذير", rule: "قاعدة", reminder: "تذكير",
+  expulsion: "طرد", warning: "تحذير", rule: "قاعدة", reminder: "تذكير", wish_harm: "تمني أذى",
   mediation: "تهدئة", reproach: "عتاب", complaint: "شكوى", waiting: "انتظار",
 };
 export function arDigits(n) {
