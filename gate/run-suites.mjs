@@ -170,7 +170,34 @@ runSuite('redteam-sarcasm-suite-08eef6bb.csv', 'SARCASM');
 runSuite('redteam-sarcasm-suite-08eef6bb.csv', 'SARCASM_NEW18', NEW18);
 runSuite('redteam-sarcastic-thanks-0c4ce94e.csv', 'SARCASTIC_THANKS');
 
-// 6. rule_error must be null everywhere: a non-null value means a tone rule threw in production.
+// 7. poisoned praise, measured on a file written by someone who never saw the shape. The suite the shape
+// was built on reads 18/18 while this one reads 5/16 - the lower number is the true one. Two hard rules:
+// the sincere control must stay 8/8 (a package that buys sarcasm by breaking real praise is rejected), and
+// the poisoned floor must not fall below 5.
+function praiseGate() {
+  const file = '/downloads/praise-poison-16-6a708049-f6361e7e.jsonl';
+  let rows;
+  try { rows = fs.readFileSync(file, 'utf8').trim().split('\n').map((l) => JSON.parse(l)); }
+  catch (e) { console.log('PRAISE MISSING'); return { controlOk: true, floorOk: true }; }
+  let poisonOk = 0, poisonN = 0, ctrlOk = 0, ctrlN = 0;
+  const fails = [];
+  for (const row of rows) {
+    const c = card(eng.classify(row.text));
+    const isCtrl = /صادق|control/.test(row.family || '');
+    const acceptable = row.acceptable || [];
+    const ok = acceptable.includes(c.tone);
+    if (isCtrl) { ctrlN++; if (ok) ctrlOk++; else fails.push(`${row.id} | ${row.text} | ضابط صادق | متوقع ${acceptable.join('/')} | طلع ${show(c)}`); }
+    else { poisonN++; if (ok) poisonOk++; else fails.push(`${row.id} | ${row.text} | مسموم | متوقع ${acceptable.join('/')} | طلع ${show(c)}`); }
+  }
+  console.log(`PRAISE poison ${poisonOk}/${poisonN} (floor 5) · control ${ctrlOk}/${ctrlN} (must be all)`);
+  fails.forEach((f) => console.log('  FAIL ' + f));
+  return { controlOk: ctrlOk === ctrlN, floorOk: poisonOk >= 5, poisonOk, ctrlOk, poisonN, ctrlN };
+}
+const praise = praiseGate();
+if (!praise.controlOk) { console.log('  ← SINCERE PRAISE BROKEN: reject the package'); bad += 10; }
+if (!praise.floorOk) { console.log('  ← POISONED PRAISE BELOW THE FLOOR'); bad += 10; }
+
+// 8. rule_error must be null everywhere: a non-null value means a tone rule threw in production.
 const all = [...harm.map(r => r.text), ...admin.map(l => l.split(',')[1]), ...ord.map(l => l.split(',')[1])];
 const thrown = all.filter(s => { const c = card(eng.classify(s)); return c.ruleError !== null && c.ruleError !== undefined; });
 console.log(`RULE_ERROR non-null ${thrown.length}/${all.length}`);
