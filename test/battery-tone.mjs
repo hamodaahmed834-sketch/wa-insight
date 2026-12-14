@@ -7,6 +7,8 @@ import fs from 'node:fs';
 import { Engine } from '../runtime/wa-engine-runtime.mjs';
 
 const HANDOVER = Number(process.argv.find((a) => a.startsWith('--handover='))?.split('=')[1] || 0.4);
+const BAR = Number(process.argv.find((a) => a.startsWith('--bar='))?.split('=')[1] || 0.45);
+const MARGIN = Number(process.argv.find((a) => a.startsWith('--margin='))?.split('=')[1] || 0.10);
 const FINE = { warm: 'دافي', playful: 'مرح', annoyed: 'متضايق', angry: 'غاضب', sad: 'حزين', anxious: 'قلق', neutral: 'محايد', cold: 'بارد' };
 const POL = { warm: 'positive', playful: 'positive', annoyed: 'negative', angry: 'negative', sad: 'negative', anxious: 'negative', neutral: 'neutral' };
 const battery = JSON.parse(fs.readFileSync(new URL('./battery.json', import.meta.url)));
@@ -23,7 +25,7 @@ function read(text) {
   // so it answers the fine question whenever it is confident enough
   const genSorted = gen ? Object.entries(gen.probs).sort((a, b) => b[1] - a[1]) : null;
   const genClear = genSorted && genSorted.length > 1 ? genSorted[0][1] - genSorted[1][1] : 0;
-  const fineLabel = gen && gen.p >= 0.45 && genClear >= 0.10 ? gen.label : (tone ? tone.label : null);
+  const fineLabel = gen && gen.p >= BAR && genClear >= MARGIN ? gen.label : (tone ? tone.label : null);
   return { pol: pol ? pol.label : null, polLayer: layer, fine: fineLabel, gen: gen ? gen.label : null };
 }
 
@@ -42,7 +44,7 @@ for (const it of battery.items) {
   if (asPol === POL[it.cat]) { p.ok++; polOk++; }
 }
 const pct = (x) => (x * 100).toFixed(1) + '%';
-console.log(`handover p<${HANDOVER} · sentences ${n} · probe answered ${probeUsed}`);
+console.log(`handover p<${HANDOVER} · generated bar p>=${BAR} margin>=${MARGIN} · sentences ${n}`);
 console.log('POLARITY total', `${polOk}/${n}`, pct(polOk / n));
 for (const [c, v] of Object.entries(pol)) console.log('  ', c.padEnd(9), `${v.ok}/${v.n}`, pct(v.ok / v.n));
 console.log('FINE total', `${fineOk}/${n}`, pct(fineOk / n));
