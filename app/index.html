@@ -1314,6 +1314,34 @@ function runRegression() {
   box.innerHTML = `<details class="note"><summary>؟</summary>${ar(passed)} من ${ar(REGRESSION.length)} جملة صح — الاختبار ده بيشتغل لوحده كل مرة الصفحة تفتح.</details>` + rows.join('');
 }
 
+// The model's verdict is the classification. Everything else on this page is
+// secondary and says so, so the engine never looks dumber than it is.
+function verdictBlock(text) {
+  if (!ENGINE) return `<div class="card" style="background:var(--card2)"><h2 style="font-size:15px">قراءة الموديل</h2><p class="note">الموديل لسه بيحمّل…</p></div>`;
+  const r = ENGINE.classify(text);
+  const ml = r.model_labels || {};
+  const ct = ml.tone, pt = ml.probe_tone, gt = ml.generated_tone;
+  const useProbe = ct && pt && ct.p < 0.4 && pt.p >= 0.45;
+  const base = useProbe ? pt : ct;
+  const layerName = useProbe ? 'موديل الجمل الجديدة' : 'موديل محادثاتك';
+  const genSorted = gt ? Object.entries(gt.probs || {}).sort((a, b) => b[1] - a[1]) : null;
+  const genClear = genSorted && genSorted.length > 1 ? genSorted[0][1] - genSorted[1][1] : 0;
+  const useGen = gt && gt.p >= 0.45 && genClear >= 0.1;
+  const chosen = useGen ? gt : base;
+  const polAr = r.label === 'positive' ? 'إيجابي' : r.label === 'negative' ? 'سلبي' : 'محايد';
+  const sure = chosen && chosen.p >= 0.4;
+  const head = chosen
+    ? `<div style="font-size:26px;font-weight:700;letter-spacing:-.02em">${esc(chosen.label)} <span class="note" style="font-size:15px">${(chosen.p * 100).toFixed(0)}٪</span></div>
+       <div class="note" style="margin-top:2px">${useGen ? 'الطبقة اللي ردت: موديل الجمل المولّدة' : `الطبقة اللي ردت: ${layerName}`} · النبرة العامة: ${polAr} ${r.polarity_score ? `(${r.polarity_score.toFixed(2)})` : ''}</div>`
+    : `<div style="font-size:22px;font-weight:700">الموديل مش واثق</div><div class="note">مفيش طبقة عدّت حد الثقة · النبرة العامة: ${polAr}</div>`;
+  const words = (chosen && chosen.top_words || []).slice(0, 4).map((w) => `${esc(w.word)} ${w.contribution > 0 ? '+' : ''}${Number(w.contribution).toFixed(2)}`).join('، ');
+  return `<div class="card" style="background:var(--card2);border:1px solid var(--line)">
+    <h2 style="font-size:15px;margin-bottom:6px">قراءة الموديل</h2>
+    ${head}
+    <div class="note" style="margin-top:6px">كلمات الحسم: ${words || '—'}</div>
+  </div>`;
+}
+
 function engineBlock(text) {
   if (!ENGINE) return `<div class="card" style="background:var(--card2)"><h2 style="font-size:15px">الموديل المدرَّب</h2><p class="note">الموديل لسه بيحمّل، جرّب تاني بعد لحظة.</p></div>`;
   const r = ENGINE.classify(text);
@@ -1412,7 +1440,9 @@ function probe() {
     </div>`).join('') || '<div class="note">مفيش تصنيف قوي على الجملة دي.</div>';
 
   $('probeOut').innerHTML = `
-    <div class="card" style="background:var(--panel2)">
+    ${verdictBlock(text)}
+    <div class="card" style="background:var(--card2)">
+      <h2 style="font-size:15px">قراءة القواعد (ثانوية)</h2>
       <h2 style="font-size:14px">الكلمات بعد التطبيع (${ar(tokens.length)})</h2>
       <div>${tokens.map((t) => `<span class="tag">${esc(t)}</span>`).join('')}</div>
       <h2 style="font-size:14px;margin-top:12px">المؤشرات اللي اشتغلت</h2>
