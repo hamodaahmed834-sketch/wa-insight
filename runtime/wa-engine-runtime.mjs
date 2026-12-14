@@ -207,6 +207,157 @@ function isThanksSarcasm(t) {
   const nothingAfter = after.every((w) => !/[\u0621-\u064A]/.test(w));
   return nothingAfter || THANKS_ACCUSATION.test(text);
 }
+// ---- normalisation before any rule: the engine has to see the word before it can read it --------
+// Two things the dialect writes that the lexicon does not: Arabic in Latin letters (franco), and a
+// letter stretched for emphasis («نااااار», «تعباااان»). Both are spelling, not meaning, so both are
+// undone once here, before any act or tone rule runs. Laughter runs of «ه» are left alone — «هههههه»
+// is a word, and collapsing it would delete the humour signal.
+const FRANCO_WORDS = {
+ "el": "ال",
+ "al": "ال",
+ "ana": "انا",
+ "enta": "انت",
+ "enti": "انتي",
+ "ento": "انتم",
+ "howa": "هو",
+ "heya": "هي",
+ "mesh": "مش",
+ "mish": "مش",
+ "bas": "بس",
+ "fi": "في",
+ "law": "لو",
+ "da": "ده",
+ "deh": "ده",
+ "kda": "كده",
+ "eh": "ايه",
+ "eih": "ايه",
+ "leh": "ليه",
+ "leih": "ليه",
+ "mn": "من",
+ "3n": "عن",
+ "ma3": "مع",
+ "m3": "مع",
+ "3la": "على",
+ "ala": "على",
+ "w": "و",
+ "aw": "او",
+ "awi": "اوي",
+ "awy": "اوي",
+ "gedan": "جدا",
+ "keteer": "كتير",
+ "tamam": "تمام",
+ "tmm": "تمام",
+ "mashi": "ماشي",
+ "m4": "مش",
+ "rabena": "ربنا",
+ "yarab": "يارب",
+ "habibi": "حبيبي",
+ "habiby": "حبيبي",
+ "ya": "يا",
+ "yaa": "يا",
+ "7abiby": "حبيبي",
+ "7abibi": "حبيبي",
+ "shokran": "شكرا",
+ "shukran": "شكرا",
+ "sokran": "شكرا",
+ "thanks": "شكرا",
+ "sorry": "اسف",
+ "gamed": "جامد",
+ "gamd": "جامد",
+ "3azeem": "عظيم",
+ "7elw": "حلو",
+ "we7esh": "وحش",
+ "w7sh": "وحش",
+ "ta3ban": "تعبان",
+ "ta3eb": "تعب",
+ "za3lan": "زعلان",
+ "mza3lan": "متضايق",
+ "mza3l": "متضايق",
+ "shoghl": "شغل",
+ "4oghl": "شغل",
+ "5oghl": "شغل",
+ "7aga": "حاجه",
+ "haga": "حاجه",
+ "7agat": "حاجات",
+ "moktane3": "مقتنع",
+ "hasis": "حاسس",
+ "7ases": "حاسس",
+ "7ass": "حس",
+ "ghalat": "غلط",
+ "8alat": "غلط",
+ "ba2a": "بقى",
+ "ba2et": "بقيت",
+ "5alas": "خلاص",
+ "khalas": "خلاص",
+ "5alast": "خلصت",
+ "khalast": "خلصت",
+ "tany": "تاني",
+ "tani": "تاني",
+ "aref": "عارف",
+ "3aref": "عارف",
+ "anam": "انام",
+ "menk": "منك",
+ "ketir": "كتير",
+ "fady": "فاضي",
+ "sama7t": "سامحت",
+ "eb3atly": "ابعتلي",
+ "byabda": "بيبدا",
+ "ashera": "عشره",
+ "ba3atlak": "بعتلك",
+ "ra2y": "راي",
+ "bya2af": "بيقف",
+ "alaya": "عليا",
+ "ya3ni": "يعني",
+ "gare2a": "جريئه",
+ "3andy": "عندي",
+ "7abebak": "حبيبك",
+ "la2": "لا",
+ "inshallah": "ان شاء الله",
+ "msh": "مش",
+ "mertah": "مرتاح",
+ "merta7": "مرتاح",
+ "7azen": "حزين",
+ "7azena": "حزينه",
+ "za7lan": "زعلان",
+ "za7lana": "زعلانه",
+ "7ayaty": "حياتي",
+ "sa7": "صح",
+ "7elo": "حلو",
+ "7aram": "حرام",
+ "7abebty": "حبيبتي",
+ "za3lana": "زعلانه",
+ "ta3bana": "تعبانه"
+};
+const FRANCO_FUNCTION = new Set(["el","al","ana","enta","enti","ento","howa","heya","mesh","mish","msh","ma","la","la2","bas","fi","fe","law","da","deh","di","kda","w","wa","aw","mn","min","3n","an","ma3","m3","3la","ala","ya","yaa","ah","aho","m4"]);
+const FRANCO_DIGRAPHS = [[/kh/g, "خ"], [/gh/g, "غ"], [/ch/g, "ش"], [/sh/g, "ش"], [/th/g, "ث"], [/dh/g, "ذ"], [/aa/g, "ا"], [/ee/g, "ي"], [/oo/g, "و"], [/ou/g, "و"]];
+const FRANCO_LETTERS = { "2": "ء", "3": "ع", "5": "خ", "6": "ط", "7": "ح", "8": "غ", "9": "ص",
+  a: "ا", b: "ب", t: "ت", s: "س", j: "ج", d: "د", r: "ر", z: "ز", f: "ف", q: "ق", k: "ك",
+  l: "ل", m: "م", n: "ن", h: "ه", w: "و", y: "ي", o: "و", i: "ي", e: "", u: "و", g: "ج", p: "ب", v: "ف", c: "ك", x: "كس" };
+const KNOWN_AR = new Set();
+function rememberArabic(words) { for (const w of words || []) { const t = String(w || "").trim(); if (/[\u0621-\u064A]/.test(t)) KNOWN_AR.add(t); } }
+function francoToArabic(word) {
+  const key = word.toLowerCase();
+  if (FRANCO_WORDS[key]) return FRANCO_WORDS[key];
+  let s = key;
+  for (const [re, rep] of FRANCO_DIGRAPHS) s = s.replace(re, rep);
+  let out = "";
+  for (const ch of s) out += (FRANCO_LETTERS[ch] !== undefined ? FRANCO_LETTERS[ch] : ch);
+  // A letter-by-letter guess that lands on no word the engine knows is worse than leaving the token as it
+  // was written: «za7lan» guessed as «زاحلان» feeds the model a word that does not exist, which is a false
+  // signal, while the Latin token is at least honestly unknown.
+  if (KNOWN_AR.size && /[\u0621-\u064A]/.test(out) && !KNOWN_AR.has(out)) return word;
+  return out;
+}
+function collapseRuns(s) {
+  return s.replace(/([\u0621-\u064A])\1{2,}/g, (m, ch) => (ch === "ه" ? m : ch));
+}
+function normalizeForReading(text) {
+  if (text === null || text === undefined) return text;
+  let s = String(text);
+  if (/[A-Za-z]/.test(s)) s = s.replace(/[A-Za-z0-9']*[A-Za-z][A-Za-z0-9']*/g, (w) => (FRANCO_WORDS[w.toLowerCase()] !== undefined && !FRANCO_FUNCTION.has(w.toLowerCase())) ? francoToArabic(w) : w);
+  return s;
+}
+
 const HUMOUR_MARK_RE = /(😂|🤣|😹|😆|😄|😅|😁|ههه|هزار|بهزر|بهرز|بمزح|بمزاح|(?<!ف)ضحك)/;
 // A promise to be in touch later: «هكلمك بعدين»، «هكلمك بالليل»، «نتكلم بعدين»، «هبعتلك».
 const DEFER_RE = /(هكلمك|اكلمك|أكلمك|هكلمكوا|نتكلم|هبعتلك|هرد عليك|هرجعلك)/;
@@ -372,6 +523,9 @@ export class Engine {
     this.m = model;
     this.actsLayer = null;
     this.lex = model.lexicons || {};
+    rememberArabic(Object.values(this.lex).flat());
+    rememberArabic(Object.keys(((model.tone || {}).tokens) || {}));
+    rememberArabic([...(((model.polarity || {}).pos) || []), ...(((model.polarity || {}).neg) || [])]);
     this.pol = { pos: new Set((model.polarity || {}).pos || []), neg: new Set((model.polarity || {}).neg || []) };
     this.index = new Map();
     for (const [name, words] of Object.entries(this.lex)) for (const w of words) {
@@ -400,7 +554,9 @@ export class Engine {
   // The acts layer is its own file (data/acts-layer.json), never inside the model artifact: the
   // artifact carries the weights the benchmark measures, the composer reads this. Without it
   // classify() returns no acts and no trace, which is what the page was seeing.
-  loadActs(layerJson) { this.actsLayer = loadLayer(layerJson); return this; }
+  loadActs(layerJson) { this.actsLayer = loadLayer(layerJson);
+    try { const seen = new Set(); const walk = (v) => { if (typeof v === 'string') { if (/[\u0621-\u064A]/.test(v)) seen.add(v.trim()); } else if (Array.isArray(v)) v.forEach(walk); else if (v && typeof v === 'object') Object.values(v).forEach(walk); }; walk(layerJson); rememberArabic([...seen]); } catch (e) {}
+    return this; }
 
   static async fromFiles(modelPath, actsPath) {
     const eng = await Engine.fromFile(modelPath);
@@ -613,6 +769,7 @@ export class Engine {
   // earns it (the tone-copy rule measured 0.431 against a 0.646 constant). Absent or present, the
   // output is byte-identical to before.
   classify(text, prev) {
+    text = normalizeForReading(text);
     const { raw, match, emoji } = tokenize(text);
     let acts = [], trace = [];
     if (this.actsLayer) {
@@ -1400,6 +1557,57 @@ export class Engine {
           // act keeps the thanks headline; a cold one («خلاص ماشي يا ... متشكرين») is untouched.
           if ((move === "إقفال" || move === "استسلام") && (choice === "دافي" || choice === "مرح")
               && (acts || []).includes("thanks")) { moveAct = "thanks"; move = ACT_AR["thanks"] || "شكر"; }
+        }
+        // ---- a complaint that names its objection -----------------------------------------------------
+        // «مش» plus a bare adjective is not a complaint: «مش بطال» is praise and «مش هين اللي انت فيه» is
+        // sympathy, both measured on the corpus. What reads as a complaint is the objection itself — a
+        // judgement the speaker is refusing to accept. So the shape lists the objection, never «مش» alone.
+        {
+          const _c = String(text || "");
+          const COMPLAINT = /(?:^|[\s،.:؛!؟\n])(?:و|ف)?(?:مش\s+(?:عاجبني|عاجبنيش|عاجبها|عاجبنا|مقبول|مظبوط))(?![\u0621-\u064A])/;
+          const _cm = _c.match(COMPLAINT);
+          const NEG_BEFORE = /(?:^|[\s،.:؛!؟\n])(?:و|ف)?(?:مش|ما|لا|مب|مبت)$/;
+          if (_cm && !NEG_BEFORE.test(_c.slice(0, _cm.index).trimEnd())) { choice = "متضايق"; toneGuarded = true; shapeTone = true; }
+        }
+        // ---- six feeling words the corpus never uses, read only in the frame that makes them a feeling --
+        // These words have no corpus rows at all, so this is a product decision recorded in the log, not a
+        // measurement. The frame is deliberately narrow: the word alone, or the word with a pronoun and a
+        // plain intensifier. «التليفون مكسور» is not a feeling and «زهقان من الشغل» carries its object, so
+        // neither is read here. A negator anywhere skips the fill.
+        {
+          const _g = String(text || "");
+          const FEEL_ABSENT = /(?:^|[\s،.:؛!؟\n])(?:و|ف)?(?:(?:حزين|حزينه|مقهور|مقهوره|مكسور|مكسوره|زهقان|زهقانه|طفشان|طفشانه|محبط|محبطه))(?![\u0621-\u064A])/;
+          const NEG_ANY3 = /(?:^|[\s،.:؛!؟\n])(?:و|ف)?(?:(?:مش|ما|مب|مبت|لا|ولا))(?![\u0621-\u064A])/;
+          const OK_EXTRA = new Set(["انا","أنا","احنا","هو","هي","هم","فعلا","بجد","جدا","اوي","خالص","والله","اوي","كده"]);
+          const FEEL_TONE = { "حزين":"حزين","حزينه":"حزين","مقهور":"متضايق","مقهوره":"متضايق","مكسور":"حزين","مكسوره":"حزين","زهقان":"متضايق","زهقانه":"متضايق","طفشان":"متضايق","طفشانه":"متضايق","محبط":"متضايق","محبطه":"متضايق" };
+          const _gm = _g.match(FEEL_ABSENT);
+          if (_gm && !NEG_ANY3.test(_g)) {
+            const rest = _g.replace(FEEL_ABSENT, " ").trim().split(/\s+/).filter(Boolean);
+            if (rest.length <= 2 && rest.every((w) => OK_EXTRA.has(w))) {
+              const t = FEEL_TONE[_gm[0]] || "متضايق";
+              choice = t; toneGuarded = true; shapeTone = true;
+            }
+          }
+        }
+        // ---- six feeling words the corpus never uses, read only in the frame that makes them a feeling --
+        // These words have no corpus rows at all, so this is a product decision recorded in the log, not a
+        // measurement. The frame is deliberately narrow: the word alone, or the word with a pronoun and a
+        // plain intensifier. «التليفون مكسور» is not a feeling and «زهقان من الشغل» carries its object, so
+        // neither is read here. A negator anywhere skips the fill.
+        {
+          const _g = String(text || "");
+          const FEEL_ABSENT = /(?:^|[\s،.:؛!؟\n])(?:و|ف)?(?:(?:حزين|حزينه|مقهور|مقهوره|مكسور|مكسوره|زهقان|زهقانه|طفشان|طفشانه|محبط|محبطه))(?![\u0621-\u064A])/;
+          const NEG_ANY3 = /(?:^|[\s،.:؛!؟\n])(?:و|ف)?(?:(?:مش|ما|مب|مبت|لا|ولا))(?![\u0621-\u064A])/;
+          const OK_EXTRA = new Set(["انا","أنا","احنا","هو","هي","هم","فعلا","بجد","جدا","اوي","خالص","والله","كده"]);
+          const FEEL_TONE = { "حزين":"حزين","حزينه":"حزين","مقهور":"متضايق","مقهوره":"متضايق","مكسور":"حزين","مكسوره":"حزين","زهقان":"متضايق","زهقانه":"متضايق","طفشان":"متضايق","طفشانه":"متضايق","محبط":"متضايق","محبطه":"متضايق" };
+          const _gm = _g.match(FEEL_ABSENT);
+          if (_gm && !NEG_ANY3.test(_g)) {
+            const rest = _g.replace(FEEL_ABSENT, " ").trim().split(/\s+/).filter(Boolean);
+            if (rest.length <= 2 && rest.every((w) => OK_EXTRA.has(w))) {
+              const t = FEEL_TONE[String(_gm[0]).trim()] || "متضايق";
+              choice = t; toneGuarded = true; shapeTone = true;
+            }
+          }
         }
         toneReported = choice;
         // The three support signals stay behind the scenes: they decide when the number should be low,

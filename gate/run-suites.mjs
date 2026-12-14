@@ -95,6 +95,8 @@ const WATCH = [
   { id: 'W20', text: 'مش مبسوط', want: 'متضايق مش دافي (النفي على الصفة)' },
   { id: 'W21', text: 'مش مش عاجبني ابدا', want: 'محايد (نفي مزدوج مش شكوى) — صف امتحان hs-205' },
   { id: 'W22', text: 'ana ha5od el 2atr w agy bokra', want: 'محايد (خطة سفر مش متضايق) — صف امتحان hs-236' },
+  { id: 'W23', text: 'ana mesh za3lan', want: 'مش حزين (نفي في الفرانكو)' },
+  { id: 'W24', text: 'm4 7elw', want: 'مش دافي (نفي في الفرانكو)' },
 ];
 const notThanks = (c) => c.move !== 'شكر' && c.tone !== 'دافي';
 const check = {
@@ -117,6 +119,8 @@ const check = {
   W20: (c) => c.tone === 'متضايق',
   W21: (c) => c.tone === 'محايد',
   W22: (c) => c.tone === 'محايد',
+  W23: (c) => c.tone !== 'حزين',
+  W24: (c) => c.tone !== 'دافي',
 };
 let openCount = 0;
 for (const w of WATCH) {
