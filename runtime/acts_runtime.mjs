@@ -199,8 +199,15 @@ export function composeActs(tokens, L, splitter = null) {
         trace[trace.length - 1].reciprocal = true;
       } else effect.push("متقابل بلا فعل قبله");
     } else if (L.actOfFunction[fn]) {
-      addAct(L.actOfFunction[fn]);
-      effect.push(`${fn}`);
+      // «نداء» needs an actual address. The lexicon tags «صاحبي» as نداء because it is a word for a
+      // person, which put a vocative act on plain storytelling — «صاحبي قالي…»، «اخت صاحبي اتجوزت…».
+      // A vocative is real when it opens the message, follows «يا», or is the only thing said.
+      const mapped = L.actOfFunction[fn];
+      const prev = i > 0 ? (tokens[i - 1] || "") : "";
+      const addressed = mapped !== "vocative" || ["يا", "ي"].includes(prev)
+        || tokens.length === 1 || isGreeting(tokens.join(" "));
+      if (addressed) { addAct(mapped); effect.push(`${fn}`); }
+      else effect.push(`${fn} (مش نداء: مش في أول الكلام ولا بعد «يا»)`);
     }
     if (fn && !L.handled.has(fn) && !NOTHING.has(fn) && !chosen) effect.push(`${fn}: وظيفة مسجّلة ولسه مفيش فرع ليها`);
     if (splitNote) effect.push(splitNote);
@@ -245,7 +252,10 @@ const SECOND_PERSON = new Set(["منك", "عليك", "عليكي", "ليك", "ل
   "وراك", "غيرك", "بدالك", "لوحدك", "جنبك", "حدك"]);
 const COMPARATIVE = new Set(["احسن", "أحسن", "افضل", "أفضل", "اجمل", "أجمل", "ارخص", "اكتر", "أكتر"]);
 const REPLACE_NOUN = new Set(["واحده", "واحدة", "واحد", "حد", "بنت", "ست", "جوز", "عريس", "شخص", "ناس", "غير"]);
-const ALTERNATIVE = new Set(["تاني", "تانيه", "تانية", "تانيين", "غير", "غيرك", "بدالك", "بدال", "جديد", "جديدة"]);
+const ALTERNATIVE = new Set(["غير", "غيرك", "بدالك", "بدال", "جديد", "جديدة"]);
+// «تاني» on its own means "again" («لو كلمتيه تاني هسيبك» is a threat, not a betrayal); it is an
+// alternative only when it qualifies a person noun: «واحدة تانية»، «حد تاني».
+const AGAIN = new Set(["تاني", "تانيه", "تانية", "تانيين"]);
 const LEAVING = ["سيب", "مشي", "رجع", "بعد", "طلق", "انهي", "خلص", "سافر", "اتجوز"];
 const OBJECT_SUFFIX = ["ك", "لك", "كي", "لكي"];
 const NEGATORS = new Set(["مش", "ما", "لا", "مب", "بلاش", "مفيش"]);
@@ -259,17 +269,41 @@ function futureForm(tok) {
   return probe;
 }
 
+// «انا هقتلك من الضحك يا وله 😂» is not a threat. A laughing marker in the words or an emoji in the
+// message suppresses the threat and betrayal acts outright — the cheapest correct rule in the system.
+const JOKE_RE = /(من الضحك|هزار|بهزر|بهرز|بمزح|بمزاح|هضحك|😂|🤣|😹|😆)/;
+
 export function detectProvocation(text) {
   const toks = (text || "").trim().split(/\s+/).filter(Boolean).map(stripEdge);
+  if (JOKE_RE.test(text || "")) return [null, null];
   if (!toks.length) return [null, null];
   const futures = [];
   toks.forEach((t, i) => { const f = futureForm(t); if (f) futures.push([i, f]); });
-  if (!futures.length) return [null, null];
 
   const second = toks.filter((t) => SECOND_PERSON.has(t));
-  const objectSuffix = futures.filter(([, t]) => t.length > 4 && OBJECT_SUFFIX.some((s) => t.endsWith(s)));
   const comparison = toks.filter((t) => COMPARATIVE.has(t));
-  const replace = toks.filter((t) => REPLACE_NOUN.has(t) || ALTERNATIVE.has(t));
+  const altPerson = toks.some((t, i) => REPLACE_NOUN.has(t) && AGAIN.has(toks[i + 1] || ""));
+  const replace = toks.filter((t) => REPLACE_NOUN.has(t) || ALTERNATIVE.has(t))
+    .concat(altPerson ? ["تانية"] : []);
+
+  // A betrayal with no future verb at all: a comparison plus a replacement, aimed at him.
+  // «فيه حد أحسن منك»، «انا شفت واحدة أحسن منك». Guarded against the compliment form
+  // «انت أحسن من غيرك», where he is the subject of the comparison rather than the one it is
+  // being made against.
+  if (!futures.length) {
+    const compliment = toks.some((t, i) => (t === "انت" || t === "انتي") && comparison.includes(toks[i + 1]));
+    const PERSON_NOUN = new Set(["واحده", "واحدة", "واحد", "حد", "بنت", "ست", "جوز", "عريس", "شخص"]);
+    const compSecond = toks.some((t, i) => COMPARATIVE.has(t) && SECOND_PERSON.has(toks[i + 1] || ""));
+    const personReplace = toks.some((t) => PERSON_NOUN.has(t));
+    if (comparison.length && personReplace && compSecond && !compliment) {
+      return ["betrayal", { word: comparison[0], function: "خيانة", is_act: true,
+        effect: "خيانة: مقارنة بحد تاني — " + [`مقارنة «${comparison[0]}»`, `بديل «${replace[0]}»`].join(" + "),
+        gloss: "مقارنة صريحة بحد تاني، من غير فعل ترك" }];
+    }
+    return [null, null];
+  }
+
+  const objectSuffix = futures.filter(([, t]) => t.length > 4 && OBJECT_SUFFIX.some((s) => t.endsWith(s)));
   const leaving = futures.filter(([, t]) => LEAVING.some((lv) => t.includes(lv)));
   const bareNeg = (t) => { let x = t; while (x.length > 2 && "وفب".includes(x[0]) && "مالب".includes(x[1])) x = x.slice(1); return x; };
   const negatedLeaving = leaving.length > 0 && toks.some((t) => NEGATORS.has(t) || NEGATORS.has(bareNeg(t)));
@@ -279,9 +313,13 @@ export function detectProvocation(text) {
   const replacement = comparison.length > 0 || (replace.length > 0 && toks.some((t) => ALTERNATIVE.has(t)));
   if (!replacement && !leaving.length) return [null, null];
 
-  // Two moves, not one: a negated leaving verb is reassurance, a positive leaving or a replacement
-  // is the provocation. The strings are Arabic on purpose: the panel prints them verbatim.
-  const act = (negatedLeaving && !replacement) ? "reassurance" : "provocation";
+  // Three moves, not two. A negated leaving verb is reassurance. A positive leaving with no
+  // alternative named is a threat («هسيبك»: a leaving intention and nothing else). A positive leaving
+  // with a replacement or a comparison is a betrayal («هروح أرتبط بواحدة أحسن منك»: the alternative
+  // exists and is being weighed against him). The owner drew that line himself — «ممكن خيانه مش تهديد»
+  // — and it is structural, not a judgement call: the trace already carries whether a replacement or
+  // comparison is present. The strings are Arabic on purpose: the panel prints them verbatim.
+  const act = (negatedLeaving && !replacement) ? "reassurance" : (replacement ? "betrayal" : "provocation");
   const parts = [`«${futures[0][1]}»`];
   if (second.length) parts.push(`مخاطب «${second[0]}»`);
   if (objectSuffix.length) parts.push(`الفعل واقع على «${objectSuffix[0][1]}»`);
@@ -290,12 +328,21 @@ export function detectProvocation(text) {
   if (leaving.length) parts.push(`فعل ترك «${leaving[0][1]}»`);
   const effect = act === "reassurance"
     ? "طمأنة: نفي الترك — " + parts.join(" + ") + " (مش تهديد)"
-    : "تهديد: نية مستقبلية — " + parts.join(" + ");
+    : (act === "betrayal"
+      ? "خيانة: بديل أو مقارنة — " + parts.join(" + ")
+      : "تهديد: نية ترك — " + parts.join(" + "));
   const gloss = act === "reassurance"
     ? "نية مستقبلية منفية عن الترك: تطمين إنه مش هيسيب، مش تهديد"
-    : "نية مستقبلية بصيغة المتكلم موجّهة للمخاطب، ببديل أو مقارنة أو ترك";
+    : (act === "betrayal"
+      ? "نية مستقبلية موجّهة للمخاطب ومعاها بديل أو مقارنة بحد تاني"
+      : "نية مستقبلية موجّهة للمخاطب بترك، من غير بديل ولا مقارنة");
   return [act, { word: futures[0][1], function: "تهديد", is_act: true, effect, gloss }];
 }
+
+// A laughing marker removes the threat family wherever the act came from — the future detector or the
+// lexicon. «انا هقتلك من الضحك يا وله 😂» is a joke and the panel must not call it a threat.
+const JOKE_FILTER = /(من الضحك|هزار|بهزر|بهرز|بمزح|بمزاح|هضحك|😂|🤣|😹|😆)/;
+const THREAT_FAMILY = new Set(["threat", "betrayal", "provocation"]);
 
 export function composeTextFull(text, L, tok, norm) {
   const r = composeText(text, L, tok, norm);
@@ -342,12 +389,12 @@ export function detectNegationScope(text) {
 // ---- does the move carry the reading? (mirror of wa_engine/act_tone.supports) -------------------
 // Two independent tests. Decisive acts (provocation, reassurance) must produce the reading at least
 // as often as the pool does; every other act uses the looser bar that was measured on the frozen 300.
-const DECISIVE = new Set(["provocation", "reassurance"]);
+const DECISIVE = new Set(["provocation", "betrayal", "reassurance"]);
 // Arabic act names for the panel: the page must print one line of Arabic, never a Latin act key.
 export const ACT_AR = {
   request: "طلب", vocative: "نداء", negation: "نفي", refusal: "رفض", emphasis: "توكيد",
   reason: "سبب", softener: "تلطيف", continuation: "استكمال", addendum: "إضافة", question: "سؤال",
-  surrender: "استسلام", threat: "تهديد", closing: "ختام", provocation: "تهديد",
+  surrender: "استسلام", threat: "تهديد", closing: "إقفال", provocation: "تهديد", betrayal: "خيانة",
   surprise: "مفاجأة", reassurance: "طمأنة",
 };
 export function arDigits(n) {

@@ -26,9 +26,16 @@ const LETTER_TEST = /\p{L}/u;
 const WS_RE = /[ \t]+/g;
 import { loadLayer, composeTextFull, supports, isGreeting, ACT_AR, arDigits } from "./acts_runtime.mjs";
 // The acts that make the headline: what the message is doing, which the composer knows structurally.
-const DECISIVE_ACTS = new Set(["provocation", "threat", "reassurance", "question", "negation", "closing", "refusal"]);
+// The order the headline is chosen in: the specific doing first, the sentence properties last.
+const MOVE_ORDER = ["betrayal", "provocation", "threat", "reassurance", "refusal", "question",
+  "closing", "surrender", "request", "negation", "emphasis", "softener", "surprise", "reason",
+  "continuation", "addendum", "vocative"];
+const DECISIVE_ACTS = new Set(["betrayal", "provocation", "threat", "reassurance", "question", "negation", "closing", "refusal"]);
 // Tones a decisive act's own rows can support. تهديد excludes the warm tones by the owner's reading.
-const TONE_GUARD = { provocation: ["متضايق", "غاضب", "حزين", "قلق"] };
+const COLD_TONES = ["متضايق", "غاضب", "حزين", "قلق"];
+const WARM_TONES = ["دافي", "مرح", "محايد"];
+const TONE_GUARD = { provocation: COLD_TONES, betrayal: COLD_TONES, threat: COLD_TONES,
+                     reassurance: WARM_TONES };
 
 export const NEGATORS = new Set(["مش", "ما", "لا", "بلاش", "مفيش", "ابدا", "ولا", "مب", "غير"]);
 
@@ -430,6 +437,9 @@ export class Engine {
       try {
         const c = composeTextFull(text, this.actsLayer, tokenize, normToken);
         acts = c.acts; trace = c.trace;
+        if (/(من الضحك|هزار|بهزر|بهرز|بمزح|بمزاح|هضحك|😂|🤣|😹|😆)/.test(text || "")) {
+          acts = acts.filter((a) => a !== "threat" && a !== "betrayal" && a !== "provocation");
+        }
       } catch (exc) {
         trace = [{ word: null, function: null, is_act: false, gloss: "",
                    effect: "composer failed: " + String(exc) }];
@@ -463,8 +473,12 @@ export class Engine {
         toneProbs = probs2; toneRaw = Math.round(p2 * 1e4) / 1e4;
         const greeting = isGreeting(clean(text));
         const hostile = acts.some((a) => a === "threat" || a === "refusal" || a === "negation");
-        const decisive = acts.find((a) => DECISIVE_ACTS.has(a));
-        moveAct = decisive || acts[0] || null;
+        // Specific beats generic. نفي is a property of the sentence; طمأنة is what it is doing, and the
+        // headline must be the doing — otherwise the panel contradicts itself with two act names.
+        moveAct = MOVE_ORDER.find((a) => acts.includes(a)) || acts[0] || null;
+        // The guard follows the headline, not the first act in the list: «ومش هسيبك» carries reason,
+        // negation and reassurance, and the reading must be constrained by طمأنة, not by نفي.
+        const decisive = (moveAct && DECISIVE_ACTS.has(moveAct)) ? moveAct : acts.find((a) => DECISIVE_ACTS.has(a));
         move = moveAct ? (ACT_AR[moveAct] || moveAct) : null;
         let choice = lab2;
         // A decisive act narrows the tones its own rows can support. This is the product owner's own
