@@ -83,6 +83,10 @@ const WATCH = [
   { id: 'W8', text: 'الجروب هيقفل بكره', want: 'reminder' },
   { id: 'W9', text: 'مش عايز اشوف وشك', want: 'refusal angry' },
   { id: 'W10', text: 'تسلم يعني', want: 'thanks warm' },
+  { id: 'W11', text: 'شكرا علي المكالمه اللي استمرت ساعتين', want: 'thanks warm (duration must not read sarcasm)' },
+  { id: 'W12', text: 'تسلم علي المكالمه الطويله امبارح', want: 'thanks warm (duration must not read sarcasm)' },
+  { id: 'W13', text: 'شكرا انك قعدت معايا ساعتين', want: 'thanks warm (duration must not read sarcasm)' },
+  { id: 'W14', text: 'شكرا علي المكالمه اللي استمرت عشر ثواني', want: 'sarcasm: no thanks act' },
 ];
 const notThanks = (c) => c.move !== 'شكر' && c.tone !== 'دافي';
 const check = {
@@ -93,6 +97,10 @@ const check = {
   W8: (c) => c.move === 'تذكير',
   W9: (c) => c.move === 'رفض' && c.tone === 'غاضب',
   W10: (c) => c.move === 'شكر' && c.tone === 'دافي',
+  W11: (c) => c.move === 'شكر' && c.tone === 'دافي',
+  W12: (c) => c.move === 'شكر' && c.tone === 'دافي',
+  W13: (c) => c.move === 'شكر' && c.tone === 'دافي',
+  W14: (c) => c.move !== 'شكر',
 };
 let openCount = 0;
 for (const w of WATCH) {

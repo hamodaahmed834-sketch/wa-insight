@@ -171,9 +171,34 @@ const NEG_JOKE_RE = /(مش|ما|مب)\s*(بهزر|بهرز|بمزح|بمزاح|�
 const THANKS_EGYPT = /^(شكرا|شكرًا|شكراً|متشكر|مشكور)$/;
 const THANKS_ACCUSATION = /(علي\s+(الواجب|الخذلان|الخذلآن|اللي\s+عملته|اللي\s+عملتوه|الزحمه|الزحمة|القرف|الخره|الطريقه)|انك\s+(سبتني|سيبتني|سبتنى|خربتها|كسرتني))/;
 const STRIP_END = /[.,،؛:!?؟…\u200f\u200e]+$/g;
+// A thank-you that carries a negative description is not a thank-you either: «تسلم ايدك اللي خربت اللي كنا
+// بنعمله»، «ربنا يكرمك علي المكالمه اللي استمرت عشر ثواني»، «متشكر جدا علي الاهتمام اللي ملمستهوش». The
+// gratitude words are a frame and the sentence inside it is a complaint, so the frame is what has to give.
+// The markers are descriptions of a bad outcome, not opinions: a thanks that mentions a broken thing, a
+// missing effort or a waste of time is the sarcastic form, and a thanks that mentions effort is not.
+// «شكرا يا فندم» on its own, and only that exact form. «فندم» is the most respectful address in Egyptian and
+// «متشكر يا فندم» is the most courteous thank-you there is — a marker that appears in both the sincere and the
+// sarcastic usage is not a marker. So the rule is the whole message: شكرا + يا فندم + nothing else. Even then it
+// is not called sarcasm — it reads محايد, because "I do not know" is truer than guessing at a mood.
+const BARE_FORMAL_THANKS = /^\s*شكرا\s+يا\s+فندم[\s.!،؛؟…\u200f\u200e\u{1F300}-\u{1FAFF}]*$/u;
+const THANKS_NEGATIVE = new RegExp([
+  // a harm that was done
+  "خربت|بوظت|ضيعت|لخبطت|كسرت|عطلت",
+  // a negation of the effort being thanked for
+  "مضفتش|ملمستهوش|ملامستهوش|مهتمتش|مجبتش|معملتش|مساعدتش",
+  // a duration or a number that says the cost was high
+  "بعد\\s+(?:اسبوع|يومين|تلات|ثلاث|اتنين|خمس|ساعتين|ساعات|شهر|شهور|سنه|سنين)",
+  "(?:مستني|مستنيه|استنيت|منتظر|مستنيهالك)\\S*(?:\\s+\\S+){0,3}\\s+(?:تلات|ثلاث|عشر|اتنين|خمس|ساعتين|ساعات|ايام|يومين|ثواني)",
+  "عشر\\s+ثواني|تلات\\s+ايام|ثلاث\\s+ايام",
+  // not being able to find what was arranged
+  "مش\\s+(?:عارف|عرف|قادر)\\s+(?:الاقي|ألاقي|القى|القي)|مش\\s+لاقي",
+  // a thing that no longer exists
+  "اللي\\s+كنا\\s+بنعمله|اللي\\s+كنا\\s+عاملينه|علي\\s+الفاضي|مفيش\\s+فايده|مش\\s+نافع|ولا\\s+حاجه|كلام\\s+فاضي|زفت|اي\\s+كلام",
+].join("|"));
 function isThanksSarcasm(t) {
   const text = String(t || "");
   if (THANKS_ACCUSATION.test(text)) return true;
+  if (THANKS_NEGATIVE.test(text)) return true;
   const toks = text.trim().split(/\s+/).map((w) => w.replace(STRIP_END, ""));
   const iTh = toks.findIndex((w) => THANKS_EGYPT.test(w));
   if (iTh < 0) return false;
@@ -1127,13 +1152,29 @@ export class Engine {
             // the sentence is hostile in its own right.
             choice = acts.some((a) => a === "threat" || a === "betrayal" || a === "disrespect") ? choice : "بارد";
             toneGuarded = true; shapeTone = true;
+          } else if (/(ربنا\s+يخليك|ربنا\s+يسامحك)/.test(tA)
+                     && /(سبتني|سيبتني|سبت\s+(الشغل|كل)|سيبت\s+(الشغل|كل)|عليا)/.test(tA)) {
+            acts = acts.filter((a) => a !== "request");
+            shapeAct("reproach"); moveAct = "reproach"; move = ACT_AR["reproach"] || "عتاب";
+            choice = "متضايق"; toneGuarded = true; shapeTone = true;
+          } else if (BARE_FORMAL_THANKS.test(tA)) {
+            // No act and no mood: a bare formal thank-you is not evidence of anything.
+            choice = "محايد"; toneGuarded = true; shapeTone = true;
           } else if (THANKS_SHAPE.test(tA) && !isThanksSarcasm(tA)
                      && !acts.some((a) => a === "reproach" || a === "complaint" || a === "betrayal")) {
             shapeAct("thanks");
           } else if (isThanksSarcasm(tA) && THANKS_SHAPE.test(tA)) {
             // The thank-you words are there and the sentence is accusing: the mood follows the accusation,
             // and the act is whatever the sentence is actually doing — never شكر.
-            choice = ((probs2 && probs2["متضايق"]) || 0) >= ((probs2 && probs2["بارد"]) || 0) ? "متضايق" : "بارد";
+            // A sarcastic thank-you that names a harm he did is reproach, and the request act has to go: «شكرا
+            // انك سبتني استني ساعتين» was headlined طلب, which claims he is asking for something.
+            if (/(سبتني|سيبتني|سبت\s+(الشغل|كل)|سيبت\s+(الشغل|كل)|رميت|حملتني)/.test(tA)) {
+              acts = acts.filter((a) => a !== "request");
+              shapeAct("reproach"); moveAct = "reproach"; move = ACT_AR["reproach"] || "عتاب";
+              choice = "متضايق";
+            } else {
+              choice = ((probs2 && probs2["متضايق"]) || 0) >= ((probs2 && probs2["بارد"]) || 0) ? "متضايق" : "بارد";
+            }
             toneGuarded = true; shapeTone = true;
           } else if (WELCOME_SHAPE.test(tA)) {
             shapeAct("welcome");
@@ -1226,7 +1267,7 @@ export class Engine {
           // was reading دافي because this rule ran after the resolver had decided متضايق and overruled it.
           if (/^\s*(مبروك|الف\s*مبروك|شكرا|شكرًا|تسلم|تسلموا|تسلمي|ميرسي|ميرسى|نورتوا|نورت)/.test(tA)
               && !/(لخبطه|لخبطة|مشاكل|يندم|تندم|مفيش|سبت\s*كل|ضيعت|بوظت|الكارثة|الغباء|أسوأ|اسوأ)/.test(tA)
-              && !isThanksSarcasm(tA)
+              && !isThanksSarcasm(tA) && !BARE_FORMAL_THANKS.test(tA)
               && !acts.some((a) => ["threat", "betrayal", "disrespect", "neglect", "provocation", "complaint", "expulsion", "warning", "reproach"].includes(a))) {
             choice = "دافي"; toneGuarded = true;
           }
