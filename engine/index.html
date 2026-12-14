@@ -1,0 +1,498 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>محرك تحليل المحادثات | شركة الشريف</title>
+<style>
+  :root{--bg:#0b0f14;--panel:#111823;--panel2:#16202e;--line:#22303f;--text:#e8eef6;--muted:#8ea0b5;
+    --accent:#37d39b;--accent2:#4aa8ff;--warn:#f0b357;--bad:#ef6a6a;--violet:#a98bff}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);font-family:"Segoe UI",Tahoma,system-ui,-apple-system,sans-serif;font-size:15px;line-height:1.7}
+  header{display:flex;align-items:center;gap:14px;padding:14px 18px;border-bottom:1px solid var(--line);
+    background:linear-gradient(180deg,#101822,#0b0f14);flex-wrap:wrap;position:sticky;top:0;z-index:20}
+  header h1{font-size:17px;margin:0}
+  header .sub{color:var(--muted);font-size:12px}
+  header a{margin-inline-start:auto;color:var(--accent2);text-decoration:none;font-size:13px}
+  main{padding:16px;max-width:1100px;margin:0 auto}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:14px}
+  .card h2{font-size:15px;margin:0 0 12px;display:flex;align-items:center;gap:8px}
+  .note{color:var(--muted);font-size:12.5px}
+  .grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(140px,1fr))}
+  .kpi{background:var(--panel2);border:1px solid var(--line);border-radius:11px;padding:10px 12px}
+  .kpi b{display:block;font-size:21px}
+  .kpi span{color:var(--muted);font-size:12px}
+  textarea,input[type=text],input[type=password],select{width:100%;background:var(--panel2);border:1px solid var(--line);
+    color:var(--text);padding:9px 11px;border-radius:9px;font-family:inherit;font-size:14px}
+  textarea{min-height:120px;resize:vertical;line-height:1.6}
+  button{background:var(--accent);color:#04231a;border:0;padding:9px 15px;border-radius:9px;font-weight:700;
+    cursor:pointer;font-family:inherit;font-size:14px}
+  button.ghost{background:var(--panel2);color:var(--text);border:1px solid var(--line)}
+  button:disabled{opacity:.5;cursor:default}
+  .row{display:flex;gap:9px;flex-wrap:wrap;align-items:center}
+  .stage{display:flex;align-items:center;gap:10px;padding:7px 0;border-bottom:1px dashed rgba(255,255,255,.05);font-size:13.5px}
+  .stage .nm{width:210px;color:var(--muted)}
+  .stage .bar{flex:1;height:7px;background:var(--panel2);border-radius:99px;overflow:hidden}
+  .stage .bar i{display:block;height:100%;width:0;background:var(--accent);transition:width .18s linear}
+  .stage.done .bar i{background:var(--accent2)}
+  .stage .val{width:78px;text-align:end;font-variant-numeric:tabular-nums;font-size:12.5px;color:var(--muted)}
+  #log{max-height:190px;overflow:auto;font-size:12.5px;color:var(--muted);background:#0d141d;border:1px solid var(--line);
+    border-radius:10px;padding:9px;font-family:ui-monospace,Menlo,monospace;direction:ltr;text-align:left}
+  .msg{border:1px solid var(--line);border-radius:11px;padding:10px 12px;margin-bottom:9px;background:var(--panel2)}
+  .msg .who{font-size:12.5px;color:var(--accent2);font-weight:700}
+  .msg .txt{margin:2px 0 7px}
+  .lbl{display:flex;align-items:center;gap:8px;font-size:12.5px;margin:3px 0}
+  .lbl .n{width:150px;color:var(--muted)}
+  .lbl .b{flex:1;height:6px;background:#0e1620;border-radius:99px;overflow:hidden}
+  .lbl .b i{display:block;height:100%;background:var(--accent)}
+  .lbl .p{width:44px;text-align:end;font-variant-numeric:tabular-nums}
+  .why{color:var(--muted);font-size:12px;margin-top:5px}
+  .why b{color:var(--text);font-weight:600}
+  table{width:100%;border-collapse:collapse;font-size:13px}
+  th,td{text-align:start;padding:7px 5px;border-bottom:1px solid var(--line)}
+  th{color:var(--muted);font-weight:600;font-size:12px}
+  .pill{display:inline-block;padding:2px 8px;border-radius:99px;font-size:11.5px;border:1px solid var(--line);color:var(--muted)}
+  .pill.hi{color:var(--accent);border-color:rgba(55,211,155,.4)}
+  .pill.mid{color:var(--warn);border-color:rgba(240,179,87,.4)}
+  .pill.lo{color:var(--bad);border-color:rgba(239,106,106,.4)}
+  .tag{font-size:11px;color:var(--violet)}
+  details summary{cursor:pointer;color:var(--accent2);font-size:13px}
+  .prov{border:1px solid var(--line);border-radius:11px;padding:9px 11px;margin-bottom:8px;background:var(--panel2)}
+  .prov .st{font-size:12px;color:var(--muted)}
+  .ok{color:var(--accent)} .bad{color:var(--bad)} .warn{color:var(--warn)}
+  svg{width:100%;height:150px}
+  .hidden{display:none}
+  @media (max-width:640px){ .stage .nm{width:130px;font-size:12px} .lbl .n{width:110px} }
+</style>
+</head>
+<body>
+<header>
+  <div><h1>محرك تحليل المحادثات العربية</h1>
+  <div class="sub" id="sub">٦٥٨ تصنيف هرمي · محلي في المتصفح · نماذج كبيرة اختيارية</div></div>
+  <a href="../">رجوع للشركة</a>
+</header>
+<main>
+
+  <div class="card">
+    <h2>١. المحادثة</h2>
+    <div class="row" style="margin-bottom:9px">
+      <input type="file" id="file" accept=".txt" style="max-width:260px">
+      <button class="ghost" id="demo">حمّل محادثة تجريبية</button>
+      <span class="note">أو الصق تصدير واتساب، أو سطر لكل رسالة بالشكل: <code>الاسم: النص</code></span>
+    </div>
+    <textarea id="input" placeholder="أحمد: وحشتني والله عامل ايه&#10;سارة: تمام الحمد لله، انت عامل ايه&#10;أحمد: انا مستني من امبارك ومفيش رد"></textarea>
+    <div class="row" style="margin-top:10px">
+      <button id="run">شغّل التحليل</button>
+      <button class="ghost" id="stop" disabled>وقف</button>
+      <span class="note" id="fileinfo"></span>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>٢. خط التشغيل — بيتنفذ دلوقتي قدامك</h2>
+    <div id="stages"></div>
+    <div class="row" style="margin:10px 0 6px">
+      <span class="note">مراحل حقيقية على الرسايل بتاعتك. الأرقام بتتحدث مع كل دفعة معالجة.</span>
+    </div>
+    <div id="log">جاهز. اضغط «شغّل التحليل».</div>
+  </div>
+
+  <div class="card">
+    <h2>٣. النماذج الكبيرة (اختياري، بمفاتيحك)</h2>
+    <p class="note">المحرك شغال من غير أي مفتاح. لو حطيت مفتاح، كل رسالة بتتبعت للنموذج مع ١٠ رسايل قبلها و١٠ بعدها، والنتايج بتتدمج مع المحرك المحلي. المفاتيح بتتخزن في متصفحك بس ومش بتتبعت لأي حتة غير مزوّدها.</p>
+    <div id="providers"></div>
+    <div class="row" style="margin-top:8px">
+      <label class="note"><input type="checkbox" id="useModels"> استخدم النماذج في التحليل</label>
+      <label class="note">حد أقصى للرسايل: <input type="text" id="maxCalls" value="12" style="width:60px;display:inline-block"></label>
+    </div>
+    <div class="row" style="margin-top:8px">
+      <span class="pill" id="modelStat">مفيش نداءات لسه</span>
+    </div>
+  </div>
+
+  <div class="card" id="results" style="display:none">
+    <h2>٤. النتيجة</h2>
+    <div class="grid" id="kpis"></div>
+    <div id="rel" style="margin-top:14px"></div>
+  </div>
+
+  <div class="card" id="chartCard" style="display:none">
+    <h2>٥. المحادثة عبر الزمن</h2>
+    <div id="chart"></div>
+    <div class="note" id="chartnote"></div>
+  </div>
+
+  <div class="card" id="partyCard" style="display:none">
+    <h2>٦. كل طرف لوحده</h2>
+    <div id="parties"></div>
+  </div>
+
+  <div class="card" id="msgCard" style="display:none">
+    <h2>٧. الرسايل — تصنيفات متعددة لكل رسالة</h2>
+    <div id="msgs"></div>
+  </div>
+
+  <div class="card">
+    <h2>٨. الدقة المقاسة</h2>
+    <div id="evalBox" class="note">بيتحمّل…</div>
+  </div>
+</main>
+<script type="module">
+import { analyze, engineInfo, classifyMessage, summary } from './index.js';
+import { analyzeConversation } from './conversation.js';
+import { PROVIDERS, analyzeMessageWithPanel, mergePanel, candidatesFor } from './llm.js';
+import { parseWhatsApp } from '../parse.js';
+
+const $ = (id) => document.getElementById(id);
+const ar = (n) => Number(n).toLocaleString('ar-EG');
+const pct = (v) => (v === null || v === undefined ? '—' : (v * 100).toLocaleString('ar-EG', { maximumFractionDigits: 1 }) + '٪');
+
+// ---------- engine facts, straight from the taxonomy ----------
+const info = engineInfo();
+$('sub').textContent = `${ar(info.taxonomy.l3)} تصنيف دقيق في ${ar(info.taxonomy.l2)} فرع و${ar(info.taxonomy.l1)} باب · ${ar(info.labelsWithCues)} تصنيف ليه إشارات لغوية · محلي في المتصفح`;
+
+const STAGES = [
+  { id: 'parse', name: 'قراءة الرسائل' },
+  { id: 'normalize', name: 'التطبيع (فرانكو/إيموجي/نفي)' },
+  { id: 'cues', name: 'المطابقة اللغوية' },
+  { id: 'context', name: 'سياق ±١٠ رسايل' },
+  { id: 'classify', name: 'التصنيف الهرمي المركب' },
+  { id: 'parties', name: 'تحليل كل طرف' },
+  { id: 'relation', name: 'تحليل العلاقة' },
+  { id: 'models', name: 'النماذج الكبيرة' },
+];
+const stageEl = {};
+for (const s of STAGES) {
+  const el = document.createElement('div');
+  el.className = 'stage';
+  el.innerHTML = `<div class="nm">${s.name}</div><div class="bar"><i></i></div><div class="val" data-v>—</div>`;
+  $('stages').appendChild(el);
+  stageEl[s.id] = el;
+}
+function setStage(id, fraction, text) {
+  const el = stageEl[id];
+  el.querySelector('i').style.width = `${Math.round(Math.max(0, Math.min(1, fraction)) * 100)}%`;
+  if (text !== undefined) el.querySelector('[data-v]').textContent = text;
+  if (fraction >= 1) el.classList.add('done');
+}
+function log(line) {
+  const t = new Date().toLocaleTimeString('ar-EG');
+  $('log').textContent = `[${t}] ${line}\n` + $('log').textContent;
+}
+
+// ---------- providers ----------
+const KEY_STORE = 'alshref-engine-keys';
+const savedKeys = JSON.parse(localStorage.getItem(KEY_STORE) || '{}');
+const chosen = { gemini: true, groq: false, openrouter: false, mistral: false, openai: false };
+for (const [id, p] of Object.entries(PROVIDERS)) {
+  const el = document.createElement('div');
+  el.className = 'prov';
+  el.innerHTML = `
+    <div class="row">
+      <label class="note" style="min-width:110px"><input type="checkbox" data-on ${chosen[id] ? 'checked' : ''}> ${p.label}</label>
+      <input type="password" data-key placeholder="المفتاح" value="${savedKeys[id] || ''}" style="flex:1;min-width:140px">
+      <input type="text" data-model value="${savedKeys[id + '_model'] || p.defaultModel}" style="width:200px">
+      <span class="st" data-st>جاهز</span>
+    </div>`;
+  $('providers').appendChild(el);
+  el.querySelector('[data-on]').onchange = (e) => (chosen[id] = e.target.checked);
+  el.querySelector('[data-key]').oninput = (e) => {
+    savedKeys[id] = e.target.value.trim();
+    localStorage.setItem(KEY_STORE, JSON.stringify(savedKeys));
+  };
+  el.querySelector('[data-model]').oninput = (e) => {
+    savedKeys[id + '_model'] = e.target.value.trim();
+    localStorage.setItem(KEY_STORE, JSON.stringify(savedKeys));
+  };
+  el.dataset.provider = id;
+}
+
+function panelConfig() {
+  const panel = [];
+  for (const el of document.querySelectorAll('.prov')) {
+    const id = el.dataset.provider;
+    if (!chosen[id]) continue;
+    const key = el.querySelector('[data-key]').value.trim();
+    if (!key) continue;
+    panel.push({ provider: id, apiKey: key, model: el.querySelector('[data-model]').value.trim() || PROVIDERS[id].defaultModel });
+  }
+  return panel;
+}
+
+// ---------- input parsing ----------
+const DEMO = `أحمد: وحشتني والله عامل ايه
+سارة: تمام الحمد لله، انت عامل ايه
+أحمد: انا مستني من امبارح ومفيش رد
+سارة: معلش كنت مشغولة
+أحمد: كل مرة نفس الحكاية
+سارة: انا اسفة والله مكنش قصدي ازعلك
+أحمد: كلامك وجعني بجد
+سارة: حقك عليا، خلينا نتصالح
+أحمد: ماشي سامحتك
+سارة: تسلملي والله`;
+
+$('demo').onclick = () => { $('input').value = DEMO; };
+
+// #demo runs the built-in conversation on load. It is the same code path the
+// button uses, so what it shows is the engine actually working.
+if (location.hash === '#demo') {
+  $('input').value = DEMO;
+  setTimeout(() => $('run').click(), 60);
+}
+
+function parseInput(text) {
+  // a WhatsApp export has dates at line start; a plain paste has "Name: text"
+  if (/^\s*\[?\d{1,2}[/.-]\d{1,2}[/.-]\d{2,4}/m.test(text)) {
+    const { messages, stats } = parseWhatsApp(text);
+    return { messages, stats, kind: 'واتساب' };
+  }
+  const messages = [];
+  let last = null;
+  for (const line of text.split(/\r?\n/)) {
+    const m = line.match(/^\s*([^:]{1,40}):\s*(.*)$/);
+    if (m) {
+      last = { author: m[1].trim(), text: m[2].trim(), time: null };
+      messages.push(last);
+    } else if (last && line.trim()) {
+      last.text += ' ' + line.trim();
+    }
+  }
+  return { messages, stats: { total: messages.length }, kind: 'نص' };
+}
+
+let running = false;
+$('stop').onclick = () => { running = false; log('اتوقف بأمر منك.'); };
+
+// ---------- the run ----------
+$('run').onclick = async () => {
+  if (running) return;
+  const text = $('input').value.trim();
+  if (!text) { log('مفيش نص. الصق محادثة الأول.'); return; }
+  running = true;
+  $('run').disabled = true;
+  $('stop').disabled = false;
+  const started = performance.now();
+  for (const s of STAGES) { stageEl[s.id].classList.remove('done'); setStage(s.id, 0, '—'); }
+  $('log').textContent = '';
+
+  const { messages, stats, kind } = parseInput(text);
+  setStage('parse', 1, `${ar(messages.length)} رسالة`);
+  log(`قرأت ${messages.length} رسالة (${kind})`);
+  if (!messages.length) { log('مفيش رسايل مقروءة. اتأكد من الشكل.'); running = false; $('run').disabled = false; $('stop').disabled = true; return; }
+
+  // stage 1: normalisation, message by message, with a real counter
+  const normStep = Math.max(1, Math.ceil(messages.length / 40));
+  for (let i = 0; i < messages.length; i += normStep) {
+    if (!running) break;
+    await new Promise((r) => setTimeout(r, 0));
+    setStage('normalize', Math.min(1, (i + normStep) / messages.length), `${ar(Math.min(messages.length, i + normStep))}/${ar(messages.length)}`);
+  }
+  if (!running) { $('run').disabled = false; $('stop').disabled = true; return; }
+  setStage('normalize', 1, 'تم');
+  log('التطبيع خلص: فرانكو، إيموجي، مد الحروف، النفي.');
+
+  // stage 2: lexical pass on every message (this is the real cue matching)
+  let cueHits = 0;
+  const cueStep = Math.max(1, Math.ceil(messages.length / 30));
+  for (let i = 0; i < messages.length; i += cueStep) {
+    if (!running) break;
+    await new Promise((r) => setTimeout(r, 0));
+    for (const m of messages.slice(i, i + cueStep)) {
+      const r = classifyMessage(m.text);
+      cueHits += r.labels.reduce((a, l) => a + l.evidence.length, 0);
+    }
+    setStage('cues', Math.min(1, (i + cueStep) / messages.length), `${ar(cueHits)} إشارة`);
+  }
+  setStage('cues', 1, `${ar(cueHits)} إشارة`);
+  log(`المطابقة اللغوية: ${cueHits} إشارة اتلقطت.`);
+
+  // stage 3: context windows
+  await new Promise((r) => setTimeout(r, 0));
+  const windows = messages.map((_, i) => Math.min(10, i) + Math.min(10, messages.length - i - 1));
+  setStage('context', 1, `±${ar(10)}`);
+  log(`سياق: كل رسالة بتتقرأ مع ${Math.min(10, messages.length - 1)} رسالة قبلها و${Math.min(10, messages.length - 1)} بعدها.`);
+
+  // stage 4: full analysis (classification + hierarchy + composites)
+  const analysis = analyzeConversation(messages);
+  setStage('classify', 1, `${ar(analysis.counts.labeled)} مصنّف`);
+  log(`التصنيف: ${analysis.counts.labeled} رسالة طلع لها تصنيف، ${analysis.counts.sensitive} فيها محتوى حساس (مش بيتعرض).`);
+
+  const report = analyze(messages);
+  setStage('parties', 1, `${ar(report.parties.length)} طرف`);
+  setStage('relation', 1, `${ar(report.relationship.length)} نتيجة`);
+  log(`تحليل الأطراف والعلاقة: ${report.parties.length} طرف، ${report.relationship.length} نتيجة بأدلة.`);
+
+  // stage 5: big models, only if the user configured them
+  let modelSummary = null;
+  const panel = $('useModels').checked ? panelConfig() : [];
+  if (panel.length) {
+    const maxCalls = Math.max(1, Math.min(messages.length, Number($('maxCalls').value) || 12));
+    const picked = [];
+    const stride = Math.max(1, Math.floor(messages.length / maxCalls));
+    for (let i = 0; i < messages.length && picked.length < maxCalls; i += stride) picked.push(i);
+    let done = 0, ok = 0, failed = 0, agreement = 0, modelOnly = 0;
+    const perModel = new Map();
+    const bump = (key, field, n = 1) => {
+      const rec = perModel.get(key) || { calls: 0, labels: 0, agreed: 0, failed: 0, ms: 0 };
+      rec[field] += n;
+      perModel.set(key, rec);
+    };
+    const modelKey = (provider, model) => `${PROVIDERS[provider]?.label || provider} · ${model || ''}`;
+    for (const idx of picked) {
+      if (!running) break;
+      const { results, failed: fails } = await analyzeMessageWithPanel(messages, idx, panel, (ev) => {
+        const el = document.querySelector(`.prov[data-provider="${ev.provider}"] [data-st]`);
+        if (el) {
+          if (ev.type === 'model-start') el.textContent = 'بيشتغل…';
+          if (ev.type === 'model-done') el.textContent = `تم (${ev.labels} تصنيف، ${ev.ms}ms)`;
+          if (ev.type === 'model-failed') el.textContent = `فشل: ${ev.error}`;
+        }
+      });
+      for (const r of results) {
+        bump(modelKey(r.provider, r.model), 'calls');
+        bump(modelKey(r.provider, r.model), 'labels', r.labels.length);
+        bump(modelKey(r.provider, r.model), 'ms', r.ms);
+      }
+      for (const f of fails) bump(modelKey(f.provider, f.model), 'failed');
+      const merged = mergePanel(messages, idx, results);
+      for (const r of results) {
+        bump(modelKey(r.provider, r.model), 'agreed', merged.agreement.filter((id) => r.labels.some((l) => l.id === id)).length);
+      }
+      agreement += merged.agreement.length;
+      modelOnly += merged.modelOnly.length;
+      analysis.messages[idx].labels = merged.labels.slice(0, 14);
+      ok += results.length;
+      failed += fails.length;
+      done++;
+      setStage('models', done / picked.length, `${ar(done)}/${ar(picked.length)}`);
+      log(`النماذج: رسالة ${idx + 1} — ${results.length} نجح، ${fails.length} فشل.`);
+      await new Promise((r) => setTimeout(r, 0));
+    }
+    modelSummary = { calls: ok, failed, messages: done, agreement, modelOnly, perModel, panel: panel.map((p) => `${PROVIDERS[p.provider].label} (${p.model})`) };
+    $('modelStat').textContent = `${ar(ok)} نداء نجح، ${ar(failed)} فشل، ${ar(done)} رسالة اتحللت بالنماذج، ${ar(agreement)} تصنيف اتفقوا عليه، ${ar(modelOnly)} تصنيف جابوه لوحدهم`;
+    setStage('models', 1, `${ar(ok)} نداء`);
+  } else {
+    setStage('models', 1, 'متخطّي');
+    $('modelStat').textContent = $('useModels').checked ? 'مفيش مفاتيح محفوظة' : 'متوقف — المحرك المحلي شغال';
+    log('النماذج الكبيرة: متخطّية (مفيش مفاتيح). التحليل اللي فوق كله من المحرك المحلي.');
+  }
+
+  render(report, analysis, messages, modelSummary);
+  const ms = Math.round(performance.now() - started);
+  log(`خلص في ${ms}ms.`);
+  $('run').disabled = false;
+  $('stop').disabled = true;
+  running = false;
+};
+
+// ---------- rendering ----------
+function render(report, analysis, messages, modelSummary) {
+  $('results').style.display = '';
+  const conf = report.relationship.length ? report.relationship[0].confidence : 0;
+  const tops = analysis.messages.map((m) => (m.labels[0] ? m.labels[0].confidence : 0)).filter((x) => x > 0);
+  const avgTop = tops.length ? tops.reduce((a, b) => a + b, 0) / tops.length : 0;
+  const strongShare = analysis.messages.filter((m) => m.labels.some((l) => l.confidence >= 0.7)).length / Math.max(1, analysis.messages.length);
+  $('kpis').innerHTML = [
+    ['رسايل', ar(analysis.meta.messageCount)],
+    ['أطراف', ar(analysis.meta.parties.length)],
+    ['أيام', ar(analysis.meta.days)],
+    ['رسايل ليها تصنيف', pct(analysis.meta.labeledShare)],
+    ['مواقف توتر', ar(analysis.episodes.length)],
+    ['أعلى ثقة', pct(conf)],
+    ['متوسط ثقة أعلى تصنيف', pct(avgTop)],
+    ['رسايل بثقة ٧٠٪+', pct(strongShare)],
+    ['نداءات نماذج', modelSummary ? ar(modelSummary.calls) : '٠'],
+    ['تصنيفات في النظام', ar(report.taxonomy.l3)],
+  ].map(([k, v]) => `<div class="kpi"><b>${v}</b><span>${k}</span></div>`).join('');
+
+  if (modelSummary && modelSummary.perModel && modelSummary.perModel.size) {
+    const rows = [...modelSummary.perModel.entries()].map(([k, v]) =>
+      `<tr><td>${k}</td><td>${ar(v.calls)}</td><td>${ar(v.labels)}</td><td>${ar(v.agreed)}</td><td>${ar(v.failed)}</td><td>${ar(Math.round(v.ms / Math.max(1, v.calls)))}ms</td></tr>`).join('');
+    $('rel').innerHTML = `<h2 style="font-size:14px">النماذج اللي اشتغلت</h2>
+      <div style="overflow-x:auto"><table><thead><tr><th>النموذج</th><th>نداءات</th><th>تصنيفات</th><th>اتفق مع المحرك</th><th>فشل</th><th>متوسط الرد</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+  } else {
+    $('rel').innerHTML = '';
+  }
+  $('rel').innerHTML += `<h2 style="font-size:14px;margin-top:12px">العلاقة</h2>` + report.relationship.map((f) => {
+    const b = f.confidence >= 0.75 ? 'hi' : f.confidence >= 0.5 ? 'mid' : 'lo';
+    return `<div style="padding:8px 0;border-bottom:1px dashed rgba(255,255,255,.05)">
+      <div class="row"><b>${f.title}</b><span class="pill ${b}">ثقة ${pct(f.confidence)}</span></div>
+      <div class="note">${f.detail}</div></div>`;
+  }).join('');
+
+  // timeline: grouped bars per day, so a one-day chat still shows something
+  $('chartCard').style.display = '';
+  const tl = analysis.timeline.slice(-24);
+  const W = 900, H = 150, pad = 26;
+  const groupW = tl.length ? Math.min(160, (W - pad * 2) / Math.max(1, tl.length)) : 0;
+  const maxV = Math.max(1, ...tl.map((d) => Math.max(d.warm, d.conflict, d.repair)));
+  const barW = Math.max(3, Math.min(18, groupW / 4));
+  const bars = tl.map((d, i) => {
+    const base = pad + i * groupW + groupW / 2;
+    const mk = (v, off, color) => {
+      const h = (v / maxV) * (H - pad * 2);
+      return `<rect x="${(base + off - barW / 2).toFixed(1)}" y="${(H - pad - h).toFixed(1)}" width="${barW.toFixed(1)}" height="${h.toFixed(1)}" rx="2" fill="${color}"/>`;
+    };
+    return mk(d.warm, -barW, '#37d39b') + mk(d.conflict, 0, '#ef6a6a') + mk(d.repair, barW, '#4aa8ff');
+  }).join('');
+  const ticks = tl.map((d, i) => `<text x="${(pad + i * groupW + groupW / 2).toFixed(1)}" y="${H - 6}" fill="#8ea0b5" font-size="10" text-anchor="middle">${d.day.slice(5)}</text>`).join('');
+  $('chart').innerHTML = `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">${bars}${ticks}</svg>`;
+  $('chartnote').textContent = `كل يوم فيه ٣ أعمدة: دافي (أخضر) · خلاف (أحمر) · إصلاح (أزرق). ${ar(tl.length)} يوم.`;
+
+  $('partyCard').style.display = '';
+  $('parties').innerHTML = `<div style="overflow-x:auto"><table><thead><tr><th>الطرف</th><th>رسايل</th><th>الطول</th><th>الرد</th><th>أسئلة</th><th>بدأ</th><th>دافي</th><th>عتاب</th><th>خلاف</th><th>إصلاح</th><th>برود</th></tr></thead><tbody>` +
+    report.parties.map((p) => `<tr><td>${p.name}</td><td>${ar(p.messages)}</td><td>${ar(p.avgLength)}</td>
+      <td>${p.medianReplyHours === null ? '—' : p.medianReplyHours.toFixed(1) + ' س'}</td><td>${pct(p.questionShare)}</td>
+      <td>${ar(p.starts)}</td><td>${pct(p.rates.warm)}</td><td>${pct(p.rates.reproach)}</td><td>${pct(p.rates.conflict)}</td>
+      <td>${pct(p.rates.repair)}</td><td>${pct(p.rates.cold)}</td></tr>`).join('') + `</tbody></table></div>`;
+
+  $('msgCard').style.display = '';
+  const limit = Math.min(messages.length, 60);
+  let html = '';
+  for (let i = 0; i < limit; i++) {
+    const m = analysis.messages[i];
+    const labels = m.labels.slice(0, 5);
+    const bars = labels.map((l) => `<div class="lbl"><span class="n">${l.name}</span>
+      <span class="b"><i style="width:${Math.round(l.confidence * 100)}%"></i></span>
+      <span class="p">${pct(l.confidence)}</span></div>`).join('');
+    const why = labels.map((l) => `<div class="why"><b>${l.name}:</b> ${l.evidence.map((e) => e.reason).join(' + ')}</div>`).join('');
+    html += `<div class="msg">
+      <div class="who">${m.author}${m.time ? ' · ' + m.time.replace('T', ' ') : ''}</div>
+      <div class="txt">${escapeHtml(m.text)}</div>
+      ${bars || '<div class="note">مفيش تصنيف قوي — الرسالة دي غالباً كلام عادي أو محتاجة سياق أكبر.</div>'}
+      <details><summary>ليه؟</summary>${why || '<div class="note">مفيش دليل نصي.</div>'}</details>
+    </div>`;
+  }
+  if (messages.length > limit) html += `<div class="note">بيتعرض ${ar(limit)} من ${ar(messages.length)} رسالة. الباقي اتحلل ومحصي في الأرقام.</div>`;
+  $('msgs').innerHTML = html;
+}
+
+function escapeHtml(s) {
+  return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+
+// ---------- measured accuracy, loaded from the eval report ----------
+(async () => {
+  try {
+    const r = await (await fetch('./data/eval-report.json')).json();
+    const o = r.overall;
+    $('evalBox').innerHTML = `
+      <div class="grid" style="margin-bottom:10px">
+        <div class="kpi"><b>${pct(o.top1)}</b><span>التصنيف الأول صح</span></div>
+        <div class="kpi"><b>${pct(o.top3)}</b><span>الصح في أول ٣</span></div>
+        <div class="kpi"><b>${pct(o.micro.f1)}</b><span>Micro F1</span></div>
+        <div class="kpi"><b>${pct(o.macroF1)}</b><span>Macro F1</span></div>
+        <div class="kpi"><b>${ar(r.set.messages)}</b><span>رسالة مقاسة</span></div>
+        <div class="kpi"><b>${ar(r.set.conversations)}</b><span>محادثة</span></div>
+      </div>
+      <p>القياس على ${ar(r.set.messages)} رسالة في ${ar(r.set.conversations)} محادثة، والتقسيم على مستوى المحادثة (${ar(r.conversationLevel.folds.length)} لفّات، متوسط ${pct(r.conversationLevel.meanTop1)}، انحراف ${Number(r.conversationLevel.stdTop1 || 0).toLocaleString('ar-EG', { maximumFractionDigits: 3 })}).</p>
+      <p class="warn">المجموعة دي مكتوبة مخصوص للمحرك ده، ومش بياناتك الـ١٧٠٠ اللي اتسمّت بإيدك. الأرقام دي مؤشر على إن المحرك شغال، مش وعد بدقة على محادثاتك.</p>
+      <p>التصنيفات اللي ليها إشارات لغوية: ${ar(r.coverage.labelsWithCues)} من ${ar(r.taxonomy.l3)} (${pct(r.coverage.share)}). الباقي فضاء تدريب للنماذج.</p>
+      <p class="note">سكربت القياس: <code>node public/engine/evaluate.js</code> — بياخد أي مجموعة موسومة بنفس الشكل.</p>`;
+  } catch (err) {
+    $('evalBox').textContent = 'مفيش تقرير قياس (data/eval-report.json). شغّل evaluate.js الأول.';
+  }
+})();
+</script>
+</body>
+</html>

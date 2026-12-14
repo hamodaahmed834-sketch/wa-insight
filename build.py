@@ -1,0 +1,152 @@
+#!/usr/bin/env python3
+"""Build the offline single-file page: dist/wa-insight.html
+
+The engine modules are plain ES modules. This script concatenates them into one
+script with a tiny module registry, then inlines the page and its CSS so the
+result opens from a file:// path with no server and no network.
+"""
+import io
+import os
+import re
+import sys
+
+ROOT = os.path.dirname(os.path.abspath(__file__))
+ENGINE = os.path.join(ROOT, 'engine')
+APP = os.path.join(ROOT, 'app')
+DIST = os.path.join(ROOT, 'dist')
+
+ORDER = [
+    'taxonomy/emotions', 'taxonomy/conflict', 'taxonomy/relations', 'taxonomy/interaction',
+    'taxonomy/sensitive', 'taxonomy/composites', 'taxonomy/index',
+    'normalize', 'lexicon', 'classify', 'confidence', 'context', 'conversation',
+    'parties', 'relationship', 'intent', 'topics', 'tone', 'problem', 'summary',
+    'insight', 'parse',
+]
+
+IMPORT_RE = re.compile(r"^import\s+\{([^}]*)\}\s+from\s+'([^']+)';?\s*$", re.M)
+EXPORT_FROM = re.compile(r"^export\s+\{([^}]*)\}\s+from\s+'([^']+)';?\s*$", re.M)
+EXPORT_LIST = re.compile(r"^export\s+\{([^}]*)\};?\s*$", re.M)
+EXPORT_DECL = re.compile(r"^export\s+(const|let|var|function|class|async function)\s+", re.M)
+
+
+def source_path(name):
+    if name == 'parse':
+        return os.path.join(ROOT, 'parse.js')
+    return os.path.join(ENGINE, name + '.js')
+
+
+def key_of(spec, cur):
+    if spec.startswith('.'):
+        spec = os.path.normpath(os.path.join(os.path.dirname(cur), spec))
+    return spec[:-3] if spec.endswith('.js') else spec
+
+
+def destructure(items):
+    parts, locals_ = [], []
+    for it in items:
+        if ' as ' in it:
+            a, b = [t.strip() for t in it.split(' as ')]
+            parts.append(f'{a}: {b}')
+            locals_.append(b)
+        else:
+            parts.append(it)
+            locals_.append(it)
+    return parts, locals_
+
+
+def build():
+    out = []
+    for cur in ORDER:
+        src = io.open(source_path(cur), encoding='utf-8').read()
+        exported, declared = [], set()
+
+        def imp(m):
+            parts, locals_ = destructure([x.strip() for x in m.group(1).split(',') if x.strip()])
+            declared.update(locals_)
+            return f"const {{ {', '.join(parts)} }} = __req('{key_of(m.group(2), cur)}');"
+
+        src = IMPORT_RE.sub(imp, src)
+
+        def efrom(m):
+            items = [x.strip() for x in m.group(1).split(',') if x.strip()]
+            for it in items:
+                if ' as ' in it:
+                    local, name = [t.strip() for t in it.split(' as ')]
+                else:
+                    local = name = it
+                exported.append((local, name))
+            fresh = [it for it in items if it.split(' as ')[-1].strip() not in declared]
+            if not fresh:
+                return ''
+            parts, locals_ = destructure(fresh)
+            declared.update(locals_)
+            return f"const {{ {', '.join(parts)} }} = __req('{key_of(m.group(2), cur)}');"
+
+        src = EXPORT_FROM.sub(efrom, src)
+
+        def decl(m):
+            nm = re.match(r"([A-Za-z_$][\w$]*)", src[m.end():])
+            if nm:
+                exported.append((nm.group(1), nm.group(1)))
+            return f"{m.group(1)} "
+
+        src = EXPORT_DECL.sub(decl, src)
+
+        def elist(m):
+            for it in m.group(1).split(','):
+                it = it.strip()
+                if not it:
+                    continue
+                if ' as ' in it:
+                    local, name = [t.strip() for t in it.split(' as ')]
+                else:
+                    local = name = it
+                exported.append((local, name))
+            return ''
+
+        src = EXPORT_LIST.sub(elist, src)
+
+        pairs = []
+        for local, name in exported:
+            if all(p[1] != name for p in pairs):
+                pairs.append((local, name))
+        ret = ', '.join(name if local == name else f'{name}: {local}' for local, name in pairs)
+        out.append(f"__def('{cur}', (__req) => {{\n{src}\nreturn {{ {ret} }};\n}});\n")
+
+    header = """const __mods = {};
+const __cache = {};
+function __def(id, factory) { __mods[id] = factory; }
+function __req(id) {
+  if (__cache[id]) return __cache[id];
+  if (!__mods[id]) throw new Error('missing module ' + id);
+  __cache[id] = __mods[id](__req);
+  return __cache[id];
+}
+"""
+    footer = """
+const INSIGHT = __req('insight');
+const TEXT = __req('parse');
+"""
+    bundle = header + '\n'.join(out) + footer
+
+    page = io.open(os.path.join(APP, 'index.html'), encoding='utf-8').read()
+    m = re.search(r'<script type="module">(.*?)</script>', page, re.S)
+    if not m:
+        sys.exit('app/index.html has no module script')
+    script = m.group(1)
+    script = script.replace("""import { analyzeChat } from './insight.js';
+import { parseWhatsApp } from './parse.js';""",
+"""const { analyzeChat } = INSIGHT;
+const { parseWhatsApp } = TEXT;""")
+    if 'const { analyzeChat } = INSIGHT;' not in script:
+        sys.exit('could not rewrite the page imports')
+
+    html = page.replace(m.group(0), '<script>\n' + bundle + '\n' + script + '\n</script>')
+    os.makedirs(DIST, exist_ok=True)
+    out_path = os.path.join(DIST, 'wa-insight.html')
+    io.open(out_path, 'w', encoding='utf-8').write(html)
+    print('built', out_path, os.path.getsize(out_path), 'bytes')
+
+
+if __name__ == '__main__':
+    build()

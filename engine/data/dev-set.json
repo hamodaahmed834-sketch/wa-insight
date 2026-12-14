@@ -1,0 +1,118 @@
+{
+  "version": 1,
+  "authored": "2026-12-14",
+  "note": "Dev set written for this engine. Each message carries the labels a careful Egyptian reader would give it. It is NOT the user's 1,700 hand labels; numbers on this set are indicative and are reported as such. Splits are by conversation, never by message.",
+  "conversations": [
+    {
+      "id": "c1-reproach-repair",
+      "topic": "عتاب ثم اعتذار",
+      "messages": [
+        { "author": "أحمد", "text": "صباح الخير، وحشتني والله", "time": "2026-12-10T09:00:00", "labels": ["initiative.start.morning", "longing.missing.miss-you"] },
+        { "author": "سارة", "text": "صباح النور، اخبارك", "time": "2026-12-10T11:30:00", "labels": ["warmth.care.how-are-you"] },
+        { "author": "أحمد", "text": "انا مستني من امبارح ومفيش رد", "time": "2026-12-10T11:35:00", "labels": ["reproach.waiting.long-wait", "reproach.waiting.no-reply"], "tags": ["context"] },
+        { "author": "سارة", "text": "معلش كنت مشغولة", "time": "2026-12-10T11:40:00", "labels": ["coldness.delay.busy-excuse", "support.comfort.soothing"] },
+        { "author": "أحمد", "text": "كل مرة نفس الحكاية", "time": "2026-12-10T11:42:00", "labels": ["reproach.repetition.same-story", "reproach.repetition.every-time"] },
+        { "author": "سارة", "text": "انا اسفة والله مكنش قصدي ازعلك", "time": "2026-12-10T11:45:00", "labels": ["repair.apology.sorry", "repair.apology.didnt-mean", "repair.apology.deep-apology"] },
+        { "author": "أحمد", "text": "كلامك وجعني بجد", "time": "2026-12-10T11:47:00", "labels": ["reproach.direct.you-hurt-me"] },
+        { "author": "سارة", "text": "حقك عليا، خلينا نتصالح", "time": "2026-12-10T11:50:00", "labels": ["repair.apology.my-fault", "repair.reconcile.lets-make-up"] },
+        { "author": "أحمد", "text": "ماشي سامحتك", "time": "2026-12-10T11:55:00", "labels": ["repair.forgiveness.i-forgive", "repair.forgiveness.accepted"] },
+        { "author": "سارة", "text": "تسلملي والله", "time": "2026-12-10T11:57:00", "labels": ["warmth.appreciation.thanks", "warmth.affection.sweet-talk"] }
+      ]
+    },
+    {
+      "id": "c2-sarcasm",
+      "topic": "سخرية وتريقة",
+      "messages": [
+        { "author": "محمود", "text": "طبعا انت صح زي كل مرة", "time": "2026-12-11T14:00:00", "labels": ["humor.sarcasm.irony"], "tags": ["sarcasm"] },
+        { "author": "كريم", "text": "هههههه لا بجد انا صح", "time": "2026-12-11T14:02:00", "labels": ["humor.playful.laughing", "humor.playful.teasing-light"] },
+        { "author": "محمود", "text": "شكرا على كرمك يا باشا", "time": "2026-12-11T14:05:00", "labels": ["humor.sarcasm.sarcastic-thanks"], "tags": ["sarcasm"] },
+        { "author": "كريم", "text": "بتهزر عليا ولا ايه", "time": "2026-12-11T14:07:00", "labels": ["humor.playful.teasing-light", "humor.mock.call-out"] },
+        { "author": "محمود", "text": "انا ميت من الضحك", "time": "2026-12-11T14:10:00", "labels": ["humor.playful.laughing"] },
+        { "author": "كريم", "text": "انت فيلم كوميدي بجد", "time": "2026-12-11T14:12:00", "labels": ["humor.playful.teasing-light", "warmth.appreciation.praise"] },
+        { "author": "محمود", "text": "ده كتير عليا", "time": "2026-12-11T14:15:00", "labels": ["humor.playful.exaggeration"] },
+        { "author": "كريم", "text": "لا بجد انت بتضحكني من قلبي", "time": "2026-12-11T14:18:00", "labels": ["humor.playful.laughing", "warmth.affection.sweet-talk"] }
+      ]
+    },
+    {
+      "id": "c3-flirt",
+      "topic": "مغازلة وتلميح",
+      "messages": [
+        { "author": "عمر", "text": "انتي حلوة النهاردة", "time": "2026-12-11T20:00:00", "labels": ["flirt.direct.compliment-looks"] },
+        { "author": "منة", "text": "شكرا يا عمر", "time": "2026-12-11T20:05:00", "labels": ["flirt.receive.shy", "warmth.appreciation.thanks"] },
+        { "author": "عمر", "text": "نفسي نتقابل لوحدنا", "time": "2026-12-11T20:07:00", "labels": ["flirt.hint.hinting-meet", "flirt.hint.double-meaning"], "tags": ["ambiguity"] },
+        { "author": "منة", "text": "مش دلوقتي", "time": "2026-12-11T20:10:00", "labels": ["refusal.direct-no.not-now"] },
+        { "author": "عمر", "text": "ماشي زي ما تحبي", "time": "2026-12-11T20:12:00", "labels": ["refusal.evade.vague", "coldness.short.dry-ok"] },
+        { "author": "منة", "text": "انت زعلان مني؟", "time": "2026-12-11T20:15:00", "labels": ["longing.reassurance.needing-confirmation"] },
+        { "author": "عمر", "text": "مش زعلان بس كنت مستني رد أحسن", "time": "2026-12-11T20:18:00", "labels": ["contradiction.negation.not-angry", "reproach.direct.complaint"], "tags": ["negation"] },
+        { "author": "منة", "text": "انت غالي عليا متزعلش", "time": "2026-12-11T20:20:00", "labels": ["support.comfort.soothing", "warmth.affection.sweet-talk"] }
+      ]
+    },
+    {
+      "id": "c4-logistics",
+      "topic": "تنسيق عملي",
+      "messages": [
+        { "author": "هدى", "text": "نتقابل الساعة سبعة في المول؟", "time": "2026-12-12T12:00:00", "labels": ["logistics.time.set-time", "logistics.place.suggest-place"] },
+        { "author": "طارق", "text": "تمام، بس خلينا نخليها تمانية", "time": "2026-12-12T12:05:00", "labels": ["logistics.time.change-time", "logistics.confirm.ok-confirm"] },
+        { "author": "هدى", "text": "ماشي تمانية", "time": "2026-12-12T12:07:00", "labels": ["logistics.time.confirm-time", "logistics.confirm.ok-confirm"] },
+        { "author": "طارق", "text": "ابعتلي اللوكيشن بالظبط", "time": "2026-12-12T12:10:00", "labels": ["logistics.place.directions", "logistics.info.ask-info"] },
+        { "author": "هدى", "text": "هبعتهالك حالا", "time": "2026-12-12T12:12:00", "labels": ["logistics.info.link-share"] },
+        { "author": "طارق", "text": "انا في الطريق", "time": "2026-12-12T19:30:00", "labels": ["logistics.confirm.on-my-way"] },
+        { "author": "هدى", "text": "وصلت", "time": "2026-12-12T19:50:00", "labels": ["logistics.confirm.arrived"] },
+        { "author": "طارق", "text": "معلش هتأخر ربع ساعة", "time": "2026-12-12T20:00:00", "labels": ["logistics.cancel.postpone", "repair.apology.sorry"] },
+        { "author": "هدى", "text": "مفيش مشكلة استناك", "time": "2026-12-12T20:02:00", "labels": ["contradiction.negation.no-problem", "request.time-request.wait-for-me"] }
+      ]
+    },
+    {
+      "id": "c5-coldness",
+      "topic": "برود وانقطاع",
+      "messages": [
+        { "author": "سلمى", "text": "ازيك يا حبيبي وحشتني", "time": "2026-12-09T10:00:00", "labels": ["initiative.start.greeting-start", "longing.missing.miss-you"] },
+        { "author": "يوسف", "text": "تمام", "time": "2026-12-09T18:00:00", "labels": ["coldness.short.one-word", "coldness.short.dry-ok"], "tags": ["context"] },
+        { "author": "سلمى", "text": "انت فيك حاجة؟", "time": "2026-12-09T18:05:00", "labels": ["emotion.fear.worry", "longing.reassurance.needing-confirmation"] },
+        { "author": "يوسف", "text": "مشغول", "time": "2026-12-09T18:30:00", "labels": ["coldness.delay.busy-excuse", "coldness.short.one-word"] },
+        { "author": "سلمى", "text": "بقالي ساعة بستنى رد", "time": "2026-12-09T19:30:00", "labels": ["reproach.waiting.long-wait"], "tags": ["context"] },
+        { "author": "سلمى", "text": "مش عارفة ليه بتتجاهلني", "time": "2026-12-10T09:00:00", "labels": ["reproach.waiting.ignored", "reproach.direct.demand-explanation"] },
+        { "author": "يوسف", "text": "مبقتش عارف اقول ايه", "time": "2026-12-10T15:00:00", "labels": ["coldness.withdraw.distance"] },
+        { "author": "سلمى", "text": "انا هبعد خلاص", "time": "2026-12-10T15:10:00", "labels": ["boundaries.self-respect.walk-away", "coldness.withdraw.ready-to-leave"] }
+      ]
+    },
+    {
+      "id": "c6-franco-emoji",
+      "topic": "فرانكو وإيموجي",
+      "messages": [
+        { "author": "نور", "text": "7abiby enta feen", "time": "2026-12-12T22:00:00", "labels": ["texting.franco.franco-word", "longing.missing.miss-you"], "tags": ["franco"] },
+        { "author": "زياد", "text": "ana hna ya 2mr 😂", "time": "2026-12-12T22:05:00", "labels": ["texting.franco.franco-word", "humor.playful.laughing", "warmth.affection.sweet-talk"], "tags": ["franco", "emoji"] },
+        { "author": "نور", "text": "❤️❤️", "time": "2026-12-12T22:06:00", "labels": ["texting.emoji.emoji-only", "warmth.affection.sweet-talk"], "tags": ["emoji"] },
+        { "author": "زياد", "text": "hahahahah enty bethezar", "time": "2026-12-12T22:08:00", "labels": ["texting.franco.franco-word", "humor.playful.teasing-light"], "tags": ["franco"] },
+        { "author": "نور", "text": "لأ بجد 😅", "time": "2026-12-12T22:10:00", "labels": ["emotion.fear.embarrassment"], "tags": ["emoji"] },
+        { "author": "زياد", "text": "طيب انا اسف 🙏", "time": "2026-12-12T22:12:00", "labels": ["repair.apology.sorry"], "tags": ["emoji"] }
+      ]
+    },
+    {
+      "id": "c7-negation",
+      "topic": "نفي وتناقض",
+      "messages": [
+        { "author": "ريم", "text": "انت زعلان مني؟", "time": "2026-12-13T13:00:00", "labels": ["longing.reassurance.needing-confirmation"] },
+        { "author": "خالد", "text": "مش زعلان", "time": "2026-12-13T13:05:00", "labels": ["contradiction.negation.not-angry"], "tags": ["negation"] },
+        { "author": "ريم", "text": "مش حاسة إنك كويس", "time": "2026-12-13T13:07:00", "labels": ["trust.suspicion.hidden-something", "support.comfort.empathy"], "tags": ["negation"] },
+        { "author": "خالد", "text": "مش فارق معايا خلاص", "time": "2026-12-13T13:10:00", "labels": ["contradiction.negation.dont-care", "coldness.withdraw.no-interest"], "tags": ["negation"] },
+        { "author": "ريم", "text": "ازاي تقول كده", "time": "2026-12-13T13:12:00", "labels": ["contradiction.rhetorical.how-could-you", "reproach.direct.why-did-you"] },
+        { "author": "خالد", "text": "قلت هبعتلك الملف ومحصلش، معلش", "time": "2026-12-13T13:20:00", "labels": ["contradiction.say-do-gap.promised-not-done", "repair.apology.sorry"] },
+        { "author": "ريم", "text": "انا مش عايزة أعرف", "time": "2026-12-13T13:22:00", "labels": ["conflict.cutoff.stop-talking", "contradiction.negation.dont-care"], "tags": ["negation"] }
+      ]
+    },
+    {
+      "id": "c8-support",
+      "topic": "دعم ومواساة",
+      "messages": [
+        { "author": "مصطفى", "text": "النهاردة كان يوم صعب جدا", "time": "2026-12-13T21:00:00", "labels": ["reproach.venting.hard-day"] },
+        { "author": "دينا", "text": "انا فاهمة، خد نفسك", "time": "2026-12-13T21:02:00", "labels": ["support.comfort.empathy", "support.comfort.soothing"] },
+        { "author": "مصطفى", "text": "حاسس اني مش قادر أكمل", "time": "2026-12-13T21:05:00", "labels": ["reproach.venting.overloaded", "emotion.sadness.hopelessness"] },
+        { "author": "دينا", "text": "لا انت هتقدر، انا شفتك بتعدي أصعب من كده", "time": "2026-12-13T21:07:00", "labels": ["support.encourage.confidence-boost", "support.advice.experience"] },
+        { "author": "مصطفى", "text": "شكرا انك سمعتني", "time": "2026-12-13T21:10:00", "labels": ["warmth.appreciation.thanks", "support.comfort.empathy"] },
+        { "author": "دينا", "text": "لو محتاج حاجة انا موجودة", "time": "2026-12-13T21:12:00", "labels": ["support.help.offer-help", "support.comfort.presence"] },
+        { "author": "مصطفى", "text": "ربنا يخليكي", "time": "2026-12-13T21:15:00", "labels": ["warmth.affection.blessing"] }
+      ]
+    }
+  ]
+}

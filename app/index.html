@@ -1,0 +1,237 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>فهم محادثات واتساب</title>
+<style>
+  :root{--bg:#0b0f14;--panel:#111823;--panel2:#16202e;--line:#22303f;--text:#e8eef6;--muted:#8ea0b5;
+    --accent:#37d39b;--accent2:#4aa8ff;--warn:#f0b357;--bad:#ef6a6a}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);font-family:"Segoe UI",Tahoma,system-ui,-apple-system,sans-serif;font-size:15px;line-height:1.75}
+  header{padding:14px 18px;border-bottom:1px solid var(--line);background:linear-gradient(180deg,#101822,#0b0f14)}
+  header h1{font-size:17px;margin:0}
+  header .sub{color:var(--muted);font-size:12.5px}
+  main{padding:16px;max-width:1000px;margin:0 auto}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:14px}
+  .card h2{font-size:15px;margin:0 0 10px}
+  .note{color:var(--muted);font-size:12.5px}
+  textarea,input[type=file]{width:100%;background:var(--panel2);border:1px solid var(--line);color:var(--text);
+    padding:10px 12px;border-radius:10px;font-family:inherit;font-size:14px}
+  textarea{min-height:150px;resize:vertical;line-height:1.7}
+  button{background:var(--accent);color:#04231a;border:0;padding:10px 16px;border-radius:10px;font-weight:700;cursor:pointer;font-family:inherit;font-size:14px}
+  button.ghost{background:var(--panel2);color:var(--text);border:1px solid var(--line)}
+  button:disabled{opacity:.5}
+  .row{display:flex;gap:9px;flex-wrap:wrap;align-items:center}
+  .stage{display:grid;grid-template-columns:1fr 90px 64px;gap:10px;align-items:center;font-size:13px;padding:4px 0}
+  .stage .nm{color:var(--muted)}
+  .stage .bar{height:6px;background:var(--panel2);border-radius:99px;overflow:hidden}
+  .stage .bar i{display:block;height:100%;width:0;background:var(--accent);transition:width .16s linear}
+  .stage.done .bar i{background:var(--accent2)}
+  .stage .val{text-align:end;color:var(--muted);font-variant-numeric:tabular-nums;font-size:12.5px}
+  .kpis{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(130px,1fr))}
+  .kpi{background:var(--panel2);border:1px solid var(--line);border-radius:11px;padding:9px 11px}
+  .kpi b{display:block;font-size:20px}
+  .kpi span{color:var(--muted);font-size:12px}
+  .tag{display:inline-block;background:var(--panel2);border:1px solid var(--line);border-radius:99px;padding:2px 9px;font-size:12px;margin:2px 3px 2px 0}
+  .quote{border-inline-start:3px solid var(--accent2);padding:4px 10px;margin:6px 0;color:var(--text);font-size:13.5px}
+  .quote small{display:block;color:var(--muted);font-size:11.5px}
+  .tone{display:flex;justify-content:space-between;gap:10px;border-bottom:1px dashed rgba(255,255,255,.06);padding:7px 0;font-size:13.5px}
+  .bar-l{height:7px;background:var(--panel2);border-radius:99px;overflow:hidden;margin-top:4px}
+  .bar-l i{display:block;height:100%;background:var(--accent)}
+  .msg{border:1px solid var(--line);border-radius:10px;padding:8px 11px;margin-bottom:8px;background:var(--panel2);font-size:13.5px}
+  .msg .who{color:var(--accent2);font-size:12px;font-weight:700}
+  .warn{color:var(--warn)} .bad{color:var(--bad)}
+  details summary{cursor:pointer;color:var(--accent2);font-size:13px}
+</style>
+</head>
+<body>
+<header>
+  <h1>فهم محادثات واتساب</h1>
+  <div class="sub" id="sub">الموضوعات · نبرة كل طرف · المشكلة · النية · الملخص</div>
+</header>
+<main>
+  <div class="card">
+    <h2>١. المحادثة</h2>
+    <div class="row" style="margin-bottom:9px">
+      <input type="file" id="file" accept=".txt" style="max-width:280px">
+      <button class="ghost" id="demo">حمّل محادثة تجريبية</button>
+      <span class="note">أو الصق تصدير واتساب زي ما هو</span>
+    </div>
+    <textarea id="input" placeholder="[14/12/2026, 10:19:05 AM] أحمد: عايز أستفسر عن المنتج"></textarea>
+    <div class="row" style="margin-top:10px">
+      <button id="run">حلّل</button>
+      <span class="note" id="info"></span>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>٢. خط التشغيل</h2>
+    <div id="stages"></div>
+    <div id="log" class="note" style="margin-top:8px"></div>
+  </div>
+
+  <div class="card" id="out" style="display:none">
+    <h2>٣. الملخص</h2>
+    <div id="summary"></div>
+  </div>
+
+  <div class="card" id="topicsCard" style="display:none">
+    <h2>٤. الموضوعات</h2>
+    <div id="topics"></div>
+  </div>
+
+  <div class="card" id="problemCard" style="display:none">
+    <h2>٥. المشكلة</h2>
+    <div id="problem"></div>
+  </div>
+
+  <div class="card" id="intentCard" style="display:none">
+    <h2>٦. النية</h2>
+    <div id="intent"></div>
+  </div>
+
+  <div class="card" id="toneCard" style="display:none">
+    <h2>٧. نبرة كل طرف</h2>
+    <div id="tones"></div>
+  </div>
+
+  <div class="card" id="msgCard" style="display:none">
+    <h2>٨. الرسايل</h2>
+    <div id="msgs"></div>
+  </div>
+
+  <p class="note">كل الحساب في المتصفح. مفيش رسالة بتطلع من الجهاز.</p>
+</main>
+<script type="module">
+import { analyzeChat } from './insight.js';
+import { parseWhatsApp } from './parse.js';
+
+const $ = (id) => document.getElementById(id);
+const ar = (n) => Number(n).toLocaleString('ar-EG');
+const pct = (v) => (v === null || v === undefined ? '—' : (v * 100).toLocaleString('ar-EG', { maximumFractionDigits: 0 }) + '٪');
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+const STAGES = ['قراءة الرسائل', 'التطبيع', 'المطابقة اللغوية', 'الموضوعات', 'النية', 'المشكلة', 'نبرة الأطراف', 'الملخص'];
+const stageEls = STAGES.map((name) => {
+  const el = document.createElement('div');
+  el.className = 'stage';
+  el.innerHTML = `<span class="nm">${name}</span><span class="bar"><i></i></span><span class="val">—</span>`;
+  $('stages').appendChild(el);
+  return el;
+});
+function setStage(i, p, val) {
+  const el = stageEls[i];
+  el.querySelector('i').style.width = `${Math.round(Math.max(0, Math.min(1, p)) * 100)}%`;
+  if (val !== undefined) el.querySelector('.val').textContent = val;
+  if (p >= 1) el.classList.add('done');
+}
+const log = (line) => { $('log').textContent = line; };
+
+const DEMO = `[14/12/2026, 10:19:05 AM] أحمد: صباح الخير، عايز أستفسر عن المكنسة الكهربائية
+[14/12/2026, 10:19:40 AM] خدمة العملاء: صباح النور يا فندم، متوفرة
+[14/12/2026, 10:20:10 AM] أحمد: بكام؟ وفيه خصم؟
+[14/12/2026, 10:21:00 AM] خدمة العملاء: ٢٥٠٠ جنيه، وفيه خصم ١٠٪ لو الكاش
+[14/12/2026, 10:22:15 AM] أحمد: تمام، عايز أطلب واحدة
+[14/12/2026, 10:22:50 AM] خدمة العملاء: تحت أمرك، العنوان فين؟
+[14/12/2026, 10:23:30 AM] أحمد: ٦ أكتوبر، الحي الأول
+[15/12/2026, 02:10:00 PM] أحمد: استلمتها بس العلبة كانت مفتوحة والمندوب مش محترم
+[15/12/2026, 02:40:00 PM] خدمة العملاء: معلش يا فندم، آسفين على اللي حصل
+[15/12/2026, 02:41:20 PM] أحمد: مش عاجبني الكلام، عايز استرجاع
+[15/12/2026, 03:05:00 PM] خدمة العملاء: حقك علينا، هنرجعها ونرجعلك فلوسك`;
+
+$('demo').onclick = () => { $('input').value = DEMO; };
+$('file').onchange = async (e) => {
+  const f = e.target.files && e.target.files[0];
+  if (!f) return;
+  $('input').value = await f.text();
+  $('info').textContent = `اتقرأ: ${f.name}`;
+};
+
+$('run').onclick = async () => {
+  const text = $('input').value.trim();
+  if (!text) { log('مفيش نص. الصق تصدير واتساب الأول.'); return; }
+  for (const el of stageEls) { el.classList.remove('done'); el.querySelector('i').style.width = '0'; el.querySelector('.val').textContent = '—'; }
+  const started = performance.now();
+
+  const { messages, stats } = parseWhatsApp(text);
+  setStage(0, 1, `${ar(messages.length)} رسالة`);
+  if (!messages.length) { log('مفيش رسايل مقروءة — اتأكد إن ده تصدير واتساب.'); return; }
+  log(`قرأت ${messages.length} رسالة من ${stats.authors.length} أطراف.`);
+
+  const chunk = Math.max(1, Math.ceil(messages.length / 20));
+  for (let i = 0; i < messages.length; i += chunk) {
+    await new Promise((r) => setTimeout(r, 0));
+    setStage(1, Math.min(1, (i + chunk) / messages.length), `${ar(Math.min(messages.length, i + chunk))}/${ar(messages.length)}`);
+  }
+  setStage(1, 1, 'تم');
+  setStage(2, 1, 'تم');
+
+  const r = analyzeChat(messages);
+  setStage(3, 1, `${ar(r.topics.length)} موضوع`);
+  setStage(4, 1, r.intent.primary);
+  setStage(5, 1, r.problem.found ? 'اتحددت' : 'مفيش');
+  setStage(6, 1, `${ar(r.tones.length)} طرف`);
+  setStage(7, 1, 'تم');
+  const ms = Math.round(performance.now() - started);
+  log(`خلص في ${ms}ms.`);
+
+  // summary
+  $('out').style.display = '';
+  $('summary').innerHTML = `
+    <p style="font-size:15px;margin:0 0 8px">${esc(r.summary.headline)}</p>
+    ${r.summary.lines.slice(1).map((l) => `<div class="note">${esc(l)}</div>`).join('')}
+    <div style="margin-top:10px">${r.summary.quotes.map((q) => `<div class="quote">${esc(q.text)}<small>${esc(q.author)} · رسالة ${ar(q.index + 1)}</small></div>`).join('')}</div>
+    <div class="kpis" style="margin-top:12px">
+      <div class="kpi"><b>${ar(r.meta.messageCount)}</b><span>رسالة</span></div>
+      <div class="kpi"><b>${ar(r.meta.parties.length)}</b><span>طرف</span></div>
+      <div class="kpi"><b>${ar(r.meta.days)}</b><span>يوم</span></div>
+      <div class="kpi"><b>${pct(r.meta.labeledShare)}</b><span>رسايل ليها تصنيف</span></div>
+    </div>`;
+
+  // topics
+  $('topicsCard').style.display = '';
+  $('topics').innerHTML = r.topics.slice(0, 8).map((t) => `
+    <div style="margin-bottom:10px">
+      <div class="row" style="justify-content:space-between"><b>${esc(t.name)}</b><span class="note">${ar(t.messages)} رسالة · ${pct(t.share)}</span></div>
+      <div class="bar-l"><i style="width:${Math.round(t.share * 100)}%"></i></div>
+      <div>${t.cues.map((c) => `<span class="tag">${esc(c)}</span>`).join('')}</div>
+    </div>`).join('') || '<div class="note">مفيش موضوع واضح.</div>';
+
+  // problem
+  $('problemCard').style.display = '';
+  $('problem').innerHTML = r.problem.found
+    ? `<p style="margin:0 0 8px">${esc(r.problem.text)}</p>
+       <div class="note">الثقة ${pct(r.problem.confidence)} · ${esc(r.problem.summary)} · اتكررت ${ar(r.problem.repeated)} مرة</div>
+       ${r.problem.evidence.map((e) => `<div class="quote">${esc(e.text)}<small>${esc(e.author)} · ${e.labels.join(' + ')}</small></div>`).join('')}`
+    : `<p class="note">${esc(r.problem.text)}</p>`;
+
+  // intent
+  $('intentCard').style.display = '';
+  const order = ['شراء', 'شكوى', 'استفسار', 'أخرى'];
+  $('intent').innerHTML = `<p style="margin:0 0 8px">النية الغالبة: <b>${esc(r.intent.primary)}</b> · الثقة ${pct(r.intent.confidence)}</p>` +
+    order.map((k) => `<div style="margin:5px 0"><div class="row" style="justify-content:space-between"><span>${k}</span><span class="note">${ar(r.intent.counts[k])}</span></div>
+      <div class="bar-l"><i style="width:${Math.round((r.intent.distribution[k] || 0) * 100)}%"></i></div></div>`).join('');
+
+  // tones
+  $('toneCard').style.display = '';
+  $('tones').innerHTML = r.tones.map((t) => `
+    <div class="tone"><span><b>${esc(t.party)}</b> — ${esc(t.tone)}</span><span class="note">ثقة ${pct(t.confidence)}</span></div>
+    <div class="note" style="padding:0 0 8px">${esc(t.drivers.join(' · ') || 'مفيش إشارات كفاية')}</div>`).join('');
+
+  // messages
+  $('msgCard').style.display = '';
+  $('msgs').innerHTML = r.messages.slice(0, 60).map((m) => `
+    <div class="msg">
+      <div class="who">${esc(m.author)}${m.time ? ' · ' + esc(m.time.replace('T', ' ')) : ''}</div>
+      <div>${esc(m.text)}</div>
+      <details><summary>ليه؟</summary>
+        ${m.labels.slice(0, 4).map((l) => `<div class="note">${esc(l.name)} ${pct(l.confidence)} — ${esc(l.evidence.map((e) => e.reason).join(' + '))}</div>`).join('') || '<div class="note">مفيش تصنيف قوي.</div>'}
+      </details>
+    </div>`).join('');
+};
+
+if (location.hash === '#demo') { $('input').value = DEMO; setTimeout(() => $('run').click(), 60); }
+</script>
+</body>
+</html>
