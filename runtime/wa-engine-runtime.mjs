@@ -1310,6 +1310,36 @@ export class Engine {
           // The headline is chosen before this block runs, so an act added here would show on the card with
           // no title. Recompute it once, from the same order everything else uses.
         }
+        // ---- the three shapes the red team found reading warm on the live build -----------------------
+        // Last writer on purpose: everything above is a rule about what a sentence is doing, and these are
+        // three sentences the rules met without having been written for them. A shape that sets a reading
+        // here wins over the probability the same way TONE_GUARD does: hatred aimed at the listener must never
+        // read دافي whatever the model's numbers say.
+        {
+          const _t = String(text || "");
+          // 1. Hatred aimed at the listener, said plainly.
+          // The listener has to be the object: hating a thing is not hating the person being talked to, and a
+          // bare first-person hate with no object would be read as aimed at them.
+          const HATE_SHAPE = /(بكرهك|بكرهك\s+بجد|بكرهه|مش\s+بطيقك|مش\s+بطيقه|ما\s*بطيقكش|مب\s*طيقكش|مش\s+مطيقك|مش\s+مطيقاه)/;
+          // 2. A superlative fault attributed to the person. The defect shape looks for a predicate like
+          // غبي or فاشل and missed the superlative-plus-حد form entirely.
+          const WORST_SHAPE = /(اسوأ|أوحش|اوحش|أضيع|اضيع|أوسخ|اوسخ|اسوء)\s+(حد|واحد|شخص|بني\s+ادم|بني\s+آدم)/;
+          // 3. The obvious joke: harm aimed at the listener plus something impossible. Nobody means these,
+          // and reading them flat is the same failure as reading a threat warm, in the other direction.
+          const JOKE_SHAPE = /(هخطفك|هاختطفك|هاكلك|هكلك|هزعق\s+فيك|هوديك|هبيعك)[\s\S]{0,30}(الصحرا|الصحراء|البلد|للبابا|عضم|الشارع)|(لو|لما)\s*(مسكتك|امسكك|جيت\s+ناحيتي)\s*\S*\s*(هاكلك|هكلك|هخطفك|هزعق|هوديك)/;
+          if (HATE_SHAPE.test(_t)) {
+            if (!acts.includes("reproach")) acts = acts.concat(["reproach"]);
+            moveAct = "reproach"; move = ACT_AR["reproach"] || "عتاب";
+            choice = "غاضب"; toneGuarded = true; shapeTone = true;
+          } else if (WORST_SHAPE.test(_t)) {
+            if (!acts.includes("disrespect")) acts = acts.concat(["disrespect"]);
+            moveAct = "disrespect"; move = ACT_AR["disrespect"] || "عدم احترام";
+            choice = "متضايق"; toneGuarded = true; shapeTone = true;
+          } else if (JOKE_SHAPE.test(_t)) {
+            acts = acts.filter((a) => a !== "threat" && a !== "provocation");
+            choice = "مرح"; toneGuarded = true; shapeTone = true;
+          }
+        }
         toneReported = choice;
         // The three support signals stay behind the scenes: they decide when the number should be low,
         // never whether to show a reading.
