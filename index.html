@@ -116,6 +116,21 @@
     <div id="trainFinal"></div>
   </section>
 
+  <section id="statusCard" class="card hidden" style="border:1px solid rgba(48,209,88,.35)">
+    <div class="row" style="justify-content:space-between;align-items:flex-start">
+      <div>
+        <h2 style="margin:0"><span style="color:var(--green)">✓</span> خلص التحليل والتدريب</h2>
+        <p class="note" id="statusLine" style="margin:6px 0 0"></p>
+      </div>
+      <span class="chip" id="statusClock"></span>
+    </div>
+  </section>
+
+  <section id="tickerCard" class="card">
+    <h2>بيتحرك — آخر الدورات</h2>
+    <div id="ticker" class="note">بيحمّل السجل…</div>
+  </section>
+
   <section id="savedCard" class="card">
     <h2>محادثاتي المحفوظة</h2>
     <p class="note">١٧ محادثة، ١١٠٬٧٧٠ رسالة. التحليل محسوب من رسايلك وقت البناء، والصفحة بتعرضه محرك محرك بالأرقام اللي طلعت منه. النص نفسه مش موجود في الموقع: اللي بيتنشر أرقام ومصفوفة ميزات مشفّرة بالهاش. لو فتحت النسخة المشفّرة بكلمة السر بتشوف الرسايل نفسها.</p>
@@ -5558,7 +5573,7 @@ async function bootBaked() {
     const label = `محادثة ${ar(Number(c.id.split('-')[1]))}`;
     activityStart(label);
     for (let i = 0; i < c.engines.length; i++) {
-      await new Promise((r) => setTimeout(r, 0));
+      await new Promise((r) => setTimeout(r, 70));
       activityUpdate({
         what: `تحليل ${ar(i + 1)} من ${ar(c.engines.length)} محرك`,
         pct: Math.round(((i + 1) / c.engines.length) * 100),
@@ -5577,6 +5592,33 @@ async function bootBaked() {
   }
   activityEnd('خلص تحليل ١٧ محادثة');
   await trainOnMatrix();
+  finishState();
+}
+
+function finishState() {
+  const total = BAKED.chats.reduce((n, c) => n + c.messages, 0);
+  $('statusCard').classList.remove('hidden');
+  $('statusLine').textContent = `اتحللت ${ar(BAKED.chats.length)} محادثة و${ar(total)} رسالة، واتدرب الموديل على ${ar(108636)} صف. الأرقام الأخيرة فوق لسه ظاهرة، والصفحة مش واقفة: الشريط تحت بيتبدّل بين آخر الدورات.`;
+  const stamp = () => { $('statusClock').textContent = 'خلص ' + new Date().toLocaleTimeString('ar-EG'); };
+  stamp();
+  setInterval(stamp, 1000);
+  startTicker();
+}
+
+function startTicker() {
+  const box = $('ticker');
+  const items = (window.__log || []).slice();
+  if (!items.length) { box.textContent = 'السجل لسه بيحمّل.'; return; }
+  let i = 0;
+  const show = () => {
+    const it = items[i % items.length];
+    box.innerHTML = `<b>${esc(it.title)}</b>
+      <div class="note" style="margin:6px 0">${esc(it.what).slice(0, 180)}…</div>
+      <div>${(it.numbers || []).slice(0, 6).map((n) => `<span class="tag">${esc(n)}</span>`).join('')}</div>`;
+    i++;
+  };
+  show();
+  setInterval(show, 5000);
 }
 
 function showBaked(id, quiet) {
@@ -5682,6 +5724,7 @@ async function loadLabelsAndLog() {
     const r = await fetch('./data/iterations.json');
     if (r.ok) {
       const log = await r.json();
+      window.__log = log.iterations;
       $('logRows').innerHTML = log.iterations.map((it) => `
         <div class="hit" style="border-inline-start:3px solid var(--tint)">
           <b>${esc(it.title)}</b> <span class="note">${esc(it.at || '')}</span>
