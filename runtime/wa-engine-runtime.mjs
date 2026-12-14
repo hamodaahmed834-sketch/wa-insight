@@ -1384,6 +1384,23 @@ export class Engine {
             choice = "متضايق"; toneGuarded = true; shapeTone = true;
           }
         }
+        // ---- an oath after praise must not turn the praise sad ----------------------------------------
+        // «والله» alone reads حزين (the model learned it from pleading and complaint), and a sentence like
+        // «عاش والله» or «مشكور والله» is sincere praise carrying an oath — the oath was deciding the whole
+        // reading. When the sentence has a praise marker and nothing negative in it, sadness is not a
+        // candidate: a real compliment read as grief is a card that says the opposite of the message.
+        // A sad sentence that carries an oath and a negative word («والله تعبت») is untouched.
+        {
+          const _r = String(text || "");
+          const PRAISE_ANY = /(?:^|[\s،.:؛!؟\n])(?:و|ف)?(?:(?:شكرا|متشكر|مشكور|تسلم|ربنا يخليك|ربنا يكرمك|ربنا يديم|الله ينور|الله عليك|برافو|عاش|بطل|تحفه|جامد|ذكي|شاطر|عبقري|نجم|عظيم|جميل|محترم|سندي|هندسه|يا هندسه))(?![\u0621-\u064A])/;
+          const NEG_ANY = /(?:^|[\s،.:؛!؟\n])(?:و|ف)?(?:(?:مش|ما|مفيش|بلاش|مت|مبت|مشكله|تعب|زعل|وجع|وحش|صعب|كره|زهق|طفش|خذلان|تطنيش|ضيع|خرب|بوظ|نسي|ساب|قصرت|معرفتش|مقدرتش))(?![\u0621-\u064A])|تعب|زعل|وجع|وحش|صعب|كره|زهق|طفش/;
+          if (choice === "حزين" && PRAISE_ANY.test(_r) && !NEG_ANY.test(_r)) { choice = "دافي"; toneGuarded = true; shapeTone = true; }
+          // A sincere thank-you that also closes the topic («شكرا خلاص») was headlined as a closing or as
+          // surrender, because those acts outrank thanks in the move order. A warm sentence with a thanks
+          // act keeps the thanks headline; a cold one («خلاص ماشي يا ... متشكرين») is untouched.
+          if ((move === "إقفال" || move === "استسلام") && (choice === "دافي" || choice === "مرح")
+              && (acts || []).includes("thanks")) { moveAct = "thanks"; move = ACT_AR["thanks"] || "شكر"; }
+        }
         toneReported = choice;
         // The three support signals stay behind the scenes: they decide when the number should be low,
         // never whether to show a reading.
