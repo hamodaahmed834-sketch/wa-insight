@@ -114,6 +114,7 @@
     <p class="note" id="trainNote">بيبدأ أول ما المحادثات تتفتح. مفيش زرار: الدورة، والخسارة، وF1 على رسايل مش في التدريب، كلها بتتحرك هنا.</p>
     <div id="trainRows"></div>
     <div id="trainFinal"></div>
+    <p style="margin-top:14px"><button class="ghost" id="trainReset">امسح التقدّم وابدأ من الأول</button></p>
   </section>
 
   <section id="statusCard" class="card hidden" style="border:1px solid rgba(48,209,88,.35)">
@@ -5620,6 +5621,60 @@ function showBaked(id, quiet) {
 }
 
 // training that runs itself on the hashed matrix of all 108,636 messages
+// ---- checkpoints: a refresh must continue, not restart
+const DB_NAME = 'wa-insight';
+const STORE = 'training';
+
+function openDb() {
+  return new Promise((resolve, reject) => {
+    const req = indexedDB.open(DB_NAME, 1);
+    req.onupgradeneeded = () => req.result.createObjectStore(STORE);
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+}
+async function readCheckpoint() {
+  try {
+    const db = await openDb();
+    return await new Promise((resolve) => {
+      const tx = db.transaction(STORE, 'readonly');
+      const rq = tx.objectStore(STORE).get('state');
+      rq.onsuccess = () => resolve(rq.result || null);
+      rq.onerror = () => resolve(null);
+    });
+  } catch (e) { return null; }
+}
+async function writeCheckpoint(state) {
+  try {
+    const db = await openDb();
+    await new Promise((resolve) => {
+      const tx = db.transaction(STORE, 'readwrite');
+      tx.objectStore(STORE).put(state, 'state');
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => resolve();
+    });
+  } catch (e) {}
+}
+async function clearCheckpoint() {
+  try {
+    const db = await openDb();
+    await new Promise((resolve) => {
+      const tx = db.transaction(STORE, 'readwrite');
+      tx.objectStore(STORE).delete('state');
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => resolve();
+    });
+  } catch (e) {}
+}
+
+$('trainReset').onclick = async () => {
+  await clearCheckpoint();
+  $('trainRows').innerHTML = '';
+  $('trainFinal').innerHTML = '';
+  $('statusCard').classList.add('hidden');
+  location.reload();
+};
+
 async function trainOnMatrix() {
   let m = null;
   try {
@@ -5643,9 +5698,40 @@ async function trainOnMatrix() {
   const weights = classWeights(trainRows);
   const card = $('trainCard');
   card.classList.remove('hidden');
-  $('trainNote').textContent = `${ar(parsed.length)} صف من ${ar(BAKED.chats.length)} محادثة (${ar(cut)} تدريب و${ar(parsed.length - cut)} اختبار) · التدريب بيشتغل دلوقتي في المتصفح على مصفوفة ميزات، مش على نص.`;
-  $('trainRows').innerHTML = '';
-  for (let e = 0; e < 6; e++) {
+  const EPOCHS = 6;
+  const ckpt = await readCheckpoint();
+  const sameRun = ckpt && ckpt.rows === parsed.length;
+
+  if (sameRun && ckpt.finished) {
+    // finished before this visit: show what it produced, do not retrain
+    $('trainNote').textContent = `${ar(parsed.length)} صف من ${ar(BAKED.chats.length)} محادثة · التدريب خلص قبل كده (${esc(ckpt.savedAt || '')}) والأرقام دي هي اللي طلعت.`;
+    $('trainRows').innerHTML = ckpt.history.map((h, i) => `<div class="stage done"><span class="nm">دورة ${ar(i + 1)}</span><span class="bar"><i style="width:100%"></i></span><span class="val">${h.loss.toFixed(3)}</span></div>
+      <div class="note" style="margin:-2px 0 8px">خسارة ${h.loss.toFixed(4)} · F1 تدريب ${pct(h.trainF1)} · F1 اختبار ${pct(h.testF1)}</div>`).join('');
+    const last = ckpt.history[ckpt.history.length - 1];
+    $('trainFinal').innerHTML = `<div class="grid" style="margin-top:8px">
+      <div class="kpi"><b>${pct(last.testF1)}</b><span>F1 على صفوف مش في التدريب</span></div>
+      <div class="kpi"><b>${pct(last.testP)}</b><span>Precision</span></div>
+      <div class="kpi"><b>${pct(last.testR)}</b><span>Recall</span></div>
+      <div class="kpi"><b>${ar(parsed.length)}</b><span>صف من رسايلك</span></div></div>`;
+    activityEnd('التدريب خلص قبل كده');
+    return;
+  }
+
+  let startEpoch = 0;
+  if (sameRun && ckpt.epochsDone) {
+    startEpoch = ckpt.epochsDone;
+    model.weights.forEach((w, i) => w.set(ckpt.weights[i]));
+    model.bias = ckpt.bias.slice();
+    $('trainNote').textContent = `${ar(parsed.length)} صف · بيكمّل من الدوران ${ar(startEpoch)} — مش بيبدأ من الأول.`;
+    $('trainRows').innerHTML = ckpt.history.map((h, i) => `<div class="stage done"><span class="nm">دورة ${ar(i + 1)}</span><span class="bar"><i style="width:100%"></i></span><span class="val">${h.loss.toFixed(3)}</span></div>
+      <div class="note" style="margin:-2px 0 8px">خسارة ${h.loss.toFixed(4)} · F1 تدريب ${pct(h.trainF1)} · F1 اختبار ${pct(h.testF1)}</div>`).join('');
+  } else {
+    $('trainNote').textContent = `${ar(parsed.length)} صف من ${ar(BAKED.chats.length)} محادثة (${ar(cut)} تدريب و${ar(parsed.length - cut)} اختبار) · التدريب بيشتغل دلوقتي في المتصفح على مصفوفة ميزات، مش على نص.`;
+    $('trainRows').innerHTML = '';
+  }
+  const history = sameRun ? ckpt.history.slice() : [];
+
+  for (let e = startEpoch; e < EPOCHS; e++) {
     await new Promise((r) => setTimeout(r, 0));
     const loss = trainEpoch(model, trainRows, 0.12, weights);
     const tr = evaluate(model, trainRows);
@@ -5656,7 +5742,13 @@ async function trainOnMatrix() {
     $('trainRows').insertAdjacentHTML('beforeend',
       `<div class="stage done"><span class="nm">دورة ${ar(e + 1)}</span><span class="bar"><i style="width:100%"></i></span><span class="val">${loss.toFixed(3)}</span></div>
        <div class="note" style="margin:-2px 0 8px">خسارة ${loss.toFixed(4)} · F1 تدريب ${pct(tr.micro.f1)} · F1 اختبار ${pct(te.micro.f1)}</div>`);
-    if (e === 5) {
+    history.push({ loss, trainF1: tr.micro.f1, testF1: te.micro.f1, testP: te.micro.precision, testR: te.micro.recall });
+    await writeCheckpoint({
+      rows: parsed.length, epochsDone: e + 1, finished: e + 1 === EPOCHS, history,
+      weights: model.weights.map((w) => Array.from(w)), bias: model.bias.slice(),
+      savedAt: new Date().toLocaleString('ar-EG'),
+    });
+    if (e + 1 === EPOCHS) {
       $('trainFinal').innerHTML = `<div class="grid" style="margin-top:8px">
         <div class="kpi"><b>${pct(te.micro.f1)}</b><span>F1 على صفوف مش في التدريب</span></div>
         <div class="kpi"><b>${pct(te.micro.precision)}</b><span>Precision</span></div>
