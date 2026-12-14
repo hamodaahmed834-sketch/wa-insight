@@ -968,7 +968,7 @@ export class Engine {
           // severity order. Without this, «ممنوع ارسال الرسايل» and «اللي مش يحضر يقول قبلها» lose قاعدة and
           // تذكير that they had on the live build, which is a loss on the card rather than a gain.
           {
-            const present = ["expulsion", "warning", "rule", "reproach", "complaint", "mediation", "reminder", "waiting"]
+            const present = ["threat", "expulsion", "warning", "rule", "reproach", "complaint", "mediation", "reminder", "waiting"]
               .filter((a) => acts.includes(a));
             // «اطلع بره الجروب» carries طلب + طرد; the card should say طرد, because the order to leave is what
             // the message is doing and the request is how it is phrased.
@@ -983,33 +983,42 @@ export class Engine {
           // 1 of 13 at 21-30); longer act-free sentences already read neutral.
           // A known shape keeps its feeling. The default is the LAST thing, not a rewrite of what the engine
           // already recognised: a death wish, an exit, a worry, a past harm all carry their own reading, and
-          // flattening them to neutral is worse than any cold reading — an expelled member's «ياريتك تموت»
+          // flattening them to neutral is worse than any cold reading: a death wish in a group he manages
           // reading محايد is a safety problem, not a tone problem.
           const WISH_SHAPE = /(ياريت|اتمني|أتمني|اتمنى|نفسي)\s*\S*\s*(تموت|تختفي|ميت|ميتة|تموتي|تغيب)|موتك|موتها|موتكم|(اتمني|اتمنى|أتمني|نفسي|ياريت)\s*(ما|مش|ان|انك|أن|أنك|إن|إنك)\s*(اشوفك|أشوفك|اشوف|تكون|تموت|تختفي)|(لو|لما)\s*تموت|تموت\s*(دلوقتي|النهارده)|تغيب\s*عن\s*(الدنيا|الحياة|الوجود)|(مش|ما)\s*(عايز|عاوز)\s*(اشوف|أشوف)\s*(وشك|شكلك|خشتك)/;
-          // A threat is a promise of harm, and it is the one shape that most often reads warm: «هفضحك في الجروب»
-          // scored مرح 0.956 and «هخلي الدنيا تضيق عليك» دافي 1.00 on the shipped build. A warm reading of a
-          // threat is worse than a neutral one, because neutral admits doubt and warm claims the opposite.
+          // A threat is a promise of harm, and it is the shape that most often reads warm: on the shipped build
+          // two of them scored مرح 0.956 and دافي 1.00. A warm reading of a threat is worse than a neutral one,
+          // because neutral admits doubt and warm claims the opposite.
           const THREAT_SHAPE = /(هخليك|هخلي|هخليها)\s+(\S+\s+){0,2}(تندم|تضيق|تشوف|تحس|تتعب|تندمي)|هفضحك|هبعتلك\s+(ناس|حد|واحد|الناس)|هجبلك\s+(حد|ناس)|(لو|لما)\s*\S*\s*.*هتشوف|هتشوف\s+(اللي|بعدين|حاجه)|انا\s*هوريك|هوريك\s+(انا|اللي)/;
           // A fault attributed to the person: «انت X»، «شكلك X»، «قليل X». Bare words are NOT this shape —
           // «عبيط» and «مجنون» and «خول» are banter between friends at 0-50% cold in the corpus, and the
           // whole point of the shape is that it needs a person and a predicate, not a word.
           const DEFECT_SHAPE = /(انت|انتي|انتم|شكلك|شكلها)\s+(\S+\s+){0,2}(حيوان|غبي|فاشل|حقير|تافه|رخيص|وسخ|قذر|ولا\s+حاجه|قليل|هايف|سافل)|قليل\s+(ال)?(اصل|ذوق|تربيه|نفس)|ابن\s+(ال)?(كلب|متناكه|صايعه)|شكلك\s+(رخيص|وحش|غبي)/;
           const EXIT_SHAPE = /(اخرج|اطلع|امشي|ماشي|سايب|سايبلك|سايبه|سايبهالك|خارج|طالع)\s*(من|عن|بره)?\s*(حياتي|البيت|الجروب|دنيتي|الدنيا)|(ملكش|مالكش|ملهمش|ملكمش)\s*(دعوه|دعوة|كلام)|متكلمنيش|متكلمني|(مش|ما)\s*(عايز|عاوز|عايزه|عاوزة)\s*(اكلمك|أكلمك|اتكلم|اشوفك)|(مش|ما)\s*(هكلمك|هتكلمك|هرد\s*عليك)|(ابعد|بعد)\s*عني|(بلاش|بطل)\s*(تكلمني|تتكلم|تكلمنيش|نتكلم|نتكلمش|الكلام|كلام)|(مش|ما)\s*(هكلم|هتكلم|هرد)\s*(حد|علي حد|انتي|انت|اي\s*حد)?\s*(تاني)?|(قافل|قافله|هقفل|قفلت)\s*(ال)?(كلام|موبايل|تليفون|معاك|معاكي|معاكم)/;
-          // A judgement about the relationship («بس مش مبرر»، «الكلام ده مش مظبوط»، «انت فاكرني الاول بس») is a
+          // A judgement about the relationship — a negated predicate aimed at the pair, not at a thing — is a
           // reading, not an empty sentence: 10 of the 14 corpus rows carrying it are gold متضايق.
           const JUDGE_SHAPE = /(مش\s*مبرر|مش\s*مظبوط|مش\s*حب\s*حقيقي|مش\s*هتفرق|مش\s*حصل\s*خير|فاكرني\s*الاول|بتدايق\s*منها)/;
           // Sadness turned on the self. Its tone is mixed in the corpus (7 حزين, 7 دافي, 4 مرح), so it gets no
           // tone of its own — it only keeps the model's reading instead of being flattened to neutral (5 right
           // against 1 wrong on the rows the fallback touched).
           const SELF_SAD_SHAPE = /(لوحدي|لوحدى|اتعودت|متعود|استاهل|مستاهلش|مش\s*زي\s*الاول|محسش)/;
+          // Three more shapes that get no tone of their own, because the corpus splits on each of them: crying
+          // (10 حزين against 8 مرح), self-contempt (2 rows), and an accusation aimed at the other person
+          // (9 متضايق against 3 مرح). They only stop the fallback from flattening a reading that already exists.
+          const CRY_SHAPE = /(هعيط|اعيط|بعيط|بتعيط|عيطت|هياعيط)/;
+          const SELF_SMALL_SHAPE = /انا\s+(فاشل|فاشله|غبي|اهبل|مكسور|مش\s*نافع)/;
+          // The object suffix must sit on the verb: an accusation puts ني straight onto the verb, while a
+          // complaint about a third party carries وني and read محايد on the shipped build, so a loose \S*
+          // before ني took a neutral row cold. Only ني/يني attached directly count.
+          const ACCUSE_SHAPE = /(بت|بي)(زعق|شتم|عصب|ضايق|ستفز|ستعجل|صدق|فهم|سمع|كلم|ضرب|هزق)(ني|يني)|انت\s*بت\S*\s*ني|انتو\s*غلط/;
           const WORRY_SHAPE = /(قلقت|قلقان|قلقانه|قلقانة)\s*عليك/;
           // Past harm: with an apology or a mistake marker the reading is حزين, because the intention is what
           // separates «جرحتك وانا مش قاصد» from «ضربتك امبارح ومش هعتذر». Without one it stays hostile.
           const HARM_SHAPE = /(كسرتك|ضربتك|خبطتك|وجعتك|جرحتك|شتمتك|كسرتلك|خدت\s+فلوسك)/;
           const HARM_SORRY = /(مش\s*قاصد|مش\s*قاصده|بالغلط|وانا\s*اسف|و\s*انا\s*اسف|من\s*غير\s*ما\s*اقصد|غلط\s*مني)/;
           const PROTECTED_SHAPE = new RegExp([WISH_SHAPE.source, THREAT_SHAPE.source, DEFECT_SHAPE.source,
-            EXIT_SHAPE.source, WORRY_SHAPE.source, JUDGE_SHAPE.source, SELF_SAD_SHAPE.source, HARM_SHAPE.source,
-            "سيبني"].join("|"));
+            EXIT_SHAPE.source, WORRY_SHAPE.source, JUDGE_SHAPE.source, SELF_SAD_SHAPE.source, CRY_SHAPE.source,
+            SELF_SMALL_SHAPE.source, ACCUSE_SHAPE.source, HARM_SHAPE.source, "سيبني"].join("|"));
           // A shape is not only protected from the fallback, it carries its own reading when the model had none.
           // Otherwise the guard is a hole: «انا خارج من الجروب» and «مش عايز اكلمك تاني» read neutral before the
           // fallback existed, so protecting them protects nothing. The exit and the death wish are the two shapes
@@ -1021,22 +1030,38 @@ export class Engine {
           // Order, decided and written down: the death wish beats the laughter guard, and the laughter guard
           // beats every other shape. An emoji makes «مطرود يابني» banter; it does not make a death wish banter,
           // because harm with a smile in it is still harm and the card has to show the warning, not the joke.
-          if (WISH_SHAPE.test(tA)) { choice = "غاضب"; toneGuarded = true; shapeTone = true; }
+          // A shape carries an ACT, not only a tone. «هخلي الدنيا تضيق عليك» was reading غاضب with the card
+          // saying «طلب», because no threat act fired and the headline fell back to the nearest act the
+          // composer knew. A card that says one thing while the tone says another is how a user stops
+          // trusting the app, so every shape below pushes its act and takes the title.
+          const shapeAct = (act) => {
+            if (!acts.includes(act)) acts.push(act);
+            if (!moveAct || SYNTACTIC_ACTS.has(moveAct) || moveAct === "request" || moveAct === "question") {
+              moveAct = act; move = ACT_AR[act] || act;
+            }
+          };
+          if (WISH_SHAPE.test(tA)) { choice = "غاضب"; toneGuarded = true; shapeTone = true; shapeAct("threat"); }
           else if (!HUMOUR_MARK_RE.test(tA)) {
-            if (THREAT_SHAPE.test(tA)) { choice = "غاضب"; toneGuarded = true; shapeTone = true; }
+            if (THREAT_SHAPE.test(tA)) { choice = "غاضب"; toneGuarded = true; shapeTone = true; shapeAct("threat"); }
             else if (DEFECT_SHAPE.test(tA)) {
               // A fault attributed to the person is annoyed, not furious: «انت ولا حاجه» and «شكلك رخيص» were
               // expected متضايق/بارد, and only «يا ابن الكلب» was expected غاضب — which the model already
               // reads, so a cold reading is kept and only a warm or empty one is moved.
               if (!["بارد", "متضايق", "غاضب", "حزين"].includes(choice)) choice = "متضايق";
-              toneGuarded = true; shapeTone = true;
+              toneGuarded = true; shapeTone = true; shapeAct("disrespect");
             }
-            else if (HARM_SHAPE.test(tA)) { choice = HARM_SORRY.test(tA) ? "حزين" : "غاضب"; toneGuarded = true; shapeTone = true; }
+            else if (HARM_SHAPE.test(tA)) { choice = HARM_SORRY.test(tA) ? "حزين" : "غاضب"; toneGuarded = true; shapeTone = true; shapeAct("disrespect"); }
+            else if (JUDGE_SHAPE.test(tA)) {
+              // The act goes on the card even when the model already read the sentence cold: the title is not a
+              // consequence of the tone changing.
+              if (!["بارد", "متضايق", "غاضب", "حزين"].includes(choice)) choice = "متضايق";
+              toneGuarded = true; shapeTone = true; shapeAct("reproach");
+            }
             else if (!["بارد", "متضايق", "غاضب", "حزين"].includes(choice)) {
               if (EXIT_SHAPE.test(tA)) { choice = "متضايق"; toneGuarded = true; shapeTone = true; }
               else if (WORRY_SHAPE.test(tA)) { choice = "حزين"; toneGuarded = true; shapeTone = true; }
-              else if (JUDGE_SHAPE.test(tA)) { choice = "متضايق"; toneGuarded = true; shapeTone = true; }
               else if (SELF_SAD_SHAPE.test(tA)) { shapeTone = true; }
+              else if (CRY_SHAPE.test(tA) || SELF_SMALL_SHAPE.test(tA) || ACCUSE_SHAPE.test(tA)) { shapeTone = true; }
             }
           }
           if (["بارد", "متضايق", "غاضب", "حزين", "قلق"].includes(choice)
