@@ -3,20 +3,20 @@
   "job": "analysis",
   "state": "running",
   "startedAt": "2026-12-14T12:07:10+02:00",
-  "updatedAt": "2026-12-14T12:21:49+02:00",
+  "updatedAt": "2026-12-14T12:27:21+02:00",
   "corpus": {
     "chats": 17,
     "messages": 110770
   },
   "progress": {
-    "messageIndex": 90000,
-    "messagesDone": 90000,
-    "chatIndex": 14,
-    "chatId": "chat-14",
-    "chatLabel": "محادثة 14",
-    "chatsDone": 13,
-    "analysesDone": 19,
-    "understood": 46587
+    "messageIndex": 105000,
+    "messagesDone": 105000,
+    "chatIndex": 15,
+    "chatId": "chat-15",
+    "chatLabel": "محادثة 15",
+    "chatsDone": 14,
+    "analysesDone": 21,
+    "understood": 61183
   },
   "engines": {
     "total": 12,
@@ -24,11 +24,11 @@
   },
   "lastBatch": {
     "messages": 15000,
-    "ms": 25263
+    "ms": 29808
   },
   "finishedAt": null,
   "results": {
     "path": "data/analysis-results.json",
-    "computedAt": "2026-12-14T12:21:49+02:00"
+    "computedAt": "2026-12-14T12:27:21+02:00"
   }
 }
