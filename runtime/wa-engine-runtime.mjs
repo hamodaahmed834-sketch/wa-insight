@@ -220,14 +220,21 @@ export class Engine {
     return { lex, topics };
   }
   polarity(tokens) {
-    let score = 0; const hits = [];
-    for (let i = 0; i < tokens.length; i++) {
+    let score = 0; const hits = []; const n = tokens.length; let i = 0;
+    while (i < n) {
+      const two = i + 1 < n ? tokens[i] + " " + tokens[i + 1] : null;
+      if (two && (this.pol.pos.has(two) || this.pol.neg.has(two))) {
+        let w = this.pol.pos.has(two) ? 1 : -1;
+        if (i > 0 && NEGATORS.has(tokens[i - 1])) w = -w;
+        score += w; hits.push({ word: two, weight: w }); i += 2; continue;
+      }
       const t = tokens[i];
       let w = this.pol.pos.has(t) ? 1 : (this.pol.neg.has(t) ? -1 : 0);
       if (w) {
         if (i > 0 && NEGATORS.has(tokens[i - 1])) w = -w;
         score += w; hits.push({ word: t, weight: w });
       }
+      i += 1;
     }
     return { score, hits };
   }
@@ -325,6 +332,44 @@ export class Engine {
     else ctx = rec.window.concat(rec.convo);
     return rec.base.concat(ctx);
   }
+  nbMulti(model, toks, topK = 5) {
+    const classes = model.classes;
+    const scores = model.prior.slice();
+    const table = model.tokens;
+    const seen = new Set();
+    for (const t of toks) {
+      if (table[t] && !seen.has(t)) {
+        seen.add(t);
+        const row = table[t];
+        for (let i = 0; i < classes.length; i++) scores[i] += row[i];
+      }
+    }
+    const mx = Math.max(...scores);
+    const exps = scores.map((s) => Math.exp(s - mx));
+    const z = exps.reduce((a, b) => a + b, 0) || 1;
+    const probs = exps.map((e) => e / z);
+    let best = 0;
+    for (let i = 1; i < probs.length; i++) if (probs[i] > probs[best]) best = i;
+    const contrib = [...seen].map((t) => [t, table[t][best] - Math.max(...table[t])])
+      .sort((a, b) => a[1] - b[1]).slice(0, topK)
+      .map(([w, c]) => ({ word: w, contribution: Math.round(c * 1e3) / 1e3 }));
+    const out = {}; classes.forEach((c, i) => { out[c] = Math.round(probs[i] * 1e4) / 1e4; });
+    return [classes[best], probs[best], out, contrib];
+  }
+  modelLabels(toks) {
+    const sup = this.m.supervised || {};
+    const models = sup.models || {};
+    const out = {};
+    if (models.tone) { const [l, p, probs, top] = this.nbMulti(models.tone, toks); out.tone = { label: l, p: Math.round(p * 1e4) / 1e4, probs, top_words: top }; }
+    if (models.topic) { const [l, p, probs, top] = this.nbMulti(models.topic, toks); out.topic = { label: l, p: Math.round(p * 1e4) / 1e4, probs, top_words: top }; }
+    if (models.probe_tone) { const [l, p, probs, top] = this.nbMulti(models.probe_tone, toks); out.probe_tone = { label: l, p: Math.round(p * 1e4) / 1e4, probs, top_words: top, note: "learned from generated probe sentences, for words his chats never use" }; }
+    const flags = {};
+    for (const f of ["complaint", "question", "purchase_signal", "problem"]) {
+      if (models[f]) { const [, , probs] = this.nbMulti(models[f], toks); flags[f] = Math.round((probs.y || 0) * 1e4) / 1e4; }
+    }
+    if (Object.keys(flags).length) out.flags = flags;
+    return Object.keys(out).length ? out : null;
+  }
   classify(text) {
     const { raw, match, emoji } = tokenize(text);
     const { lex, topics } = this.scan(match);
@@ -336,15 +381,13 @@ export class Engine {
     }
     thits.sort((a, b) => Math.abs(b.log_odds) - Math.abs(a.log_odds));
     const pPos = sigmoid(s);
-    const band = (this.m.calibration && this.m.calibration.neutral_band) || [0.42, 0.58];
-    let label;
-    if (score > 0) label = "positive"; else if (score < 0) label = "negative";
-    else if (pPos > band[1]) label = "positive"; else if (pPos < band[0]) label = "negative"; else label = "neutral";
+    // The label comes from the lexicon only; the learned tone model is reported beside it.
+    const label = score > 0 ? "positive" : (score < 0 ? "negative" : "neutral");
     const flags = ["conflict", "repair", "affection", "greeting", "goodbye", "gratitude", "refusal", "question_words"].filter((k) => lex[k].length);
     const flagWords = {}; for (const k of flags) flagWords[k] = lex[k].slice(0, 6);
     return { label, polarity_score: score, polarity_words: hits, lexicon_flags: flags, flag_words: flagWords,
       learned_tone: { p_positive: Math.round(pPos * 1e4) / 1e4, log_odds: Math.round(s * 1e3) / 1e3, top_words: thits.slice(0, 6), note: "trained on emoji distant labels; weak on its own" },
-      topics, emoji, tokens: raw.length };
+      topics, emoji, tokens: raw.length, model_labels: this.modelLabels(match) };
   }
   predict(recs, mode) {
     const out = { instant_reply: [], slow_reply: [] };

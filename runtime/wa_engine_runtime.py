@@ -423,16 +423,49 @@ class Engine:
         return 1.0 / (1.0 + math.exp(-max(-60.0, min(60.0, z))))
 
     def polarity(self, toks):
-        """Lexicon polarity with a simple negation flip; returns (score, matched words)."""
-        score, hits = 0.0, []
-        for i, t in enumerate(toks):
+        """Lexicon polarity, phrase-aware, with a one-token negation flip."""
+        score, hits, i = 0.0, [], 0
+        n = len(toks)
+        while i < n:
+            two = toks[i] + " " + toks[i + 1] if i + 1 < n else None
+            if two and (two in self.pol["pos"] or two in self.pol["neg"]):
+                w = 1.0 if two in self.pol["pos"] else -1.0
+                if i > 0 and toks[i - 1] in NEGATORS:
+                    w = -w
+                score += w
+                hits.append({"word": two, "weight": w})
+                i += 2
+                continue
+            t = toks[i]
             w = 1.0 if t in self.pol["pos"] else (-1.0 if t in self.pol["neg"] else 0.0)
             if w:
                 if i > 0 and toks[i - 1] in NEGATORS:
                     w = -w
                 score += w
                 hits.append({"word": t, "weight": w})
+            i += 1
         return score, hits
+
+    def nb_multi(self, model, toks, top_k=5):
+        """Multinomial NB over labels another model produced (tone, topic, flags)."""
+        classes = model["classes"]
+        scores = list(model["prior"])
+        table = model["tokens"]
+        seen = set()
+        for t in toks:
+            if t in table and t not in seen:
+                seen.add(t)
+                row = table[t]
+                for i in range(len(classes)):
+                    scores[i] += row[i]
+        mx = max(scores)
+        exps = [math.exp(s - mx) for s in scores]
+        z = sum(exps) or 1.0
+        probs = [e / z for e in exps]
+        best = max(range(len(classes)), key=lambda i: probs[i])
+        contrib = sorted(((t, table[t][best] - max(table[t])) for t in seen), key=lambda kv: kv[1])[:top_k]
+        return (classes[best], probs[best], {c: rnd(pr, 4) for c, pr in zip(classes, probs)},
+                [{"word": w, "contribution": rnd(c, 3)} for w, c in contrib])
 
     def classify(self, text):
         """What the engine decides about one sentence, with the words that decided it."""
@@ -450,17 +483,9 @@ class Engine:
                 thits.append({"word": t, "log_odds": tone["tokens"][t]})
         thits.sort(key=lambda kv: -abs(kv["log_odds"]))
         p_pos = 1.0 / (1.0 + math.exp(-max(-60.0, min(60.0, s))))
-        band = self.m["calibration"].get("neutral_band", [0.42, 0.58])
-        if score > 0:
-            label = "positive"
-        elif score < 0:
-            label = "negative"
-        elif p_pos > band[1]:
-            label = "positive"
-        elif p_pos < band[0]:
-            label = "negative"
-        else:
-            label = "neutral"
+        # The label comes from the lexicon only. The learned tone model is reported next to
+        # it but never overrides it: on the hand-labelled dev set it scored at chance.
+        label = "positive" if score > 0 else ("negative" if score < 0 else "neutral")
         flags = [k for k in ("conflict", "repair", "affection", "greeting", "goodbye",
                              "gratitude", "refusal", "question_words") if lex[k]]
         return {
@@ -475,7 +500,32 @@ class Engine:
             "topics": topics,
             "emoji": emo,
             "tokens": len(raw),
+            "model_labels": self.model_labels(toks),
         }
+
+    def model_labels(self, toks):
+        """Labels learned from another model's JSONL, if this artifact carries them."""
+        sup = self.m.get("supervised") or {}
+        models = sup.get("models") or {}
+        out = {}
+        if models.get("tone"):
+            lab, p, probs, contrib = self.nb_multi(models["tone"], toks)
+            out["tone"] = {"label": lab, "p": rnd(p, 4), "probs": probs, "top_words": contrib}
+        if models.get("topic"):
+            lab, p, probs, contrib = self.nb_multi(models["topic"], toks)
+            out["topic"] = {"label": lab, "p": rnd(p, 4), "probs": probs, "top_words": contrib}
+        if models.get("probe_tone"):
+            lab, pr, probs, contrib = self.nb_multi(models["probe_tone"], toks)
+            out["probe_tone"] = {"label": lab, "p": rnd(pr, 4), "probs": probs, "top_words": contrib,
+                                 "note": "learned from generated probe sentences, for words his chats never use"}
+        flags = {}
+        for flag in ("complaint", "question", "purchase_signal", "problem"):
+            if models.get(flag):
+                _, _, probs, _ = self.nb_multi(models[flag], toks)
+                flags[flag] = rnd(probs.get("y", 0.0), 4)
+        if flags:
+            out["flags"] = flags
+        return out or None
 
     def predict(self, recs, mode="window"):
         out = {"instant_reply": [], "slow_reply": []}

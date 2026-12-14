@@ -5974,13 +5974,23 @@ function engineBlock(text) {
   const pol = (r.polarity_words || []).map((w) => `<span class="tag">${esc(w.word)} ${w.weight !== undefined ? w.weight.toFixed(2) : ''}</span>`).join('') || '<span class="note">مفيش كلمة قطبية</span>';
   const flags = Object.entries(r.flag_words || {}).map(([k, ws]) => `<div class="note">${esc(k)}: ${ws.map((w) => esc(w)).join('، ')}</div>`).join('') || '<div class="note">مفيش قوائم اشتغلت</div>';
   const tone = r.learned_tone || {};
+  const ml = r.model_labels || {};
+  const ct = ml.tone, pt = ml.probe_tone;
+  const layer = ct && pt && ct.p < 0.4 && pt.p >= 0.45 ? 'probe' : 'corpus';
+  const chosen = layer === 'probe' ? pt : ct;
+  const toneLine = chosen
+    ? `<div class="row"><span class="tag">${esc(chosen.label)} ${(chosen.p * 100).toFixed(0)}٪</span>
+        <span class="note">الطبقة اللي ردت: ${layer === 'probe' ? 'موديل الجمل الجديدة' : 'موديل محادثاتك'}</span></div>
+       <div class="note">كلمات الحسم: ${(chosen.top_words || []).slice(0, 4).map((w) => `${esc(w.word)} ${w.contribution > 0 ? '+' : ''}${Number(w.contribution).toFixed(2)}`).join('، ') || '—'}</div>`
+    : '<div class="note">مفيش نبرة من الموديل على الجملة دي.</div>';
   return `<div class="card" style="background:var(--card2)">
     <h2 style="font-size:15px">الموديل المدرَّب</h2>
     <div class="row"><span class="tag">${r.label === 'positive' ? 'إيجابي' : r.label === 'negative' ? 'سلبي' : 'محايد'}</span>
       <span class="note">درجة القطبية ${(r.polarity_score || 0).toFixed(2)} · ${ar(r.tokens)} كلمة</span></div>
     <h3 style="margin-top:12px;font-size:13px">كلمات القطبية</h3><div>${pol}</div>
     <h3 style="margin-top:12px;font-size:13px">قوائم الكلمات اللي اشتغلت</h3>${flags}
-    <h3 style="margin-top:12px;font-size:13px">النبرة المتعلَّمة</h3>
+    <h3 style="margin-top:12px;font-size:13px">النبرة من الموديل</h3>
+    ${toneLine}
     <details class="note"><summary>؟</summary>احتمال إيجابي ${tone.p_positive ?? '—'} — وده أضعف مخرج في الموديل: النبرة المتعلَّمة بتقرب من الصدفة، فالمحرك بيعتمد على قوائم الكلمات الأول. الرقم ده معروض للأمانة مش للحسم.</details>
   </div>`;
 }
