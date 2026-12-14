@@ -596,6 +596,10 @@ export class Engine {
     // under it, always present, with its measured accuracy from the clarity map.
     let toneReported = null, toneRaw = null, toneProbs = null;
     let unresolvedReason = null, unresolved = null, move = null, moveAct = null, moveSyntactic = null, toneGuarded = false, humourRefused = false, boundaryGuarded = false, humourForced = false, phraseGuarded = false, pm = null;
+    // One flag for "a shape already decided this tone". The fallback reads it instead of re-listing every
+    // rule above itself: the list of shapes grows, and a fallback that has to be told each one by name is
+    // the same bug with a new list every round.
+    let shapeTone = false;
     if (this.actsLayer && this.m.supervised && this.m.supervised.models
         && this.m.supervised.models.tone_subword) {
       try {
@@ -817,7 +821,7 @@ export class Engine {
             resolved = "دافي";
           }
         }
-        if (resolved) { choice = resolved; toneGuarded = true; }
+        if (resolved) { choice = resolved; toneGuarded = true; shapeTone = true; }
         if (greeting && !hostile) { choice = "دافي"; toneGuarded = true; }
         // Laughter forces the reading. Measured on the shipped build: the layer produced مرح on 2 of the
         // frozen 300 and 7 of the short bench, which is the guard doing its job on false jokes and then
@@ -971,10 +975,30 @@ export class Engine {
           }
           // No signal is not a feeling. A short message with nothing in it to read — no act, no feeling word, no
           // laughter, no question — was landing on a cold number because the model has nothing positive or
-          // negative to hold: «انا في الطريق» and «انت اكلت» read متضايق. The fallback is محايد, capped at 18
+          // negative to hold: «انا في الطريق» and «انت اكلت» read متضايق. The fallback is محايد, capped at 20
           // characters because that is where the measured cold rows cluster (6 of 12 at <=12, 14 of 35 at 13-20,
           // 1 of 13 at 21-30); longer act-free sentences already read neutral.
+          // A known shape keeps its feeling. The default is the LAST thing, not a rewrite of what the engine
+          // already recognised: a death wish, an exit, a worry, a past harm all carry their own reading, and
+          // flattening them to neutral is worse than any cold reading — an expelled member's «ياريتك تموت»
+          // reading محايد is a safety problem, not a tone problem.
+          const WISH_SHAPE = /(ياريت|اتمني|أتمني|نفسي)\s*\S*\s*(تموت|تختفي|ميت|ميتة|تموتي|تغيب)|موتك|موتها|موتكم/;
+          const EXIT_SHAPE = /(اخرج|اطلع|امشي|ماشي|سايب|سايبلك|سايبه|سايبهالك|خارج|طالع)\s*(من|عن|بره)?\s*(حياتي|البيت|الجروب|دنيتي|الدنيا)|(ملكش|مالكش|ملهمش|ملكمش)\s*(دعوه|دعوة|كلام)|متكلمنيش|متكلمني|(مش|ما)\s*(عايز|عاوز|عايزه|عاوزة)\s*(اكلمك|أكلمك|اتكلم|اشوفك)|(مش|ما)\s*(هكلمك|هتكلمك|هرد\s*عليك)|(ابعد|بعد)\s*عني|(بلاش|بطل)\s*(تكلمني|تتكلم|تكلمنيش)/;
+          const WORRY_SHAPE = /(قلقت|قلقان|قلقانه|قلقانة)\s*عليك/;
+          const HARM_SHAPE = /(كسرتك|ضربتك|خبطتك|وجعتك|جرحتك)/;
+          const PROTECTED_SHAPE = new RegExp([WISH_SHAPE.source, EXIT_SHAPE.source, WORRY_SHAPE.source, HARM_SHAPE.source, "سيبني"].join("|"));
+          // A shape is not only protected from the fallback, it carries its own reading when the model had none.
+          // Otherwise the guard is a hole: «انا خارج من الجروب» and «مش عايز اكلمك تاني» read neutral before the
+          // fallback existed, so protecting them protects nothing. The exit and the death wish are the two shapes
+          // where a neutral reading is the most expensive kind of wrong.
+          if (!["بارد", "متضايق", "غاضب", "حزين"].includes(choice)) {
+            if (WISH_SHAPE.test(tA)) { choice = "غاضب"; toneGuarded = true; shapeTone = true; }
+            else if (EXIT_SHAPE.test(tA)) { choice = "متضايق"; toneGuarded = true; shapeTone = true; }
+            else if (WORRY_SHAPE.test(tA)) { choice = "حزين"; toneGuarded = true; shapeTone = true; }
+          }
           if (["بارد", "متضايق", "غاضب", "حزين", "قلق"].includes(choice)
+              && !shapeTone
+              && !PROTECTED_SHAPE.test(tA)
               && tA.trim().length <= 20
               && !acts.some((a) => ["betrayal", "disrespect", "neglect", "provocation", "threat", "reassurance",
                                     "refusal", "request", "question", "closing", "surrender", "expulsion", "warning",
