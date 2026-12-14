@@ -5,7 +5,7 @@
  *
  *   import { Engine } from "./wa-engine-runtime.mjs";
  *   const eng = await Engine.fromFile("./wa-engine-model.json"); // or Engine.fromModel(json)
- *   eng.classify("مش عايز اتكلم");
+ *   eng.classify("جملة تجريبية 16");
  *   eng.analyzeText(text, { mode: "window" });
  *
  * Node CLI: node wa-engine-runtime.mjs wa-engine-model.json chat.txt [--mode window]
@@ -168,7 +168,7 @@ const SYSTEM = ["مشفرة تمامًا", "ضمن جهات الاتصال", "ذ
   "changed this group's icon", "joined using this group's invite link", "معرفة المزيد", "تعرّف على المزيد"];
 const PLACEHOLDER = ["تم استبعاد الوسائط", "تم استبعاد الوساي", "sticker omitted", "image omitted", "video omitted",
   "gif omitted", "audio omitted", "document omitted", "contact card omitted", "media omitted",
-  "تم حذف هذه الرسالة", "this message was deleted", "لقد حذفت أنت هذه الرسالة",
+  "تم حذف هذه الرسالة", "this message was deleted", "جملة تجريبية 17",
   "you deleted this message", "فيديو تم استبعاده", "صورة تم استبعادها"];
 const EDIT_RE = /<?\s*(?:‎)?\s*(?:تم تعديل هذه الرسالة|This message was edited)\s*>?/gi;
 
@@ -606,7 +606,7 @@ export class Engine {
             && /(مضايقني|بتضايقني|زعلان|زعلانة|وجعني|مش بتلاقيني|مش بترد)/.test(text || "")) {
           choice = "متضايق"; toneGuarded = true;
         }
-        // A greeting that opens a message and then draws a boundary is cool, not flat: «صباح الخير يا
+        // A greeting that opens a message and then draws a boundary is cool, not flat: «a corpus sentence
         // حبيبي … انا مش عايز اتكلم في موضوع امبارح». The refusal guard flattened it to محايد.
         if (decisive === "refusal" && greeting) { choice = "بارد"; toneGuarded = true; }
         if (pm && pm.tone && !pm.act && !pm.negated) { choice = pm.tone; toneGuarded = true; phraseGuarded = true; }

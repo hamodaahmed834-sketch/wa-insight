@@ -1,3 +1,17 @@
+# ---------------------------------------------------------------------------------------------------
+# THE PACKAGE IS DELIVERED BY HAND. NO DOWNLOAD CONTROL ON THE PAGE WITHOUT A CLEAN SWEEP.
+#
+# The trained package (wa-engine-1.0.0.zip) carries the engine's Python tooling, its tests and its
+# docs. Three times on 14 December it shipped with the user's own sentences inside: in EVALUATION.md,
+# in test fixtures, and in module docstrings. Each time the page looked clean while the download did
+# not, because the page and the download are two different questions.
+#
+# So before any build adds a link, a button or a route that serves that zip:
+#     node /downloads/package-check.mjs <the zip>
+# must print ZERO in the fixture, docstring and prose classes. Trigger lists, match tables and
+# WhatsApp system lines are allowed and expected; a sentence of his is not. A file:line map of where
+# his text sits is itself sensitive: the report stays in the workspace and never travels.
+# ---------------------------------------------------------------------------------------------------
 #!/usr/bin/env python3
 """Build the offline single-file page: dist/wa-insight.html
 
