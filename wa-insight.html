@@ -5979,7 +5979,7 @@ function verdictBlock(text) {
         الحركة اللي طلعت: ${move ? esc(move) : 'مفيش'}${(typeof r.move_syntactic === 'string' && r.move_syntactic) ? ` — والتركيب النحوي: ${esc(r.move_syntactic)}` : ''}<br>
         الطبقة اللي ردت: ${chosen === gt ? 'موديل الجمل المولّدة' : (chosen === sw ? 'موديل الكلمات الجزئية' : 'موديل الكلمات الكاملة')} — قاعدة الاختيار من الموديل نفسه: ${selectionRule ? esc(selectionRule) : 'مفيش، فالأقوى بيرد'}<br>
         ${boundaryNote ? esc(boundaryNote) + '<br>' : ''}${humNote ? 'الهزار: ' + esc(humNote) + '<br>' : ''}
-        وضوح القراءة ${clarityP === null ? '—' : Math.round(clarityP * 100) + '٪'} — مش ثقة الموديل: دي دقة مقاسة على ٤١٢٥ صف موسوم، لنفس نطاق الثقة الخام اللي الموديل طلعه (${rawShare === null ? '—' : Math.round(rawShare * 100) + '٪'}). النطاق من ٤٠٪ لـ ٩٠٪ كله بيتحرك بين ٣٤٪ و٤٠٪، فبنكتب «حوالي ٣٨٪» بدل رقم بيدّعي دقة مش موجودة. فوق ٩٠٪ الدقة ٥٩٪. تحت ${Math.round(UNCLEAR * 100)}٪ بس بنقول «مش واضحة».<br>
+        وضوح القراءة ${clarityP === null ? '—' : Math.round(clarityP * 100) + '٪'} — مش ثقة الموديل: دي دقة مقاسة على ٤١٢٥ صف موسوم من محادثاتك، مش على محادثات محجوزة — فخدها تقدير متفائل مش نتيجة، لنفس نطاق الثقة الخام اللي الموديل طلعه (${rawShare === null ? '—' : Math.round(rawShare * 100) + '٪'}). النطاق من ٤٠٪ لـ ٩٠٪ كله بيتحرك بين ٣٤٪ و٤٠٪، فبنكتب «حوالي ٣٨٪» بدل رقم بيدّعي دقة مش موجودة. فوق ٩٠٪ الدقة ٥٩٪. تحت ${Math.round(UNCLEAR * 100)}٪ بس بنقول «مش واضحة».<br>
         أقرب نبرة (مخبية تحت الحد): ${chosen ? esc(chosen.label) : '—'}<br>
         ثقة السؤال: ${learnedP !== null ? learnedP.toFixed(2) + ' (حد ' + (qm && qm.threshold ? qm.threshold : '—') + ')' : '—'} — والوسم مش حكم: الكاشف ممكن يحسب سؤال بلاغي سؤال.<br>
         ثقة النبرة: ${chosen ? chosen.p.toFixed(2) : '—'}<br>
