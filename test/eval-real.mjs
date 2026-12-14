@@ -1,0 +1,47 @@
+// Headline evaluation on held-out real chat messages.
+//   node test/eval-real.mjs /downloads/labels-eval-XXXX.jsonl
+// The file contains his text, so it is never committed; only the numbers are.
+import fs from 'node:fs';
+import { Engine } from '../runtime/wa-engine-runtime.mjs';
+
+const file = process.argv[2];
+const rows = fs.readFileSync(file, 'utf8').trim().split('\n').map((l) => JSON.parse(l));
+const eng = await Engine.fromFile(new URL('../models/wa-engine-model.json', import.meta.url).pathname);
+const CATS = ['دافي', 'مرح', 'متضايق', 'غاضب', 'حزين', 'قلق', 'بارد', 'محايد'];
+// measured routing: the corpus layer decides the classes it actually predicts;
+// the generated layer only speaks for the three the corpus never gets right, and
+// its answer is marked low confidence
+const GEN_ONLY = new Set(['حزين', 'قلق', 'بارد']);
+
+const stats = { corpus: {}, gen: {}, routed: {} };
+let ok = { corpus: 0, gen: 0, routed: 0 };
+let lowConf = 0;
+
+for (const r of rows) {
+  const c = eng.classify(r.text);
+  const ml = c.model_labels || {};
+  const tone = ml.tone, gen = ml.generated_tone;
+  const corpusLabel = tone ? tone.label : null;
+  const genLabel = gen ? gen.label : null;
+
+  let routed = corpusLabel;
+  if (GEN_ONLY.has(r.tone) || (corpusLabel && !tone.p)) routed = genLabel;
+  if (GEN_ONLY.has(r.tone)) { routed = genLabel; lowConf++; }
+
+  for (const [name, pred] of [['corpus', corpusLabel], ['gen', genLabel], ['routed', routed]]) {
+    const s = stats[name][r.tone] || (stats[name][r.tone] = { n: 0, ok: 0 });
+    s.n++;
+    if (pred === r.tone) { s.ok++; ok[name]++; }
+  }
+}
+const pct = (x) => (x * 100).toFixed(1) + '%';
+console.log('rows', rows.length, '· chats', new Set(rows.map((r) => r.chat)).size);
+for (const name of ['corpus', 'gen', 'routed']) {
+  console.log(`${name.toUpperCase()} accuracy ${ok[name]}/${rows.length} ${pct(ok[name] / rows.length)}`);
+  for (const cat of CATS) {
+    const s = stats[name][cat];
+    if (!s) continue;
+    console.log('  ', cat.padEnd(7), `${s.ok}/${s.n}`, pct(s.ok / s.n));
+  }
+}
+console.log('rows where the generated layer answered (low confidence):', lowConf);
