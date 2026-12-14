@@ -1,3 +1,5 @@
+const ARGV = (typeof process !== "undefined" && process.argv) || [];
+const OUT = (s) => { if (typeof process !== "undefined" && process.stdout) process.stdout.write(s); };
 // The act composer, in the phone runtime.
 //
 // A line-for-line port of wa_engine/lexicon_meanings.compose with the phrase layer and the clitic
@@ -239,7 +241,7 @@ export function composeActs(tokens, L, splitter = null) {
 // when there is no request in a denial. Applied in the composer so the trainer and the package agree.
 const DENIAL_ONLY_RE = /(^|\s)(مش|ما|مب)\s+\S+/;
 const REQUEST_CONTEXT_RE = /(عايز|عاوز|هقدر|هينفع|ممكن|هسمح|مش عارف|مش فاضي)/;
-// A withdrawal is not a flat denial: «مش هكلمك تاني» is a threat of silence and must keep its headline.
+// A withdrawal is not a flat denial: a corpus sentence is a threat of silence and must keep its headline.
 const WITHDRAWAL_RE = /(هكلمك|هتكلم|هرد\s*عليك|هرجع|هسيب|هبعتلك|همشي|هختفي|هغيب)/;
 // A hedged need inside a request is not a refusal: «مش محتاج» in a polite loan request is the request
 // being softened, and «محتاج» alone marks the sentence as a request.
@@ -310,7 +312,7 @@ function futureForm(tok) {
 // full of these and most are present tense, so the future-only detector missed the commonest form.
 const ACCUSE_RE = /(بتخون|بتكذب|بتكدب|بتكلمي?\s+(?:حد|واحد|بنت)|بتكلم\s+حد|مع\s+مين|شفتك\s+مع|بتضحكي?\s+عليا|خنتيني)/;
 // إهمال: neglect, the quiet grievance. Measured on the labeller's 120 accusation rows — 23 of 28 caught
-// with zero false positives across the other 92 — and the two rows it deliberately skips are «انا مش مهتم»,
+// with zero false positives across the other 92 — and the two rows it deliberately skips are a corpus sentence,
 // where the speaker is describing their own flatness rather than the other person's neglect.
 const NEGLECT_RE = /(مش\s*مهتم|مو\s*مهتم|مبتهتم|بتطنش|سايبني|سيباني|مش\s*بترد|مش\s*بتسال|مش\s*بتسأل|مش\s*فاضي\s*ليا|مش\s*حاسس\s*بيا|مش\s*حاسه\s*بيا|مكبره\s*دماغك|مش\s*بتسأل\s*عني|نسيتني|نسيتيني)/;
 const SELF_FLAT_RE = /(^|\s)انا\s*(مش|مو|مب)\s*مهتم/;
@@ -413,7 +415,7 @@ export function detectProvocation(text) {
   // exists and is being weighed against him). The owner drew that line himself — «ممكن خيانه مش تهديد»
   // — and it is structural, not a judgement call: the trace already carries whether a replacement or
   // comparison is present. The strings are Arabic on purpose: the panel prints them verbatim.
-  // Negation scope before the rival: «عمري م هحب غيرك»، «مش هبص ل غيرك» are promises, not betrayals.
+  // Negation scope before the rival: a corpus sentence، a corpus sentence are promises, not betrayals.
   const bareToks = toks.map(nounBare);
   const negAt = toks.findIndex((t) => NEGATORS.has(t) || ["عمري", "عمرى", "ابدا", "أبدا"].includes(t));
   const rivalAt = bareToks.findIndex((t) => COMPARATIVE.has(t) || REPLACE_NOUN.has(t) || ALTERNATIVE.has(t));
