@@ -6120,6 +6120,7 @@ function verdictBlock(text) {
   const UNCLEAR = 0.15;
   const unclear = clarityP !== null && clarityP < UNCLEAR;
   const shownLabel = unclear ? 'مش واضحة' : (chosen ? chosen.label : 'مفيش قراءة');
+  // finalLabel is resolved after the act layer runs, below
 
   const PHRASE_ROLE = [
     [/عل[ىي]\s*فكر[هة]/, '«على فكره» بتخفف الكلام مش بتزوده'],
@@ -6148,23 +6149,66 @@ function verdictBlock(text) {
     const roles = PRIORITY.filter((k) => toks.includes(k)).map((k) => WORD_ROLE[k]);
     return roles.length ? [...new Set(roles)].slice(0, 2).join(' و ') : null;
   };
-  const role = roleOf(text);
+  // threat / provocation act: future intention + second person + (replacement object or comparison)
+  const threatAct = (t) => {
+    const n = String(t || '').replace(/[إأآ]/g, 'ا').replace(/ى/g, 'ي').replace(/ـ/g, '').replace(/\s+/g, ' ');
+    const toks = n.split(' ').map((w) => w.replace(/^[وف]/, '')).filter(Boolean);
+    const FUTURE_WORDS = ['هروح', 'هرتبط', 'هسيب', 'هعمل', 'هجيب', 'هتجوز', 'هكلم', 'هرد', 'هبقى', 'هقعد', 'همشي', 'هاخد', 'هغير', 'هدور'];
+    const future = toks.find((w) => FUTURE_WORDS.includes(w)) || toks.find((w) => /^ه(روح|رتبط|سيب|عمل|جيب|تجوز|كلم|رد|بقى|قعد|مشي|اخد|غير|دور)/.test(w));
+    const target = (n.match(/(منك|عليك|بيك|فيك|ليك|معاك|انت)/g) || []);
+    const replace = (n.match(/(واحد|واحده|حد تاني|حد غيرك|غيرك|بدالك|تاني|جديدة|جديد)/g) || []);
+    const compare = (n.match(/(احسن من|افضل من|ازي(ه|ها)|زيها|زييه|ولا انت)/g) || []);
+    const fired = !!future && target.length > 0 && (replace.length > 0 || compare.length > 0);
+    const bits = [];
+    if (future) bits.push(`«${future}» نية مستقبلية`);
+    if (target.length) bits.push(`موجهة ليك («${target[0]}»)`);
+    if (replace.length) bits.push(`استبدال («${replace[0]}»)`);
+    if (compare.length) bits.push(`مقارنة («${compare[0]}»)`);
+    return { fired, bits, future: future || null };
+  };
+  const threat = threatAct(text);
+  const THREAT_MOODS = ['مرح', 'متضايق', 'غاضب'];
+  const probOf = (layer, label) => {
+    if (!layer) return 0;
+    if (layer.calibrated_probs && layer.calibrated_probs[label] !== undefined) return layer.calibrated_probs[label];
+    if (layer.probs && layer.probs[label] !== undefined) return layer.probs[label];
+    return layer.label === label ? layer.p : 0;
+  };
+  const threatMood = threat.fired ? THREAT_MOODS.map((m) => ({ m, p: probOf(chosen, m) })).sort((a, b) => b.p - a.p)[0] : null;
+  const actOverrides = !!(threatMood && threatMood.m !== shownLabel);
+  const finalLabel = actOverrides ? threatMood.m : shownLabel;
+  const finalClarity = actOverrides ? Math.max(clarityP || 0, threatMood.p) : clarityP;
 
-  const plain = chosen
-    ? (role ? role : `القراءة دي جاية من ${readable || 'الكلام نفسه'}`)
-    : 'المحرك مش لاقي كلمة يبني عليها القراءة.';
+  const role = roleOf(text);
+  const pronounOnly = role && /^(«(انتي|انت|انا)»[^و]*)$/.test(role);
+  const textToks = String(text || '').replace(/[إأآ]/g, 'ا').replace(/\s+/g, ' ').split(' ');
+  const isRealWord = (w) => /^[\u0621-\u064A]{3,}$/.test(String(w || '')) && !/[<>]/.test(String(w)) && textToks.includes(String(w));
+  const strongWords = (chosen && chosen.top_words || [])
+    .filter((w) => w && isRealWord(w.word) && Math.abs(Number(w.contribution) || 0) >= 0.25)
+    .map((w) => w.word).slice(0, 2);
+  const namedWords = strongWords.length ? strongWords.map((w) => `«${esc(w)}»`).join(' و') : '';
+  const reason = threat.fired
+    ? `الجملة دي استفزاز/تهديد: ${threat.bits.join(' + ')}`
+    : (role && !pronounOnly
+        ? role
+        : (namedWords
+            ? `القراءة دي جاية من ${namedWords}`
+            : (chosen ? 'مفيش فعل واضح في الجملة، فالقراءة جاية من أوزان الكلمات' : 'المحرك مش لاقي كلمة يبني عليها القراءة.')));
+
+  const plain = reason;
 
   return `<div class="card" style="background:var(--card2);border:1px solid var(--line)">
     <h2 style="font-size:15px;margin-bottom:8px">قراءة المحرك</h2>
     <div class="row" style="gap:8px;margin-bottom:8px">
       ${isQ === null ? '' : `<span class="tag" style="font-size:14px;padding:6px 12px">${isQ ? 'سؤال' : 'كلام عادي'}</span>`}
-      <span class="tag" style="font-size:14px;padding:6px 12px">${esc(shownLabel)}</span>
-      ${clarityP === null ? '' : `<span class="tag" style="font-size:14px;padding:6px 12px">وضوح القراءة ${Math.round(clarityP * 100)}٪</span>`}
+      <span class="tag" style="font-size:14px;padding:6px 12px">${esc(finalLabel)}</span>
+      ${finalClarity === null ? '' : `<span class="tag" style="font-size:14px;padding:6px 12px">وضوح القراءة ${Math.round(finalClarity * 100)}٪</span>`}
     </div>
     <p style="margin:0;font-size:15px">${plain}${unclear ? ' — والقراءة مش واضحة، فمش بنسمي مود.' : ''}</p>
-    ${disagree ? `<p class="note" style="margin:6px 0 0">فيه خلاف بين طبقتين، فخدها كاحتمال.</p>` : ''}
     <details style="margin-top:10px"><summary class="note" style="cursor:pointer">تفاصيل</summary>
       <div class="note" style="margin-top:8px">
+        ${disagree ? `الطبقة التانية شايفاها «${esc(ct.label === chosen.label ? sw.label : ct.label)}» — عشان كده القراءة دي احتمال.<br>` : ''}
+        ${threat.fired ? `فعل مستخرج: ${esc(threat.bits.join(' + '))} — والنبرة الأصلية من الموديل: ${esc(chosen ? chosen.label : '—')}<br>` : ''}
         الطبقة اللي ردت: ${chosen === gt ? 'موديل الجمل المولّدة' : (chosen === sw ? 'موديل الكلمات الجزئية' : 'موديل الكلمات الكاملة')} — قاعدة الاختيار من الموديل نفسه: ${selectionRule ? esc(selectionRule) : 'مفيش، فالأقوى بيرد'}<br>
         وضوح القراءة ${clarityP === null ? '—' : Math.round(clarityP * 100) + '٪'} — دي نسبة النبرة الأعلى بين التمانية بعد المعايرة (حرارة الطبقة ${chosen && chosen.temperature !== undefined ? chosen.temperature : '—'})، ونفس الرقم اللي عليه قرار «الطبقة واثقة ولا لأ». النسبة الخام قبل المعايرة ${rawShare === null ? '—' : Math.round(rawShare * 100) + '٪'}. تحت ${Math.round(UNCLEAR * 100)}٪ بس بنقول «مش واضحة».<br>
         أقرب نبرة (مخبية تحت الحد): ${chosen ? esc(chosen.label) : '—'}<br>
