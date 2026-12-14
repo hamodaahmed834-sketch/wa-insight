@@ -27,10 +27,10 @@ const WS_RE = /[ \t]+/g;
 import { loadLayer, composeTextFull, supports, isGreeting, ACT_AR, arDigits } from "./acts_runtime.mjs";
 // The acts that make the headline: what the message is doing, which the composer knows structurally.
 // The order the headline is chosen in: the specific doing first, the sentence properties last.
-const MOVE_ORDER = ["betrayal", "provocation", "threat", "reassurance", "refusal", "question",
+const MOVE_ORDER = ["betrayal", "neglect", "provocation", "threat", "reassurance", "refusal", "question",
   "closing", "surrender", "request", "negation", "emphasis", "softener", "surprise", "reason",
   "continuation", "addendum", "vocative"];
-const DECISIVE_ACTS = new Set(["betrayal", "provocation", "threat", "reassurance", "question", "negation", "closing", "refusal"]);
+const DECISIVE_ACTS = new Set(["betrayal", "neglect", "provocation", "threat", "reassurance", "question", "negation", "closing", "refusal"]);
 // Tones a decisive act's own rows can support. تهديد excludes the warm tones by the owner's reading.
 // Measured on the 120 accusation rows, not on anybody's judgement: only 10 of 120 read warm, 7 of those
 // carry laughing emoji, and none of the direct accusations without emoji read warm. محايد is legitimate —
@@ -42,7 +42,7 @@ const DECISIVE_ACTS = new Set(["betrayal", "provocation", "threat", "reassurance
 // by who is speaking.
 const NOT_WARM = ["محايد", "متضايق", "قلق", "غاضب", "حزين"];
 const WARM_TONES = ["دافي", "مرح", "محايد"];
-const TONE_GUARD = { provocation: NOT_WARM, betrayal: NOT_WARM, threat: NOT_WARM,
+const TONE_GUARD = { provocation: NOT_WARM, betrayal: NOT_WARM, threat: NOT_WARM, neglect: NOT_WARM,
                      reassurance: WARM_TONES };
 
 export const NEGATORS = new Set(["مش", "ما", "لا", "بلاش", "مفيش", "ابدا", "ولا", "مب", "غير"]);
@@ -438,7 +438,10 @@ export class Engine {
     if (out.tone && out.tone_subword) out.layer_agreement = { word_vs_subword: out.tone.label === out.tone_subword.label, note: "when the two corpus layers disagree the reading is less reliable: on the idiom probe that happens for 39% of the confidently-wrong rows against 21% of correct benchmark rows, so use it to soften the wording, not to hide the answer" };
     return Object.keys(out).length ? out : null;
   }
-  classify(text) {
+  // `prev` is the message being answered. It is accepted and unused: nothing may change until a rule
+  // earns it (the tone-copy rule measured 0.431 against a 0.646 constant). Absent or present, the
+  // output is byte-identical to before.
+  classify(text, prev) {
     const { raw, match, emoji } = tokenize(text);
     let acts = [], trace = [];
     if (this.actsLayer) {

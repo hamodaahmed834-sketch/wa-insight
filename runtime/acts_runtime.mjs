@@ -275,11 +275,21 @@ function futureForm(tok) {
 // «بتخوني»، «بتكلمي حد تاني»، «بتكدبي عليا»، «انت مع مين»، «شفتك مع حد». The labeller's 120 rows are
 // full of these and most are present tense, so the future-only detector missed the commonest form.
 const ACCUSE_RE = /(بتخون|بتكذب|بتكدب|بتكلمي?\s+(?:حد|واحد|بنت)|بتكلم\s+حد|مع\s+مين|شفتك\s+مع|بتضحكي?\s+عليا|خنتيني)/;
+// إهمال: neglect, the quiet grievance. Measured on the labeller's 120 accusation rows — 23 of 28 caught
+// with zero false positives across the other 92 — and the two rows it deliberately skips are «انا مش مهتم»,
+// where the speaker is describing their own flatness rather than the other person's neglect.
+const NEGLECT_RE = /(مش\s*مهتم|مو\s*مهتم|مبتهتم|بتطنش|سايبني|سيباني|مش\s*بترد|مش\s*بتسال|مش\s*بتسأل|مش\s*فاضي\s*ليا|مش\s*حاسس\s*بيا|مش\s*حاسه\s*بيا|مكبره\s*دماغك|مش\s*بتسأل\s*عني|نسيتني|نسيتيني)/;
+const SELF_FLAT_RE = /(^|\s)انا\s*(مش|مو|مب)\s*مهتم/;
 const JOKE_RE = /(من الضحك|هزار|بهزر|بهرز|بمزح|بمزاح|هضحك|😂|🤣|😹|😆)/;
 
 export function detectProvocation(text) {
   const toks = (text || "").trim().split(/\s+/).filter(Boolean).map(stripEdge);
   if (JOKE_RE.test(text || "")) return [null, null];
+  if (NEGLECT_RE.test(text || "") && !SELF_FLAT_RE.test(text || "")) {
+    return ["neglect", { word: "إهمال", function: "إهمال", is_act: true,
+      effect: "إهمال: شكوى من عدم الاهتمام — مش غضب، زعل هادي",
+      gloss: "شكوى إن الطرف التاني مش مهتم أو سايبه أو ناسيه" }];
+  }
   const acc = (text || "").match(ACCUSE_RE);
   if (acc) {
     return ["betrayal", { word: acc[0], function: "خيانة", is_act: true,
@@ -404,7 +414,7 @@ const DECISIVE = new Set(["provocation", "betrayal", "reassurance"]);
 export const ACT_AR = {
   request: "طلب", vocative: "نداء", negation: "نفي", refusal: "رفض", emphasis: "توكيد",
   reason: "سبب", softener: "تلطيف", continuation: "استكمال", addendum: "إضافة", question: "سؤال",
-  surrender: "استسلام", threat: "تهديد", closing: "إقفال", provocation: "تهديد", betrayal: "خيانة",
+  surrender: "استسلام", threat: "تهديد", closing: "إقفال", provocation: "تهديد", betrayal: "خيانة", neglect: "إهمال",
   surprise: "مفاجأة", reassurance: "طمأنة",
 };
 export function arDigits(n) {
