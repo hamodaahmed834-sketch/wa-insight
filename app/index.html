@@ -1446,13 +1446,12 @@ function verdictBlock(text) {
     </div>
     <p style="margin:0;font-size:15px">${plain}${unclear ? ' — والقراءة مش واضحة، فمش بنسمي مود.' : ''}</p>
     ${disagree ? `<p class="note" style="margin:6px 0 0">فيه خلاف بين طبقتين، فخدها كاحتمال.</p>` : ''}
-    <p class="note" style="margin:6px 0 0">كاشف الأسئلة ممكن يحسب سؤال بلاغي سؤال، والوسم مش حكم.</p>
     <details style="margin-top:10px"><summary class="note" style="cursor:pointer">تفاصيل</summary>
       <div class="note" style="margin-top:8px">
         الطبقة اللي ردت: ${genOk ? 'موديل الجمل المولّدة' : (corpus === sw ? 'موديل الكلمات الجزئية' : 'موديل الكلمات الكاملة')}<br>
         وضوح القراءة ${clarityP === null ? '—' : Math.round(clarityP * 100) + '٪'} — دي نسبة النبرة الأعلى بين التمانية بعد المعايرة (حرارة الطبقة ${chosen && chosen.temperature !== undefined ? chosen.temperature : '—'})، ونفس الرقم اللي عليه قرار «الطبقة واثقة ولا لأ». النسبة الخام قبل المعايرة ${rawShare === null ? '—' : Math.round(rawShare * 100) + '٪'}. تحت ${Math.round(UNCLEAR * 100)}٪ بس بنقول «مش واضحة».<br>
         أقرب نبرة (مخبية تحت الحد): ${chosen ? esc(chosen.label) : '—'}<br>
-        ثقة السؤال: ${learnedP !== null ? learnedP.toFixed(2) + ' (حد ' + (QMODEL.threshold || 0.95) + ')' : '—'}<br>
+        ثقة السؤال: ${learnedP !== null ? learnedP.toFixed(2) + ' (حد ' + (QMODEL.threshold || 0.95) + ')' : '—'} — والوسم مش حكم: الكاشف ممكن يحسب سؤال بلاغي سؤال زي «ازيك عامل ايه» أو «انا مالي ومال الاء دي».<br>
         ثقة النبرة: ${chosen ? chosen.p.toFixed(2) : '—'}<br>
         أوزان الكلمات: ${(chosen && chosen.top_words || []).slice(0, 5).map((w) => `${esc(w.word)} ${Number(w.contribution).toFixed(2)}`).join('، ') || '—'}<br>
         النبرة العامة: ${esc(r.label)} ${r.polarity_score ? '(' + r.polarity_score.toFixed(2) + ')' : ''}
