@@ -14,6 +14,7 @@ export const VERSION = "1.0.0";
 
 
 
+
 const AR_DIGITS_MAP = { "٠": "0", "١": "1", "٢": "2", "٣": "3", "٤": "4", "٥": "5", "٦": "6", "٧": "7", "٨": "8", "٩": "9", "۰": "0", "۱": "1", "۲": "2", "۳": "3", "۴": "4", "۵": "5", "۶": "6", "۷": "7", "۸": "8", "۹": "9" };
 const MARKS_RE = /[\u200e\u200f\u202a-\u202e\u2066-\u2069\u00a0\ufeff\u061c\u0640]/g;
 const DIAC_RE = /[\u0610-\u061a\u064b-\u065f\u0670\u06d6-\u06ed]/g;
@@ -615,7 +616,7 @@ export class Engine {
         const v = supports(lab2, acts, this.actsLayer.actTone, this.actsLayer.actToneBase);
         unresolved = v.supported ? null : v.evidence;
         unresolvedReason = null;
-      } catch (exc) { if (process.env.WA_DEBUG) console.error("READER THROW:", exc && exc.message, exc && exc.stack && exc.stack.split("\n")[1]); }
+      } catch (exc) { /* a reading that throws must still not empty the panel */ }
     }
     if (!toneReported && this.m.supervised && this.m.supervised.models
         && this.m.supervised.models.tone) {
