@@ -5950,7 +5950,7 @@ function verdictBlock(text) {
   const isUnclearTone = toneShown === 'مش واضح';
   const reason = move
     ? (arabicActEffects.length ? arabicActEffects.join(' · ') : (fnBits.length ? fnBits.join(' · ') : 'الحركة دي واضحة من تركيب الجملة.'))
-    : (isUnclearTone ? 'مفيش إشارة مزاج في الكلام، فمش بنخمّن.' : 'مفيش حركة واضحة في الجملة، فالقراءة جاية من الكلمات.');
+    : (isUnclearTone ? 'مفيش إشارة مزاج في الكلام، فمش بنخمّن.' : ((typeof r.tone_why === 'string' && r.tone_why.trim()) ? r.tone_why.trim() : 'مفيش حركة واضحة في الجملة، فالقراءة جاية من الكلمات.'));
   const clauses = [];
   if (disagree && move) clauses.push('والطبقتين شايفينها غير بعض، فخدها كاحتمال');
   const plain = clauses.length ? `${reason} — ${clauses.join('، ')}` : reason;

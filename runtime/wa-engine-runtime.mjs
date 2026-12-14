@@ -802,7 +802,7 @@ export class Engine {
     // displayed outcome: a panel that says it does not know on a sentence whose meaning is obvious
     // reads as having given up. So: the move first (the act the composer actually knows), the tone
     // under it, always present, with its measured accuracy from the clarity map.
-    let toneReported = null, toneRaw = null, toneProbs = null, ruleError = null;
+    let toneReported = null, toneRaw = null, toneProbs = null, ruleError = null, whyTone = null;
     let unresolvedReason = null, unresolved = null, move = null, moveAct = null, moveSyntactic = null, toneGuarded = false, humourRefused = false, boundaryGuarded = false, humourForced = false, phraseGuarded = false, pm = null;
     // One flag for "a shape already decided this tone". The fallback reads it instead of re-listing every
     // rule above itself: the list of shapes grows, and a fallback that has to be told each one by name is
@@ -1760,6 +1760,23 @@ export class Engine {
             choice = "متضايق"; toneGuarded = true; shapeTone = true;
           }
         }
+        // ---- why the reading came out the way it did ------------------------------------------------
+        // A description of the signal that decided, never a decision: it is computed after the tone is
+        // settled and nothing below reads it back. A single-word message shows only this line, so a fixed
+        // «the words decided» on an emoji or a dictionary word is the card lying about its own reason.
+        {
+          const _w = String(text || "");
+          const _wt = _w.split(/[\s،.:؛!؟\n]+/).filter(Boolean);
+          const _emojiOnly = !!_w.trim() && !/[\u0621-\u064Aa-zA-Z]/.test(_w);
+          const WHY_MOOD_WORD = /(?:^|[\s،.:؛!؟\n])(?:و|ف)?(?:زعل|حزن|مبسوط|فرح|متضايق|ضايق|تعب|قرف|طفش|زهق|قلق|خوف|خايف|مكسور|مقهور|محبط|مخنوق|مقموط|مش\s+قادر|مش\s+طايق|كرهتك)/;
+          const WHY_BLAME = /(?:^|[\s،.:؛!؟\n])(?:قلبي|قلبى|قلبك)\s+(?:وجعني|تعبني|كسرني)|(?:وجعتني|جرحتني|كسرتني|زعلتني|ضايقني)/;
+          if (choice === "مش واضح") whyTone = "none";
+          else if (_emojiOnly) whyTone = "emoji";
+          else if (WHY_BLAME.test(_w)) whyTone = "blame";
+          else if (WHY_MOOD_WORD.test(_w) && _wt.length <= 4 && choice !== "محايد") whyTone = "word";
+          else if (toneGuarded && moveAct) whyTone = "act";
+          else if (toneGuarded && (acts || []).includes("vocative")) whyTone = "blame";
+        }
         toneReported = choice;
         // The three support signals stay behind the scenes: they decide when the number should be low,
         // never whether to show a reading.
@@ -1786,6 +1803,12 @@ export class Engine {
       rule_error: ruleError,
       humour_note: humourRefused ? "القراءة كانت هتكون هزار، بس مفيش في الكلام حاجة تقول هزار — فمفيش مرح" : null,
       tone_raw: toneRaw, tone_probs: toneProbs, tone_guarded: toneGuarded,
+      tone_why: whyTone === "none" ? "مفيش إشارة مزاج في الكلام، فمش بنخمّن"
+        : whyTone === "emoji" ? "الإيموجي هو الإشارة"
+        : whyTone === "word" ? "الكلمة نفسها فيها مزاج"
+        : whyTone === "blame" ? "فيها لوم موجّه للمخاطب"
+        : whyTone === "act" ? `الفعل في الجملة: ${move || (moveAct && ACT_AR[moveAct]) || moveAct}`
+        : null,
       unresolved_reason: unresolvedReason, unresolved, polarity_score: score, polarity_words: hits, lexicon_flags: flags, flag_words: flagWords,
       learned_tone: { p_positive: Math.round(pPos * 1e4) / 1e4, log_odds: Math.round(s * 1e3) / 1e3, top_words: thits.slice(0, 6), note: "trained on emoji distant labels; weak on its own" },
       topics, emoji, tokens: raw.length, model_labels: this.modelLabels(match) };
