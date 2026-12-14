@@ -24,6 +24,8 @@ const STRETCH_RE = /(.)\1{1,}/g;
 const STRETCHED_RE = /(.)\1{2,}/;
 const LETTER_TEST = /\p{L}/u;
 const WS_RE = /[ \t]+/g;
+import { loadLayer, composeTextFull } from "./acts_runtime.mjs";
+
 export const NEGATORS = new Set(["مش", "ما", "لا", "بلاش", "مفيش", "ابدا", "ولا", "مب", "غير"]);
 
 export function clean(t) {
@@ -178,6 +180,7 @@ const sigmoid = (z) => 1 / (1 + Math.exp(-Math.max(-60, Math.min(60, z))));
 export class Engine {
   constructor(model) {
     this.m = model;
+    this.actsLayer = null;
     this.lex = model.lexicons || {};
     this.pol = { pos: new Set((model.polarity || {}).pos || []), neg: new Set((model.polarity || {}).neg || []) };
     this.index = new Map();
@@ -203,6 +206,21 @@ export class Engine {
     if (model.conversation_model) this.fast.set("conversation_model|chat", fold(model.conversation_model));
   }
   static fromModel(json) { return new Engine(json); }
+
+  // The acts layer is its own file (data/acts-layer.json), never inside the model artifact: the
+  // artifact carries the weights the benchmark measures, the composer reads this. Without it
+  // classify() returns no acts and no trace, which is what the page was seeing.
+  loadActs(layerJson) { this.actsLayer = loadLayer(layerJson); return this; }
+
+  static async fromFiles(modelPath, actsPath) {
+    const eng = await Engine.fromFile(modelPath);
+    if (typeof process !== "undefined" && process.versions && process.versions.node) {
+      const fs = await import("node:fs/promises");
+      return eng.loadActs(JSON.parse(await fs.readFile(actsPath, "utf8")));
+    }
+    const res = await fetch(actsPath);
+    return eng.loadActs(await res.json());
+  }
   static async fromFile(path) {
     if (typeof process !== "undefined" && process.versions && process.versions.node) {
       const fs = await import("node:fs/promises");
@@ -403,6 +421,16 @@ export class Engine {
   }
   classify(text) {
     const { raw, match, emoji } = tokenize(text);
+    let acts = [], trace = [];
+    if (this.actsLayer) {
+      try {
+        const c = composeTextFull(text, this.actsLayer, tokenize, normToken);
+        acts = c.acts; trace = c.trace;
+      } catch (exc) {
+        trace = [{ word: null, function: null, is_act: false, gloss: "",
+                   effect: "composer failed: " + String(exc) }];
+      }
+    }
     const { lex, topics } = this.scan(match);
     const { score, hits } = this.polarity(match);
     const tone = this.m.tone;
@@ -416,7 +444,7 @@ export class Engine {
     const label = score > 0 ? "positive" : (score < 0 ? "negative" : "neutral");
     const flags = ["conflict", "repair", "affection", "greeting", "goodbye", "gratitude", "refusal", "question_words"].filter((k) => lex[k].length);
     const flagWords = {}; for (const k of flags) flagWords[k] = lex[k].slice(0, 6);
-    return { label, polarity_score: score, polarity_words: hits, lexicon_flags: flags, flag_words: flagWords,
+    return { label, acts, trace, polarity_score: score, polarity_words: hits, lexicon_flags: flags, flag_words: flagWords,
       learned_tone: { p_positive: Math.round(pPos * 1e4) / 1e4, log_odds: Math.round(s * 1e3) / 1e3, top_words: thits.slice(0, 6), note: "trained on emoji distant labels; weak on its own" },
       topics, emoji, tokens: raw.length, model_labels: this.modelLabels(match) };
   }

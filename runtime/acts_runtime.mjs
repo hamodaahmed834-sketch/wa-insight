@@ -1,0 +1,299 @@
+// The act composer, in the phone runtime.
+//
+// A line-for-line port of wa_engine/lexicon_meanings.compose with the phrase layer and the clitic
+// splitter it reads: same branches, same order, same acts out. Parity with the trainer is tested on
+// a fixed sentence set (acts_parity.py), because a composer that drifts by one act is worse than no
+// composer: the trace would explain a reading the engine never made.
+//
+// Data comes from data/acts-layer.json, which is exported from the same lexicon the trainer reads.
+// No import from the runtime here, on purpose: the runtime imports this module to put acts into
+// classify(), and a two-way import would be a cycle. The tokeniser is passed in instead.
+
+const NEG = "نفي", CONT = "استمرار", REQ = "طلب", CLOSE = "إقفال", SURR = "استسلام",
+  QUEST = "استفهام", THREAT = "تهديد", REFUSE = "رفض", BYE = "وداع", RECIP = "متقابل";
+const VERB_FUNCTIONS = new Set(["طلب", "استمرار", "إقفال", "استسلام", "تهديد", "تحذير"]);
+const NOTHING = new Set(["مش وظيفي", "غير معروف", null, undefined, ""]);
+
+export function loadLayer(layer) {
+  const stems = layer.stems || {};
+  return {
+    lex: layer.lex || {},
+    phrases: layer.phrases || {},
+    maxPhraseTokens: layer.max_phrase_tokens || 3,
+    actOfFunction: layer.act_of_function || {},
+    handled: new Set(layer.handled || []),
+    condKeywords: layer.cond_keywords || {},
+    functionWords: new Set(layer.function_words || []),
+    suffixes: layer.suffixes || {},
+    suffixOrder: layer.suffix_order || Object.keys(layer.suffixes || {}),
+    stems,
+    exclusions: layer.exclusions || {},
+  };
+}
+
+export function mergePhrases(tokens, L, norm = (x) => x) {
+  const out = [], spans = [];
+  let i = 0;
+  while (i < tokens.length) {
+    let hit = null;
+    for (let n = L.maxPhraseTokens; n > 1; n--) {
+      if (i + n <= tokens.length) {
+        const cand = tokens.slice(i, i + n).map(norm).join(" ");
+        if (L.phrases[cand]) { hit = [cand, n]; break; }
+      }
+    }
+    if (hit) {
+      const [cand, n] = hit;
+      out.push(cand);
+      spans.push({ phrase: cand, tokens: tokens.slice(i, i + n), at: out.length - 1,
+                   function: L.phrases[cand].f, gloss_ar: L.phrases[cand].g });
+      i += n;
+    } else {
+      out.push(tokens[i]);
+      i += 1;
+    }
+  }
+  return [out, spans];
+}
+
+export function candidates(token, raw, L, tokenCount = 0, minSurfaces = 4) {
+  if (L.exclusions && Object.prototype.hasOwnProperty.call(L.exclusions, token)) return [];
+  if (raw && raw.endsWith("ة")) return [];
+  const out = [];
+  for (const affix of L.suffixOrder) {
+    if (!token.endsWith(affix)) continue;
+    let stem = token.slice(0, token.length - affix.length);
+    if (stem.length < 2) continue;
+    let info = L.stems[stem];
+    if (stem.endsWith("ت") && (!info || (!info.a && !info.f))) {
+      const alt = stem.slice(0, -1) + "ه";
+      if (L.stems[alt] && (L.stems[alt].a || L.stems[alt].f)) { stem = alt; info = L.stems[alt]; }
+    }
+    if (!info) continue;
+    if (affix === "لك" && !(stem.endsWith("ت") || VERB_FUNCTIONS.has(info.f))) continue;
+    if (!info.a) {
+      if (!info.f) continue;
+      if ((info.s || 0) < minSurfaces) continue;
+    }
+    out.push([info.s || 0, info.c || 0, stem, affix]);
+  }
+  // Python sorts tuples descending: surfaces, then count, then stem, then affix.
+  out.sort((x, y) => (y[0] - x[0]) || (y[1] - x[1]) ||
+    (x[2] < y[2] ? 1 : x[2] > y[2] ? -1 : 0) || (x[3] < y[3] ? 1 : x[3] > y[3] ? -1 : 0));
+  return out;
+}
+
+function functionOf(word, L) {
+  const r = L.lex[word];
+  return r ? (r.f || null) : null;
+}
+
+export function conditionMatches(cond, tokens, i, L) {
+  if (!cond) return false;
+  const c = String(cond).trim();
+  const low = c.toLowerCase();
+  let j, direction;
+  if (c.includes("قبلها") || c.includes("قبله") || low.includes("before")) { j = i - 1; direction = "before"; }
+  else if (c.includes("بعدها") || c.includes("بعده") || low.includes("after")) { j = i + 1; direction = "after"; }
+  else if (c.includes("أول") || c.includes("اول") || low.includes("first")) { j = 0; direction = "first"; }
+  else if (c.includes("آخر") || c.includes("اخر") || low.includes("last")) { j = tokens.length - 1; direction = "last"; }
+  else if (c.includes("في الجملة") || c.includes("سابق") || low.includes("anywhere")) { j = null; direction = "anywhere"; }
+  else { j = i + 1; direction = "after"; }
+
+  let named = null;
+  const m = c.match(/«([^»]+)»/);
+  if (m) named = m[1].trim();
+  else if (c.includes("كلمة")) named = c.split("كلمة").slice(1).join("كلمة").trim().replace(/^[«»"'. ]+|[«»"'. ]+$/g, "");
+  else {
+    let rest = c;
+    for (const w of ["قبلها", "قبله", "بعدها", "بعده", "أول", "اول", "آخر", "اخر", "في الجملة", "سابق"]) rest = rest.split(w).join(" ");
+    rest = rest.trim().replace(/^[«»"'. ]+|[«»"'. ]+$/g, "");
+    if (rest && !(rest in L.condKeywords) && !L.functionWords.has(rest)) named = rest;
+  }
+
+  if (named) {
+    if (direction === "anywhere") return tokens.some((t) => t === named);
+    if (direction === "first") return tokens.length > 0 && tokens[0] === named;
+    if (direction === "last") return tokens.length > 0 && tokens[tokens.length - 1] === named;
+    return j >= 0 && j < tokens.length && tokens[j] === named;
+  }
+
+  let want = null;
+  for (const k of Object.keys(L.condKeywords)) {
+    if (c.includes(k)) { want = L.condKeywords[k]; break; }
+  }
+  if (want === null) return false;
+  if (direction === "anywhere") { for (let k = 0; k < i; k++) if (functionOf(tokens[k], L) === want) return true; return false; }
+  if (direction === "first") return tokens.length > 0 && functionOf(tokens[0], L) === want;
+  if (direction === "last") return tokens.length > 0 && functionOf(tokens[tokens.length - 1], L) === want;
+  return j >= 0 && j < tokens.length && functionOf(tokens[j], L) === want;
+}
+
+function splitterFor(L) {
+  return (token) => {
+    const cands = candidates(token, null, L, 0);
+    if (!cands.length) return null;
+    const [, , stem, affix] = cands[0];
+    return [stem, affix, L.suffixes[affix]];
+  };
+}
+
+export function composeActs(tokens, L, splitter = null) {
+  const split = splitter || splitterFor(L);
+  const acts = [], trace = [];
+  let pendingNegation = false;
+
+  const addAct = (a) => { if (!acts.includes(a)) acts.push(a); };
+
+  for (let i = 0; i < tokens.length; i++) {
+    const w = tokens[i];
+    let r = L.phrases[w] ? { f: L.phrases[w].f, g: L.phrases[w].g } : L.lex[w];
+    if (r && L.phrases[w]) r = { function: L.phrases[w].f, gloss_ar: L.phrases[w].g };
+    else if (r) r = { function: r.f, polarity: r.p, flips_next: r.n, contexts: r.c, gloss_ar: r.g };
+    let splitNote = null;
+    const saysNothing = r && !r.function && !r.gloss_ar;
+    if ((!r || saysNothing) && split) {
+      const hit = split(w);
+      if (hit) {
+        const [stem, affix, affixMeaning] = hit;
+        const pr = L.phrases[stem] ? { function: L.phrases[stem].f, gloss_ar: L.phrases[stem].g } : null;
+        const lx = L.lex[stem];
+        r = pr || (lx ? { function: lx.f, polarity: lx.p, flips_next: lx.n, contexts: lx.c, gloss_ar: lx.g } : null);
+        splitNote = `«${w}» = «${stem}» + «${affix}» (${affixMeaning})`;
+      }
+    }
+    let chosen = null;
+    if (r) {
+      for (const ctx of r.contexts || []) {
+        if (conditionMatches(ctx.w, tokens, i, L)) { chosen = ctx; break; }
+      }
+    }
+    const known = !!r && (!NOTHING.has(r.function) || !!r.gloss_ar);
+    const fn = chosen ? chosen.f : (r ? r.function : null);
+    const effect = [];
+    if (fn === NEG) {
+      pendingNegation = true;
+      effect.push("negation");
+      addAct("negation");
+      if (r && r.flips_next) effect.push("flips the next word");
+    } else if (fn === CONT) {
+      addAct("continuation");
+      effect.push("continuation");
+      if (pendingNegation) { addAct("refusal"); effect.push("with the negation before it -> refusal"); pendingNegation = false; }
+    } else if (fn === REQ) {
+      addAct("request");
+      effect.push("request");
+      if (pendingNegation) { addAct("refusal"); effect.push("negated request -> refusal"); pendingNegation = false; }
+    } else if (fn === CLOSE) { addAct("closing"); effect.push("closing"); }
+    else if (fn === SURR) { addAct("surrender"); effect.push("surrender"); }
+    else if (fn === QUEST) { addAct("question"); effect.push("question"); }
+    else if (fn === THREAT) { addAct("threat"); effect.push("threat"); }
+    else if (fn === REFUSE) { addAct("refusal"); effect.push("رفض"); }
+    else if (fn === BYE) { addAct("departure"); effect.push("وداع: انتهاء أو مغادرة"); }
+    else if (fn === RECIP) {
+      if (trace.length) {
+        trace[trace.length - 1].effect = (trace[trace.length - 1].effect ? trace[trace.length - 1].effect + "; " : "") +
+          "متقابل: الفعل واقع من كل واحد على التاني";
+        trace[trace.length - 1].reciprocal = true;
+      } else effect.push("متقابل بلا فعل قبله");
+    } else if (L.actOfFunction[fn]) {
+      addAct(L.actOfFunction[fn]);
+      effect.push(`${fn}`);
+    }
+    if (fn && !L.handled.has(fn) && !NOTHING.has(fn) && !chosen) effect.push(`${fn}: وظيفة مسجّلة ولسه مفيش فرع ليها`);
+    if (splitNote) effect.push(splitNote);
+    if (chosen) effect.push(`sense from condition «${chosen.w}»`);
+    if (!known) {
+      if (pendingNegation) effect.push("unknown word, inferred inside the negation");
+      else if (i + 1 < tokens.length && functionOf(tokens[i + 1], L) === CONT) effect.push("unknown word, inferred as part of what follows");
+      else if (i > 0 && functionOf(tokens[i - 1], L) === REQ) effect.push("unknown word, inferred inside a request");
+      else effect.push("unknown word, no role inferred");
+    }
+    // A polarity word consumes the pending negation: «مش عارف» is not a refusal, the negation
+    // already landed on the word it flips. Without this the composer kept the negation pending and
+    // turned the next continuation into a refusal the trainer never produced.
+    const pol = (r && r.polarity) || 0;
+    if (pol) {
+      if (pendingNegation) { effect.push(`polarity ${pol > 0 ? "+" + pol : pol} flipped by the negation`); pendingNegation = false; }
+      else effect.push(`polarity ${pol > 0 ? "+" + pol : pol}`);
+    }
+    if (effect.length) {
+      trace.push({ word: w, function: fn || "—", polarity: pol,
+                   effect: effect.join("; "), known, ...(chosen ? { sense: chosen.w } : {}) });
+    }
+  }
+  return { acts, trace };
+}
+
+export function composeText(text, L, tok, norm) {
+  const toks = tok(text);
+  const [merged, spans] = mergePhrases(toks.match, L, norm || ((x) => x));
+  const { acts, trace } = composeActs(merged, L);
+  return { acts, trace, spans, merged };
+}
+
+// ---- the provocation family, mirrored from wa_engine/acts_future.py -------------------------
+// First-person future aimed at the second person, with a replacement, a comparison or a leaving
+// verb. No mood is named here: the tone comes from the learned act table.
+const FUTURE_RE = /^ه[\u0621-\u064a]{2,}$/;
+const NOT_FUTURE = new Set(["هو", "هي", "هما", "هنا", "هناك", "هكذا", "هل", "هيه", "هوة", "هيا",
+  "هذا", "هذه", "هز", "هيبة", "هزار", "هزارك", "هبل", "هبلة", "هروب", "هجوم", "هدوء"]);
+const SECOND_PERSON = new Set(["منك", "عليك", "عليكي", "ليك", "ليكي", "بيك", "بيكي", "معاك",
+  "معاكي", "عنك", "فيك", "انك", "انتي", "انت", "لك", "لكي", "عندك", "عندكي", "بعدك", "قبلك",
+  "وراك", "غيرك", "بدالك", "لوحدك", "جنبك", "حدك"]);
+const COMPARATIVE = new Set(["احسن", "أحسن", "افضل", "أفضل", "اجمل", "أجمل", "ارخص", "اكتر", "أكتر"]);
+const REPLACE_NOUN = new Set(["واحده", "واحدة", "واحد", "حد", "بنت", "ست", "جوز", "عريس", "شخص", "ناس", "غير"]);
+const ALTERNATIVE = new Set(["تاني", "تانيه", "تانية", "تانيين", "غير", "غيرك", "بدالك", "بدال", "جديد", "جديدة"]);
+const LEAVING = ["سيب", "مشي", "رجع", "بعد", "طلق", "انهي", "خلص", "سافر", "اتجوز"];
+const OBJECT_SUFFIX = ["ك", "لك", "كي", "لكي"];
+const NEGATORS = new Set(["مش", "ما", "لا", "مب", "بلاش", "مفيش"]);
+const LEAD = new Set(["و", "ف"]);
+const stripEdge = (t) => t.replace(/^[؟!?.,،؛:…\u200f\u200e]+|[؟!?.,،؛:…\u200f\u200e]+$/g, "");
+
+function futureForm(tok) {
+  let probe = tok;
+  while (probe.length > 3 && LEAD.has(probe[0]) && probe[1] === "ه") probe = probe.slice(1);
+  if (NOT_FUTURE.has(probe) || !FUTURE_RE.test(probe)) return null;
+  return probe;
+}
+
+export function detectProvocation(text) {
+  const toks = (text || "").trim().split(/\s+/).filter(Boolean).map(stripEdge);
+  if (!toks.length) return [null, null];
+  const futures = [];
+  toks.forEach((t, i) => { const f = futureForm(t); if (f) futures.push([i, f]); });
+  if (!futures.length) return [null, null];
+
+  const second = toks.filter((t) => SECOND_PERSON.has(t));
+  const objectSuffix = futures.filter(([, t]) => t.length > 4 && OBJECT_SUFFIX.some((s) => t.endsWith(s)));
+  const comparison = toks.filter((t) => COMPARATIVE.has(t));
+  const replace = toks.filter((t) => REPLACE_NOUN.has(t) || ALTERNATIVE.has(t));
+  const leaving = futures.filter(([, t]) => LEAVING.some((lv) => t.includes(lv)));
+  const negatedLeaving = leaving.length > 0 && toks.some((t) => NEGATORS.has(t));
+
+  const hasSecond = second.length > 0 || objectSuffix.length > 0;
+  if (!hasSecond && !negatedLeaving) return [null, null];
+  const replacement = comparison.length > 0 || (replace.length > 0 && toks.some((t) => ALTERNATIVE.has(t)));
+  if (!replacement && !leaving.length) return [null, null];
+
+  const seen = [`future ${futures[0][1]}`];
+  if (!hasSecond) seen.push("a negated leaving verb with no explicit second person");
+  if (second.length) seen.push(`second person «${second[0]}»`);
+  if (objectSuffix.length) seen.push(`the future verb carries the object «${objectSuffix[0][1]}»`);
+  if (comparison.length) seen.push(`comparison «${comparison[0]}»`);
+  if (replace.length) seen.push(`replacement «${replace[0]}»`);
+  if (leaving.length) seen.push(`leaving verb «${leaving[0][1]}»`);
+  return ["provocation", { word: futures[0][1], function: "تهديد", is_act: true,
+    effect: "provocation: " + seen.join(" + "),
+    gloss: "نية مستقبلية بصيغة المتكلم موجّهة للمخاطب، ببديل أو مقارنة أو ترك" }];
+}
+
+export function composeTextFull(text, L, tok, norm) {
+  const r = composeText(text, L, tok, norm);
+  const [act, entry] = detectProvocation(text);
+  if (act && !r.acts.includes(act)) r.acts.push(act);
+  if (entry) r.trace.push(entry);
+  if (!r.acts.length) r.trace.push({ word: null, function: null, is_act: false, gloss: "",
+    effect: "no act in this sentence: the reading rests on word frequencies alone" });
+  return r;
+}
