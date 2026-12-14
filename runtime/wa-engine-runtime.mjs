@@ -597,7 +597,7 @@ export class Engine {
     // displayed outcome: a panel that says it does not know on a sentence whose meaning is obvious
     // reads as having given up. So: the move first (the act the composer actually knows), the tone
     // under it, always present, with its measured accuracy from the clarity map.
-    let toneReported = null, toneRaw = null, toneProbs = null;
+    let toneReported = null, toneRaw = null, toneProbs = null, ruleError = null;
     let unresolvedReason = null, unresolved = null, move = null, moveAct = null, moveSyntactic = null, toneGuarded = false, humourRefused = false, boundaryGuarded = false, humourForced = false, phraseGuarded = false, pm = null;
     // One flag for "a shape already decided this tone". The fallback reads it instead of re-listing every
     // rule above itself: the list of shapes grows, and a fallback that has to be told each one by name is
@@ -1194,7 +1194,12 @@ export class Engine {
         const v = supports(lab2, acts, this.actsLayer.actTone, this.actsLayer.actToneBase);
         unresolved = v.supported ? null : v.evidence;
         unresolvedReason = null;
-      } catch (exc) { /* a reading that throws must still not empty the panel */ }
+      } catch (exc) {
+        // A rule that throws used to fall back to the default in silence: one undefined constant took the whole
+        // tone block out on every sentence and nothing in the output said so. The reading still falls back, but
+        // the failure now shows on the card data as rule_error, so it is caught by looking rather than by luck.
+        ruleError = String((exc && exc.message) || exc);
+      }
     }
     if (!toneReported && this.m.supervised && this.m.supervised.models
         && this.m.supervised.models.tone) {
@@ -1206,6 +1211,7 @@ export class Engine {
     return { label, acts, trace, move, move_act: moveAct, move_syntactic: moveSyntactic, tone_reported: toneReported,
       phrase: pm ? pm.phrase : null, phrase_guarded: phraseGuarded,
       humour_refused: humourRefused, humour_forced: humourForced, boundary_guarded: boundaryGuarded,
+      rule_error: ruleError,
       humour_note: humourRefused ? "القراءة كانت هتكون هزار، بس مفيش في الكلام حاجة تقول هزار — فمفيش مرح" : null,
       tone_raw: toneRaw, tone_probs: toneProbs, tone_guarded: toneGuarded,
       unresolved_reason: unresolvedReason, unresolved, polarity_score: score, polarity_words: hits, lexicon_flags: flags, flag_words: flagWords,
