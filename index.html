@@ -147,6 +147,10 @@
       <div class="kpi" style="text-align:center"><b id="bCls">—</b><span>التصنيفات اللي اتعملت</span></div>
       <div class="kpi" style="text-align:center"><b id="bUnd">—</b><span>الفهم اللي اتعمل</span></div>
     </div>
+    <div class="grid" style="grid-template-columns:1fr 1fr;gap:10px;margin-top:10px">
+      <div class="kpi" style="text-align:center"><b id="qWords">—</b><span>كلمة ظهرت في رسالة متوسمة</span></div>
+      <div class="kpi" style="text-align:center"><b id="qWordsTotal">—</b><span>من كلمات المحادثات</span></div>
+    </div>
     <div id="bCats" style="margin-top:12px"></div>
     <div class="row" style="justify-content:space-between;margin-top:10px">
       <span class="note" id="bChat">—</span>
@@ -5696,7 +5700,8 @@ function startStatusPolling() {
 }
 
 async function loadQueue() {
-  let meta = null, prog = null;
+  let meta = null, prog = null, stats = null;
+  try { const r = await fetch('./data/word-stats.json', { cache: 'no-store' }); if (r.ok) stats = await r.json(); } catch (e) {}
   try { const r = await fetch('./data/queue-meta.json', { cache: 'no-store' }); if (r.ok) meta = await r.json(); } catch (e) {}
   try { const r = await fetch('./data/labels_progress.json', { cache: 'no-store' }); if (r.ok) prog = await r.json(); } catch (e) {}
   const total = meta ? meta.messages : 0;
@@ -5706,6 +5711,9 @@ async function loadQueue() {
   $('qMsgs').textContent = meta ? ar(meta.windows) : '—';
   $('qBar').style.width = total ? Math.min(100, Math.round((done / total) * 100)) + '%' : '0%';
   $('queueState').textContent = done ? 'شغال' : 'لسه ما بدأش';
+  const wordsSeen = prog && prog.wordsSeen ? prog.wordsSeen : 0;
+  if ($('qWords')) $('qWords').textContent = ar(wordsSeen);
+  if ($('qWordsTotal')) $('qWordsTotal').textContent = stats ? ar(stats.distinctWords) : '—';
   $('qNote').textContent = meta
     ? `الطابور: ${ar(meta.messages)} رسالة في ${ar(meta.windows)} نافذة من ${ar(meta.chats)} محادثة، بترتيبها الحقيقي (${ar(meta.windowSize)} رسالة في النافذة) · إصدار ${esc(meta.queueVersion || 'v1')} · آخر دفعة: ${(prog && prog.updatedAt) || '—'}`
     : 'الطابور لسه مش مبني.';
