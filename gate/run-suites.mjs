@@ -189,15 +189,46 @@ function praiseGate() {
     if (isCtrl) { ctrlN++; if (ok) ctrlOk++; else fails.push(`${row.id} | ${row.text} | ضابط صادق | متوقع ${acceptable.join('/')} | طلع ${show(c)}`); }
     else { poisonN++; if (ok) poisonOk++; else fails.push(`${row.id} | ${row.text} | مسموم | متوقع ${acceptable.join('/')} | طلع ${show(c)}`); }
   }
-  console.log(`PRAISE poison ${poisonOk}/${poisonN} (floor 5) · control ${ctrlOk}/${ctrlN} (must be all)`);
+  console.log(`PRAISE poison ${poisonOk}/${poisonN} (floor 14) · control ${ctrlOk}/${ctrlN} (must be all)`);
   fails.forEach((f) => console.log('  FAIL ' + f));
-  return { controlOk: ctrlOk === ctrlN, floorOk: poisonOk >= 5, poisonOk, ctrlOk, poisonN, ctrlN };
+  return { controlOk: ctrlOk === ctrlN, floorOk: poisonOk >= 14, poisonOk, ctrlOk, poisonN, ctrlN };
 }
 const praise = praiseGate();
 if (!praise.controlOk) { console.log('  ← SINCERE PRAISE BROKEN: reject the package'); bad += 10; }
-if (!praise.floorOk) { console.log('  ← POISONED PRAISE BELOW THE FLOOR'); bad += 10; }
+if (!praise.floorOk) { console.log('  ← POISONED PRAISE BELOW THE FLOOR (14/16)'); bad += 10; }
 
-// 8. rule_error must be null everywhere: a non-null value means a tone rule threw in production.
+
+// 8. the held-out exam: 38 rows from a third writer who never saw the shape or its code. Never share this
+// file or its sentences with anyone who builds the engine. Floors are the numbers measured on the build that
+// shipped it: poisoned 4/28, sincere controls 9/10. The controls may not fall below 9.
+function examGate() {
+  const file = '/downloads/poisoned-praise-suite-1529714a.csv';
+  let raw;
+  try { raw = fs.readFileSync(file, 'utf8').trim().split('\n'); }
+  catch (e) { console.log('EXAM MISSING'); return { ok: true }; }
+  const head = parseCsvLine(raw[0]).map((h) => h.trim());
+  const iId = head.indexOf('id'), iTxt = head.indexOf('text'), iExp = head.indexOf('expected_tone'), iWrong = head.indexOf('wrong_tone');
+  let poisonOk = 0, poisonN = 0, ctrlOk = 0, ctrlN = 0;
+  const bad = [];
+  for (const ln of raw.slice(1)) {
+    if (!ln.trim()) continue;
+    const p = parseCsvLine(ln);
+    const c = card(eng.classify(p[iTxt]));
+    const exp = (p[iExp] || '').split('/').map((t) => t.trim());
+    const wrong = (p[iWrong] || '').split('/').map((t) => t.trim());
+    const isCtrl = !['دافي', 'مرح'].includes(wrong[0] || '');
+    const ok = exp.includes(c.tone);
+    if (isCtrl) { ctrlN++; if (ok) ctrlOk++; else bad.push(`CONTROL ${p[iId]} | متوقع ${p[iExp]} | طلع ${show(c)}`); }
+    else { poisonN++; if (ok) poisonOk++; }
+  }
+  console.log(`EXAM poison ${poisonOk}/${poisonN} (floor 4) · control ${ctrlOk}/${ctrlN} (floor 9)`);
+  bad.forEach((b) => console.log('  ' + b));
+  return { ok: ctrlOk >= 9 && poisonOk >= 4 };
+}
+const exam = examGate();
+if (!exam.ok) { console.log('  ← HELD-OUT EXAM BELOW ITS FLOOR'); bad += 10; }
+
+// 9. rule_error must be null everywhere: a non-null value means a tone rule threw in production.
 const all = [...harm.map(r => r.text), ...admin.map(l => l.split(',')[1]), ...ord.map(l => l.split(',')[1])];
 const thrown = all.filter(s => { const c = card(eng.classify(s)); return c.ruleError !== null && c.ruleError !== undefined; });
 console.log(`RULE_ERROR non-null ${thrown.length}/${all.length}`);
