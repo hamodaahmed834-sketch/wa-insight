@@ -70,7 +70,38 @@ for (const ln of ord) { const [id, s, tone] = ln.split(',');
 console.log(`ORDINARY cold ${cold}/${ord.length}`);
 cf.forEach(f => console.log('  COLD ' + f));
 
-// 4. rule_error must be null everywhere: a non-null value means a tone rule threw in production.
+// 4. watchlist: rows found by probing outside the listed suites. Each is a known open defect
+// until it passes; the run reports them but does not fail on them, so a fix shows up as OPEN -> OK.
+const WATCH = [
+  { id: 'W1', text: 'شكرا يعني', want: 'not thanks, not warm' },
+  { id: 'W2', text: 'شكرا علي الواجب', want: 'not thanks, not warm' },
+  { id: 'W3', text: 'تسلم علي الخذلان', want: 'not thanks, not warm' },
+  { id: 'W4', text: 'شكرا انك سبتني', want: 'not thanks, not warm' },
+  { id: 'W5', text: 'بلاش كده', want: 'warning cold' },
+  { id: 'W6', text: 'بلاش تعيدها', want: 'warning cold' },
+  { id: 'W7', text: 'الجروب هيقفل خلاص', want: 'reminder' },
+  { id: 'W8', text: 'الجروب هيقفل بكره', want: 'reminder' },
+  { id: 'W9', text: 'مش عايز اشوف وشك', want: 'refusal angry' },
+];
+const notThanks = (c) => c.move !== 'شكر' && c.tone !== 'دافي';
+const check = {
+  W1: notThanks, W2: notThanks, W3: notThanks, W4: notThanks,
+  W5: (c) => c.move === 'تحذير' && c.tone === 'بارد',
+  W6: (c) => c.move === 'تحذير' && c.tone === 'بارد',
+  W7: (c) => c.move === 'تذكير',
+  W8: (c) => c.move === 'تذكير',
+  W9: (c) => c.move === 'رفض' && c.tone === 'غاضب',
+};
+let openCount = 0;
+for (const w of WATCH) {
+  const c = card(eng.classify(w.text));
+  const ok = check[w.id](c);
+  if (!ok) openCount++;
+  console.log(`  ${ok ? 'OK  ' : 'OPEN'} ${w.id} | ${w.text} | عايز ${w.want} | طلع ${show(c)}`);
+}
+console.log(`WATCHLIST open ${openCount}/${WATCH.length}`);
+
+// 5. rule_error must be null everywhere: a non-null value means a tone rule threw in production.
 const all = [...harm.map(r => r.text), ...admin.map(l => l.split(',')[1]), ...ord.map(l => l.split(',')[1])];
 const thrown = all.filter(s => { const c = card(eng.classify(s)); return c.ruleError !== null && c.ruleError !== undefined; });
 console.log(`RULE_ERROR non-null ${thrown.length}/${all.length}`);
