@@ -109,6 +109,11 @@
   </section>
 
   <section id="tab-report">
+  <section id="deepCard" class="card hidden">
+    <h2>تحليل أعمق</h2>
+    <div id="deepBody"></div>
+  </section>
+
   <section id="trainCard" class="card hidden">
     <h2>التدريب — بيشتغل لوحده</h2>
     <p class="note" id="trainNote"></p>
@@ -5738,11 +5743,67 @@ function startTicker() {
   setInterval(show, 5000);
 }
 
+function renderDeep(chat) {
+  const d = chat && chat.deep;
+  const card = $('deepCard');
+  if (!d) { card.classList.add('hidden'); return; }
+  card.classList.remove('hidden');
+  const sec = (title, line, rows, detail) => `
+    <div class="hit" style="border-inline-start:3px solid var(--tint)">
+      <b>${title}</b>
+      <div class="note" style="margin:4px 0">${line}</div>
+      ${rows.map(([k, v]) => `<div class="row" style="justify-content:space-between;font-size:13px"><span class="note">${k}</span><b class="mono">${v}</b></div>`).join('')}
+      ${detail ? `<details style="margin-top:6px"><summary class="note" style="cursor:pointer">التفاصيل</summary><div class="note" style="margin-top:6px">${detail}</div></details>` : ''}
+    </div>`;
+  const pctf = (x) => `${x}٪`;
+  const rp = d.reply || {};
+  const sides = Object.keys(rp);
+  const A = sides[0], B = sides[1];
+  const tl = d.timeline || [];
+  const dl = d.drivers || {};
+  const cf = d.conflict || {};
+  const dr = d.drift || [];
+  const tp = d.topics || { perSide: [], exclusive: [] };
+
+  const timeline = sec('الخط الزمني',
+    `أكتر شهر كلام: ${d.busiest.month} (${ar(d.busiest.messages)} رسالة) · أهدى شهر: ${d.quietest.month} (${ar(d.quietest.messages)}).`,
+    tl.slice(-3).map((t) => [t.month, `${ar(t.messages)} رسالة · وسيط الفاصل ${ar(t.medianGapMinutes)} د`]),
+    tl.map((t) => `${t.month}: ${ar(t.messages)} رسالة، وسيط الفاصل ${ar(t.medianGapMinutes)} دقيقة`).join(' · '));
+
+  const drivers = sec('مين بيحرّك المحادثة',
+    `${A} بيفتح ${ar((dl.opens || {})[A] || 0)} و${B} بيفتح ${ar((dl.opens || {})[B] || 0)} من ${ar(dl.sessions)} محادثة.`,
+    [['نسبة القيادة أول نص', pctf(dl.leadShareFirstHalf)], ['نسبة القيادة آخر نص', pctf(dl.leadShareSecondHalf)], ['بيختم المحادثة', `${A}: ${ar((dl.closes || {})[A] || 0)} · ${B}: ${ar((dl.closes || {})[B] || 0)}`]],
+    `الجلسات محسوبة بفاصل ${ar(3)} ساعات: ${ar(dl.sessions)} جلسة.`);
+
+  const reply = sec('الرد',
+    `وسيط رد ${A}: ${ar((rp[A] || {}).medianMinutes)} دقيقة، و${B}: ${ar((rp[B] || {}).medianMinutes)} دقيقة.`,
+    [[`${A} تحت دقيقة`, pctf((rp[A] || {}).under1m)], [`${A} فوق ساعة`, pctf((rp[A] || {}).over60m)], [`${B} تحت دقيقة`, pctf((rp[B] || {}).under1m)], [`${B} فوق ساعة`, pctf((rp[B] || {}).over60m)], [`${A} أعلى ١٠٪`, `${ar((rp[A] || {}).p90Minutes)} د`], [`${B} أعلى ١٠٪`, `${ar((rp[B] || {}).p90Minutes)} د`]],
+    `عدد الردود المقاسة: ${A} ${ar((rp[A] || {}).n)} · ${B} ${ar((rp[B] || {}).n)}.`);
+
+  const conflict = sec('الخلاف والإصلاح',
+    `${ar(cf.events)} موقف خلاف، ${ar(cf.repaired)} منهم جه بعدهم اعتذار.`,
+    [['وسيط فاصل الاعتذار', `${ar(cf.medianRepairLagMessages)} رسالة`], ['أكتر شهر خلاف', ((cf.byMonth || [])[0] || ['—'])[0]]],
+    (cf.byMonth || []).map(([m, c]) => `${m}: ${ar(c)}`).join(' · '));
+
+  const topics = sec('المواضيع',
+    `أكتر كلمة عند ${A}: «${esc(((tp.perSide[0] || {}).top || [{}])[0].w || '—')}» وعند ${B}: «${esc(((tp.perSide[1] || {}).top || [{}])[0].w || '—')}».`,
+    (tp.perSide || []).map((x) => [`${x.side} — أهم ٣`, x.top.slice(0, 3).map((t) => `${esc(t.w)} (${ar(t.c)})`).join('، ')]),
+    (tp.exclusive || []).map((x) => `<b>${x.side}</b>: ${x.words.slice(0, 8).map((t) => `${esc(t.w)} (${ar(t.c)})`).join('، ')}`).join('<br>'));
+
+  const drift = sec('التغيّر',
+    `${(dr[0] || {}).side} اتغيّر أطول شهر ${(dr[0] || {}).month} بمقدار ${ar((dr[0] || {}).delta)} كلمة عن متوسطه.`,
+    dr.map((x) => [x.side, `متوسط ${ar(x.baselineAvgWords)} كلمة · ${x.month}: ${ar(x.monthAvgWords)}`]),
+    '');
+
+  $('deepBody').innerHTML = [timeline, drivers, reply, conflict, topics, drift].join('');
+}
+
 function showBaked(id, quiet) {
   const c = BAKED.chats.find((x) => x.id === id);
   if (!c) return;
   const r = bakedReport(c);
   render(r, false, c.messages);
+  renderDeep(c);
   $('info').textContent = `محادثة ${ar(Number(id.split('-')[1]))} · ${ar(c.messages)} رسالة · ${ar(c.spanDays)} يوم · مؤشر ${c.index}`;
   if (!quiet) window.scrollTo({ top: 0, behavior: 'smooth' });
 }
