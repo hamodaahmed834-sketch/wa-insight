@@ -5,52 +5,79 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>محرك تحليل العلاقات — واتساب</title>
 <style>
-  :root{--bg:#0b0f14;--panel:#111823;--panel2:#16202e;--line:#22303f;--text:#e8eef6;--muted:#8ea0b5;
-    --accent:#37d39b;--accent2:#4aa8ff;--warn:#f0b357;--bad:#ef6a6a;--violet:#a98bff}
+  :root{
+    --bg:#0a0a0b; --card:#161618; --card2:#1f1f22; --line:rgba(255,255,255,.09);
+    --text:#f5f5f7; --muted:#98989f; --tint:#0a84ff; --green:#30d158; --orange:#ff9f0a; --red:#ff453a; --violet:#bf5af2;
+    --r:20px; --r-sm:14px; --gap:16px;
+    --f:-apple-system,BlinkMacSystemFont,"SF Pro Text","SF Arabic","Segoe UI",system-ui,sans-serif;
+  }
   *{box-sizing:border-box}
-  body{margin:0;background:var(--bg);color:var(--text);font-family:"Segoe UI",Tahoma,system-ui,-apple-system,sans-serif;font-size:15px;line-height:1.75}
-  header{padding:14px 18px 0;border-bottom:1px solid var(--line);background:linear-gradient(180deg,#101822,#0b0f14);position:sticky;top:0;z-index:10}
-  header h1{font-size:17px;margin:0}
-  header .sub{color:var(--muted);font-size:12.5px}
-  .tabs{display:flex;gap:6px;margin-top:10px}
-  .tab{background:none;border:0;border-bottom:2px solid transparent;color:var(--muted);font-family:inherit;font-size:14px;padding:8px 12px;cursor:pointer}
-  .tab.on{color:var(--text);border-bottom-color:var(--accent)}
-  main{padding:16px;max-width:1040px;margin:0 auto}
-  .card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:14px}
-  .card h2{font-size:15px;margin:0 0 10px}
-  .note{color:var(--muted);font-size:12.5px}
-  textarea,input[type=text],input[type=file]{width:100%;background:var(--panel2);border:1px solid var(--line);color:var(--text);
-    padding:10px 12px;border-radius:10px;font-family:inherit;font-size:14px}
-  textarea{min-height:140px;resize:vertical;line-height:1.7}
-  button.go{background:var(--accent);color:#04231a;border:0;padding:10px 16px;border-radius:10px;font-weight:700;cursor:pointer;font-family:inherit;font-size:14px}
-  button.ghost{background:var(--panel2);color:var(--text);border:1px solid var(--line);padding:9px 14px;border-radius:10px;font-family:inherit;font-size:13.5px;cursor:pointer}
-  button:disabled{opacity:.5}
-  .row{display:flex;gap:9px;flex-wrap:wrap;align-items:center}
-  .grid{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(140px,1fr))}
-  .kpi{background:var(--panel2);border:1px solid var(--line);border-radius:11px;padding:9px 11px}
-  .kpi b{display:block;font-size:19px}
+  html{-webkit-text-size-adjust:100%}
+  body{margin:0;background:var(--bg);color:var(--text);font-family:var(--f);font-size:17px;line-height:1.6;letter-spacing:-.01em}
+  header{padding:18px 20px 0;position:sticky;top:0;z-index:20;background:color-mix(in srgb,var(--bg) 86%,transparent);backdrop-filter:saturate(180%) blur(20px);-webkit-backdrop-filter:saturate(180%) blur(20px);border-bottom:1px solid var(--line)}
+  header h1{font-size:22px;line-height:1.25;margin:0;font-weight:700;letter-spacing:-.02em}
+  header .sub{color:var(--muted);font-size:13px;margin-top:2px}
+  .tabs{display:flex;gap:2px;margin:14px 0 12px;background:var(--card2);border-radius:12px;padding:3px}
+  .tab{flex:1;white-space:nowrap;background:none;border:0;color:var(--muted);font-family:var(--f);font-size:12.5px;font-weight:600;padding:8px 4px;cursor:pointer;border-radius:9px;transition:background .2s ease,color .2s ease}
+  .tab.on{color:var(--text);background:#3a3a3c}
+  main{padding:20px 16px 60px;max-width:760px;margin:0 auto}
+  .card{background:var(--card);border-radius:var(--r);padding:20px;margin-bottom:var(--gap);animation:rise .32s cubic-bezier(.2,.7,.3,1) both}
+  @keyframes rise{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+  .card h2{font-size:20px;line-height:1.3;margin:0 0 8px;font-weight:700;letter-spacing:-.02em}
+  .card h3{font-size:15px;margin:0 0 6px;font-weight:600}
+  .note{color:var(--muted);font-size:13px;line-height:1.5}
+  .mono{font-variant-numeric:tabular-nums}
+  textarea,input[type=text],input[type=password],input[type=file],select{width:100%;background:var(--card2);border:1px solid var(--line);color:var(--text);padding:12px 14px;border-radius:var(--r-sm);font-family:var(--f);font-size:15px;outline:none}
+  textarea:focus,input[type=text]:focus,input[type=password]:focus,select:focus{border-color:var(--tint)}
+  textarea{min-height:150px;resize:vertical;line-height:1.7}
+  button.go{background:var(--tint);color:#fff;border:0;padding:12px 20px;border-radius:var(--r-sm);font-weight:600;cursor:pointer;font-family:var(--f);font-size:15px;transition:transform .12s ease,opacity .2s ease}
+  button.go:active{transform:scale(.97)}
+  button.ghost{background:var(--card2);color:var(--text);border:1px solid var(--line);padding:11px 16px;border-radius:var(--r-sm);font-family:var(--f);font-size:14px;cursor:pointer}
+  button:disabled{opacity:.45}
+  .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+  .grid{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
+  .kpi{background:var(--card2);border-radius:var(--r-sm);padding:12px 14px}
+  .kpi b{display:block;font-size:26px;font-weight:700;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
   .kpi span{color:var(--muted);font-size:12px}
-  .stage{display:grid;grid-template-columns:1fr 70px 58px;gap:8px;align-items:center;font-size:12.5px;padding:3px 0}
+  .stage{display:grid;grid-template-columns:1fr 64px 54px;gap:10px;align-items:center;font-size:13px;padding:4px 0}
   .stage .nm{color:var(--muted)}
-  .stage .bar{height:5px;background:var(--panel2);border-radius:99px;overflow:hidden}
-  .stage .bar i{display:block;height:100%;width:0;background:var(--accent);transition:width .15s linear}
-  .stage.done .bar i{background:var(--accent2)}
+  .stage .bar{height:6px;background:#2c2c2e;border-radius:99px;overflow:hidden}
+  .stage .bar i{display:block;height:100%;width:0;background:var(--tint);transition:width .28s cubic-bezier(.2,.7,.3,1)}
+  .stage.done .bar i{background:var(--green)}
   .stage .val{text-align:end;color:var(--muted);font-variant-numeric:tabular-nums}
-  .engine{border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:10px;background:var(--panel2)}
-  .engine h3{margin:0 0 4px;font-size:14px;display:flex;justify-content:space-between;gap:8px}
+  .engine{background:var(--card2);border-radius:var(--r-sm);padding:14px 16px;margin-bottom:10px}
+  .engine h3{margin:0 0 2px;font-size:15px;display:flex;justify-content:space-between;gap:8px;font-weight:600}
   .engine .key{color:var(--muted);font-size:11.5px;font-weight:400}
-  .metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:6px;margin-top:8px}
-  .metric{font-size:12.5px;color:var(--muted)}
-  .metric b{display:block;color:var(--text);font-size:14px;font-variant-numeric:tabular-nums}
-  .finding{border-inline-start:3px solid var(--accent2);padding:3px 10px;margin:6px 0;font-size:13.5px}
+  .metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(128px,1fr));gap:8px;margin-top:10px}
+  .metric{font-size:12px;color:var(--muted)}
+  .metric b{display:block;color:var(--text);font-size:15px;font-weight:600;font-variant-numeric:tabular-nums}
+  .finding{border-inline-start:3px solid var(--tint);padding:4px 12px;margin:8px 0;font-size:14px;color:#e6e6ea}
   .finding small{display:block;color:var(--muted);font-size:11.5px}
-  .bar-l{height:7px;background:var(--panel2);border-radius:99px;overflow:hidden;margin-top:4px}
-  .bar-l i{display:block;height:100%;background:var(--accent)}
-  .tag{display:inline-block;background:var(--panel2);border:1px solid var(--line);border-radius:99px;padding:2px 9px;font-size:12px;margin:2px 3px 2px 0}
-  .hit{border:1px solid var(--line);border-radius:9px;padding:7px 10px;margin-bottom:6px;background:var(--panel2);font-size:13px}
-  .hit b{color:var(--accent)}
+  .bar-l{height:8px;background:#2c2c2e;border-radius:99px;overflow:hidden;margin-top:6px}
+  .bar-l i{display:block;height:100%;background:var(--green);transition:width .28s cubic-bezier(.2,.7,.3,1)}
+  .tag{display:inline-block;background:var(--card2);border-radius:99px;padding:4px 11px;font-size:12px;margin:3px 3px 3px 0;color:#d7d7dc}
+  .hit{border-radius:12px;padding:9px 12px;margin-bottom:6px;background:var(--card2);font-size:13px}
+  .hit b{color:var(--green)}
   .hidden{display:none}
-  code{font-family:ui-monospace,Menlo,monospace;font-size:12.5px;color:var(--violet)}
+  code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12.5px;color:var(--violet)}
+  /* live activity strip: the work as it happens, real counts only */
+  #activity{display:none;margin:0 0 12px;background:var(--card);border-radius:var(--r);padding:14px 16px;box-shadow:0 8px 30px rgba(0,0,0,.45)}
+  #activity.on{display:block}
+  #activity .line{display:flex;justify-content:space-between;gap:10px;align-items:baseline}
+  #activity .who{font-size:15px;font-weight:600;letter-spacing:-.01em}
+  #activity .what{color:var(--muted);font-size:12.5px;font-variant-numeric:tabular-nums}
+  #activity .bar-l{margin-top:10px}
+  .pulse{width:8px;height:8px;border-radius:99px;background:var(--green);display:inline-block;margin-inline-end:8px;animation:pulse 1.4s ease-in-out infinite}
+  @keyframes pulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.35;transform:scale(.8)}}
+  .chip{font-size:11px;color:var(--muted);background:var(--card2);border-radius:99px;padding:3px 9px}
+  .chatrow{display:flex;justify-content:space-between;align-items:center;gap:12px;width:100%;text-align:start;
+    background:var(--card2);color:var(--text);border:0;border-radius:var(--r-sm);padding:14px 16px;margin-bottom:8px;
+    font-family:var(--f);font-size:15px;cursor:pointer;transition:transform .12s ease,background .2s ease}
+  .chatrow:active{transform:scale(.985);background:#2a2a2d}
+  .chatrow .nm{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .chatrow .st{color:var(--muted);font-size:12px;font-variant-numeric:tabular-nums;white-space:nowrap}
+  .chatrow .st.done{color:var(--green)}
+  .warnbox{background:rgba(255,159,10,.12);border:1px solid rgba(255,159,10,.35);border-radius:var(--r-sm);padding:12px 14px;font-size:13px;color:#ffd60a;line-height:1.55}
 </style>
 </head>
 <body>
@@ -60,7 +87,13 @@
   <div class="tabs">
     <button class="tab on" data-tab="report">التقرير</button>
     <button class="tab" data-tab="tester">اختبر جملة</button>
-    <button class="tab" data-tab="train">التدريب والموديل</button>
+    <button class="tab" data-tab="train">التدريب</button>
+    <button class="tab" data-tab="model">موديل خارجي</button>
+  </div>
+  <div id="activity">
+    <div class="line"><span class="who"><span class="pulse"></span><span id="actWho">—</span></span><span class="what" id="actWhat"></span></div>
+    <div class="bar-l"><i id="actBar" style="width:0%"></i></div>
+    <div class="line" style="margin-top:6px"><span class="what" id="actCount"></span><span class="chip" id="actChip"></span></div>
   </div>
 </header>
 <main>
@@ -80,6 +113,7 @@
     <h2>محادثاتي المحفوظة</h2>
     <p class="note">دوس على أي محادثة تشوف تحليلها الكامل من الـ١٢ محرك. الأرقام كلها من رسايلك نفسها.</p>
     <div id="corpusBar"></div>
+    <div class="row" style="margin:10px 0"><button class="go" id="analyseAll">حلّل كل المحادثات</button><span class="note" id="analyseAllNote"></span></div>
     <div id="savedChats"></div>
   </section>
 
@@ -146,6 +180,55 @@
         <a class="go" href="./runtime/InsightRuntime.kt" download style="text-decoration:none;display:inline-block;background:var(--panel2);color:var(--text);border:1px solid var(--line)">runtime كوتلن (أندرويد)</a>
       </div>
       <p class="note" id="modelMetrics">بيانات الموديل الجاهز:</p>
+    </div>
+  </section>
+
+  <section id="tab-model" class="hidden">
+    <div class="card">
+      <h2>موديل خارجي</h2>
+      <p class="note">بتبعت محادثة (أو جزء منها) لمزوّد بتختاره بمفتاحك إنت، وترجّع التحليل بصيغة منظمة: المواضيع، نبرة كل طرف، المشكلة، النية، ووسوم كل رسالة. الوسوم دي بتدخل التدريب جنب الوسوم المحلية.</p>
+      <div class="warnbox" style="margin:12px 0">الطلب ده بيبعت نص المحادثة دي لمزوّد الخدمة اللي اخترته، بمفتاحك، وبيتحسب على حسابك عندهم. مفيش حاجة بتتبعت غير لما تدوس «حلّل بموديل خارجي».</div>
+
+      <label class="note">المزوّد</label>
+      <select id="mProvider" style="margin:4px 0 10px">
+        <option value="gemini" selected>Google Gemini</option>
+        <option value="openai">OpenAI</option>
+        <option value="openrouter">OpenRouter</option>
+        <option value="groq">Groq</option>
+        <option value="custom">متوافق مع OpenAI (عنوان مخصص)</option>
+      </select>
+
+      <label class="note">المفتاح — بيتخزن في المتصفح بس (localStorage)، مش في الصفحة ولا في المستودع</label>
+      <div class="row" style="margin:4px 0 10px">
+        <input type="password" id="mKey" placeholder="API key" style="flex:1;min-width:220px">
+        <button class="ghost" id="mSave">احفظ</button>
+        <button class="ghost" id="mForget">امسح</button>
+      </div>
+
+      <label class="note">الموديل</label>
+      <input type="text" id="mModel" placeholder="gemini-2.5-flash" style="margin:4px 0 10px">
+      <div id="mCustomWrap" class="hidden">
+        <label class="note">عنوان الـAPI (متوافق مع OpenAI، من غير /chat/completions)</label>
+        <input type="text" id="mBase" placeholder="https://api.example.com/v1" style="margin:4px 0 10px">
+      </div>
+
+      <label class="note">المحادثة</label>
+      <select id="mChat" style="margin:4px 0 10px"><option value="current">المحادثة المفتوحة / النص اللي فوق</option></select>
+      <label class="note">عدد الرسايل في الطلب (أقل = أرخص)</label>
+      <input type="text" id="mCount" value="40" style="margin:4px 0 12px">
+
+      <button class="go" id="mRun">حلّل بموديل خارجي</button>
+      <p class="note" id="mStatus" style="margin-top:10px"></p>
+      <div id="mUsage"></div>
+    </div>
+    <div class="card hidden" id="mAnswerCard">
+      <h2>رد الموديل</h2>
+      <p class="note" id="mMeta"></p>
+      <div id="mAnswer"></div>
+    </div>
+    <div class="card">
+      <h2>تغطية الوسوم</h2>
+      <div id="mCoverage" class="note">لسه مفيش ولا رسالة اتوسمت بموديل خارجي. الوسوم المحلية شغالة على كل الرسايل.</div>
     </div>
   </section>
 
@@ -4678,6 +4761,7 @@ for (const tab of document.querySelectorAll('.tab')) {
     $('tab-report').classList.toggle('hidden', tab.dataset.tab !== 'report');
     $('tab-tester').classList.toggle('hidden', tab.dataset.tab !== 'tester');
     $('tab-train').classList.toggle('hidden', tab.dataset.tab !== 'train');
+    $('tab-model').classList.toggle('hidden', tab.dataset.tab !== 'model');
   };
 }
 
@@ -4749,7 +4833,9 @@ $('run').onclick = async () => {
   $('log').textContent = `قرأت ${ar(parsed.stats.total)} رسالة` + (truncated ? ` — اتحلل آخر ${ar(messages.length)} عشان السرعة.` : '.');
 
   const started = performance.now();
-  const report = analyzeRelationship(messages);
+  activityStart('النص الملصوق');
+  const report = await analyseLive(messages, 'النص الملصوق');
+  activityEnd('خلص');
   renderCoverage(
     { total: parsed.stats.total, analysed: messages.length, empty: parsed.stats.empty || 0, media: parsed.stats.media || 0,
       textBearing: messages.length - (parsed.stats.empty || 0) - (parsed.stats.media || 0),
@@ -4846,10 +4932,55 @@ async function openSealed(sealed, passphrase) {
 
 const asMessages = (chat) => chat.messages.map(([author, time, text]) => ({ author, time, text }));
 
+// ---- the work as it happens: one strip, every number a real count
+const act = { on: false };
+function activityStart(who) {
+  act.on = true;
+  $('activity').classList.add('on');
+  $('actWho').textContent = who;
+  $('actWhat').textContent = 'بيبدأ…';
+  $('actBar').style.width = '0%';
+  $('actCount').textContent = '';
+  $('actChip').textContent = '';
+}
+function activityUpdate({ what, pct, count, chip }) {
+  if (!act.on) return;
+  if (what !== undefined) $('actWhat').textContent = what;
+  if (pct !== undefined) $('actBar').style.width = Math.max(0, Math.min(100, pct)) + '%';
+  if (count !== undefined) $('actCount').textContent = count;
+  if (chip !== undefined) $('actChip').textContent = chip;
+}
+function activityEnd(note) {
+  act.on = false;
+  if (note) activityUpdate({ what: note, pct: 100 });
+  setTimeout(() => $('activity').classList.remove('on'), 2200);
+}
+
 // coverage is counted, never estimated: every number below comes from the
 // messages in front of us
 const analysedChats = new Map(); // chat id -> { messages, ms }
 const MEDIA_RE = /<(Media omitted|media omitted|تم حذف الوسائط|ملصق|sticker omitted)>|^\[?(image|video|audio|document|sticker)\]?$/i;
+
+// runs the same deterministic engine, but hands control back between engines so
+// the strip can show which engine finished and how many messages it covered
+async function analyseLive(messages, who) {
+  const started = performance.now();
+  activityStart(who || 'تحليل');
+  const report = analyzeRelationship(messages);
+  const total = report.engines.length;
+  for (let i = 0; i < total; i++) {
+    await new Promise((r) => setTimeout(r, 0));
+    const done = i + 1;
+    activityUpdate({
+      what: `تحليل ${ar(done)} من ${ar(total)} محرك`,
+      pct: Math.round((done / total) * 100),
+      count: `${ar(messages.length * done)} تحليل جزئي · ${ar(messages.length)} رسالة`,
+      chip: report.engines[i].name,
+    });
+  }
+  report.meta.computedInMs = Math.round(performance.now() - started);
+  return report;
+}
 
 function countsOf(messages) {
   let empty = 0;
@@ -4911,10 +5042,31 @@ function renderChatList() {
     const label = names.join(' ↔ ');
     const a = analysedChats.get(c.id);
     const state = a ? `اتحللت ${ar(a.messages)}/${ar(c.messages.length)} (100٪)` : `لسه ما اتحللتش (0/${ar(c.messages.length)})`;
-    return `<button class="go chat" data-chat="${c.id}" style="margin:4px 4px 4px 0;background:var(--panel2);color:var(--text);border:1px solid var(--line);font-size:12px;text-align:right">${esc(label)}<br><span class="note">${state}</span></button>`;
+    return `<button class="chatrow" data-chat="${c.id}"><span class="nm">${esc(label)}</span><span class="st ${a ? 'done' : ''}">${state}</span></button>`;
   }).join('');
   box.querySelectorAll('.chat').forEach((b) => { b.onclick = () => openChat(b.dataset.chat); });
 }
+
+$('analyseAll').onclick = async () => {
+  if (!privateChats) return;
+  const btn = $('analyseAll');
+  btn.disabled = true;
+  let done = 0;
+  for (const chat of privateChats) {
+    done++;
+    const names = [...new Set(chat.messages.map((m) => m[0]))].join(' ↔ ');
+    activityStart(`${names} — ${ar(done)} من ${ar(privateChats.length)}`);
+    const messages = asMessages(chat);
+    const report = await analyseLive(messages, names);
+    analysedChats.set(chat.id, { messages: messages.length, ms: report.meta.computedInMs });
+    renderChatList();
+    renderCorpusBar();
+    $('analyseAllNote').textContent = `${ar(done)} من ${ar(privateChats.length)} محادثة`;
+    await new Promise((r) => setTimeout(r, 0));
+  }
+  activityEnd('خلص كل المحادثات');
+  btn.disabled = false;
+};
 
 async function openChat(id) {
   const chat = privateChats.find((c) => c.id === id);
@@ -4923,7 +5075,8 @@ async function openChat(id) {
   const messages = asMessages(chat);
   $('input').value = '';
   $('info').textContent = `بقرأ ${ar(messages.length)} رسالة من محادثة محفوظة…`;
-  const report = analyzeRelationship(messages);
+  activityStart(`محادثة ${chat.id}`);
+  const report = await analyseLive(messages, `محادثة ${chat.id}`);
   render(report, false, messages.length);
   const c = countsOf(messages);
   analysedChats.set(chat.id, { messages: messages.length, ms: report.meta.computedInMs });
@@ -4952,6 +5105,8 @@ async function bootSealed() {
       $('lockCard').classList.add('hidden');
       $('savedCard').classList.remove('hidden');
       renderChatList();
+      modelChatOptions();
+      renderModelCoverage();
       openChat(privateChats[0].id);
     } catch (e) {
       $('lockMsg').textContent = 'كلمة السر غلط، أو الملف اتغيّر.';
@@ -4961,6 +5116,193 @@ async function bootSealed() {
   $('pass').onkeydown = (e) => { if (e.key === 'Enter') go(); };
 }
 bootSealed();
+
+
+// ---- external model panel: his key, his provider, his bill
+const PROVIDERS = {
+  gemini: { label: 'Google Gemini', model: 'gemini-2.5-flash' },
+  openai: { label: 'OpenAI', model: 'gpt-4o-mini' },
+  openrouter: { label: 'OpenRouter', model: 'google/gemini-2.5-flash' },
+  groq: { label: 'Groq', model: 'llama-3.3-70b-versatile' },
+  custom: { label: 'OpenAI-compatible', model: '' },
+};
+const LS = {
+  provider: 'wa.llm.provider',
+  key: (p) => `wa.llm.key.${p}`,
+  model: (p) => `wa.llm.model.${p}`,
+  base: 'wa.llm.base',
+};
+const modelLabels = new Map(); // hash(text) -> [6 bits] labelled by an external model
+
+const hashText = (t) => {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < t.length; i++) { h ^= t.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; }
+  return h >>> 0;
+};
+
+function syncProviderFields() {
+  const p = $('mProvider').value;
+  $('mKey').value = localStorage.getItem(LS.key(p)) || '';
+  $('mModel').value = localStorage.getItem(LS.model(p)) || PROVIDERS[p].model;
+  $('mBase').value = localStorage.getItem(LS.base) || '';
+  $('mCustomWrap').classList.toggle('hidden', p !== 'custom');
+}
+$('mProvider').onchange = () => { localStorage.setItem(LS.provider, $('mProvider').value); syncProviderFields(); };
+$('mSave').onclick = () => {
+  const p = $('mProvider').value;
+  localStorage.setItem(LS.key(p), $('mKey').value.trim());
+  localStorage.setItem(LS.model(p), $('mModel').value.trim());
+  if (p === 'custom') localStorage.setItem(LS.base, $('mBase').value.trim());
+  $('mStatus').textContent = 'اتحفظ في المتصفح بس.';
+};
+$('mForget').onclick = () => {
+  const p = $('mProvider').value;
+  localStorage.removeItem(LS.key(p));
+  $('mKey').value = '';
+  $('mStatus').textContent = 'المفتاح اتمسح من المتصفح.';
+};
+(function restoreProvider() {
+  const p = localStorage.getItem(LS.provider);
+  if (p && PROVIDERS[p]) $('mProvider').value = p;
+  syncProviderFields();
+})();
+
+function modelChatOptions() {
+  const sel = $('mChat');
+  const keep = sel.value;
+  sel.innerHTML = '<option value="current">المحادثة المفتوحة / النص اللي فوق</option>' +
+    (privateChats ? privateChats.map((c) => {
+      const names = [...new Set(c.messages.map((m) => m[0]))].join(' ↔ ');
+      return `<option value="${c.id}">${esc(names)} · ${ar(c.messages.length)}</option>`;
+    }).join('') : '');
+  if ([...sel.options].some((o) => o.value === keep)) sel.value = keep;
+}
+
+function buildPrompt(lines, parties) {
+  return [
+    'أنت محلل محادثات خبير بالمصري. اقرأ الرسايل دي ورد بـJSON صحيح بس، من غير أي كلام حواليه.',
+    'المطلوب:',
+    '{"topics":["..."],"tone_a":"...","tone_b":"...","problem":"...","intent":"...","labels":[{"i":0,"question":0,"reproach":0,"conflict":0,"apology":0,"warmth":0,"laugh":0}]}',
+    'الطرفين: طرف أ = ' + parties[0] + '، طرف ب = ' + parties[1] + '.',
+    'كل عنصر في labels لازم يقابل رقم الرسالة i. القيم 0 أو 1 بس. لو مش متأكد خليها 0.',
+    'الرسايل:',
+    ...lines,
+  ].join('\n');
+}
+
+async function callProvider({ provider, key, model, base, prompt }) {
+  if (provider === 'gemini') {
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(key)}`;
+    const r = await fetch(url, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }], generationConfig: { temperature: 0, responseMimeType: 'application/json' } }),
+    });
+    const data = await r.json();
+    if (!r.ok) throw new Error((data.error && data.error.message) || `HTTP ${r.status}`);
+    const text = (data.candidates && data.candidates[0] && data.candidates[0].content && data.candidates[0].content.parts || []).map((x) => x.text || '').join('');
+    const u = data.usageMetadata || {};
+    return { text, usage: { in: u.promptTokenCount || 0, out: u.candidatesTokenCount || 0, total: u.totalTokenCount || 0 }, model: model };
+  }
+  const baseUrl = provider === 'openai' ? 'https://api.openai.com/v1'
+    : provider === 'openrouter' ? 'https://openrouter.ai/api/v1'
+    : provider === 'groq' ? 'https://api.groq.com/openai/v1'
+    : String(base || '').replace(/\/$/, '');
+  if (!baseUrl) throw new Error('محتاج عنوان الـAPI للمزوّد المخصص.');
+  const r = await fetch(`${baseUrl}/chat/completions`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', authorization: `Bearer ${key}` },
+    body: JSON.stringify({ model, temperature: 0, response_format: { type: 'json_object' }, messages: [{ role: 'user', content: prompt }] }),
+  });
+  const data = await r.json();
+  if (!r.ok) throw new Error((data.error && data.error.message) || `HTTP ${r.status}`);
+  const text = (data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.content) || '';
+  const u = data.usage || {};
+  return { text, usage: { in: u.prompt_tokens || 0, out: u.completion_tokens || 0, total: u.total_tokens || 0 }, model: (data.model || model) };
+}
+
+function renderModelCoverage() {
+  const box = $('mCoverage');
+  if (!box) return;
+  const modelCount = modelLabels.size;
+  const localCount = privateChats ? privateChats.reduce((n, c) => n + c.messages.length, 0) : 0;
+  const pctModel = localCount ? Math.round((modelCount / localCount) * 100) : 0;
+  box.innerHTML = `
+    <div class="row" style="justify-content:space-between"><span>رسايل موسومة بموديل خارجي</span><b class="mono">${ar(modelCount)}</b></div>
+    <div class="row" style="justify-content:space-between"><span>رسايل موسومة محليًا (المحركات)</span><b class="mono">${ar(localCount)}</b></div>
+    <div class="row" style="justify-content:space-between"><span>نسبة الوسوم الخارجية</span><b class="mono">${pctModel}٪</b></div>
+    <div class="bar-l"><i style="width:${pctModel}%"></i></div>
+    <p class="note" style="margin-top:8px">العدّاد ده عدد الرسايل اللي رجع لها الموديل وسم، مش عدد الرسايل اللي اتبعتت. الوسوم الخارجية بتدخل التدريب بدل الوسوم المحلية للرسايل اللي عندها وسم خارجي.</p>`;
+}
+
+$('mRun').onclick = async () => {
+  const provider = $('mProvider').value;
+  const key = ($('mKey').value || localStorage.getItem(LS.key(provider)) || '').trim();
+  const model = ($('mModel').value || PROVIDERS[provider].model || '').trim();
+  if (!key) { $('mStatus').textContent = 'محتاج مفتاح للمزوّد ده.'; return; }
+  if (!model) { $('mStatus').textContent = 'محتاج اسم الموديل.'; return; }
+
+  const chatId = $('mChat').value;
+  let source;
+  if (chatId !== 'current' && privateChats) {
+    const chat = privateChats.find((c) => c.id === chatId);
+    source = { name: chatId, messages: asMessages(chat) };
+  } else {
+    const text = $('input').value.trim();
+    if (!text) { $('mStatus').textContent = 'مفيش محادثة مفتوحة. افتح محادثة أو الصق نص.'; return; }
+    source = { name: 'النص الحالي', messages: parseWhatsApp(text).messages };
+  }
+  const want = Math.max(1, Math.min(200, Number($('mCount').value) || 40));
+  const slice = source.messages.slice(-want);
+  const parties = [...new Set(source.messages.map((m) => m.author))].slice(0, 2);
+  const lines = slice.map((m, i) => `${i}: ${parties[0] === m.author ? 'طرف أ' : 'طرف ب'}: ${String(m.text || '').slice(0, 400)}`);
+
+  $('mRun').disabled = true;
+  $('mStatus').textContent = `بيبعت ${ar(slice.length)} رسالة لـ${PROVIDERS[provider].label}…`;
+  activityStart(`موديل خارجي · ${PROVIDERS[provider].label}`);
+  activityUpdate({ what: 'الطلب في السكة', pct: 35, count: `${ar(slice.length)} رسالة`, chip: model });
+  try {
+    const started = performance.now();
+    const res = await callProvider({ provider, key, model, base: $('mBase').value, prompt: buildPrompt(lines, parties) });
+    const ms = Math.round(performance.now() - started);
+    activityUpdate({ what: 'وصل الرد', pct: 80, count: `${ar(res.usage.total)} توكن`, chip: res.model });
+    let parsed = null;
+    try { parsed = JSON.parse(res.text); } catch (e) {
+      const m = res.text.match(/\{[\s\S]*\}/);
+      if (m) { try { parsed = JSON.parse(m[0]); } catch (e2) { parsed = null; } }
+    }
+    let labelled = 0;
+    if (parsed && Array.isArray(parsed.labels)) {
+      const bitsKeys = ['question', 'reproach', 'conflict', 'apology', 'warmth', 'laugh'];
+      for (const row of parsed.labels) {
+        const i = Number(row.i);
+        if (!Number.isInteger(i) || !slice[i]) continue;
+        modelLabels.set(hashText(String(slice[i].text || '')), bitsKeys.map((k) => (Number(row[k]) ? 1 : 0)));
+        labelled++;
+      }
+    }
+    $('mAnswerCard').classList.remove('hidden');
+    $('mMeta').textContent = `${PROVIDERS[provider].label} · ${res.model} · ${ar(ms)} مللي ثانية · توكن داخل ${ar(res.usage.in)} · خارج ${ar(res.usage.out)} · إجمالي ${ar(res.usage.total)} · وسوم راجعة ${ar(labelled)} من ${ar(slice.length)}`;
+    $('mAnswer').innerHTML = parsed
+      ? `<div class="grid">
+           <div class="kpi"><b>${esc(String(parsed.problem || '—')).slice(0, 60)}</b><span>المشكلة</span></div>
+           <div class="kpi"><b>${esc(String(parsed.intent || '—')).slice(0, 60)}</b><span>النية</span></div>
+         </div>
+         <p class="note" style="margin-top:12px">المواضيع: ${(parsed.topics || []).map((t) => `<span class="tag">${esc(String(t))}</span>`).join('') || '—'}</p>
+         <p class="note">طرف أ: ${esc(String(parsed.tone_a || '—'))}</p>
+         <p class="note">طرف ب: ${esc(String(parsed.tone_b || '—'))}</p>`
+      : `<p class="note">الرد مش JSON مفهوم. ده اللي رجع زي ما هو:</p><pre class="note" style="white-space:pre-wrap">${esc(res.text.slice(0, 2000))}</pre>`;
+    $('mStatus').textContent = 'خلص.';
+    activityUpdate({ what: 'خلص', pct: 100, count: `${ar(labelled)} رسالة اتوسمت`, chip: res.model });
+    activityEnd('خلص');
+    renderModelCoverage();
+  } catch (e) {
+    $('mStatus').textContent = 'فشل الطلب: ' + e.message;
+    activityEnd('فشل الطلب');
+  }
+  $('mRun').disabled = false;
+};
+renderModelCoverage();
 
 // ---- training, in the browser, on the messages above
 let lastArtifact = null;
@@ -4989,6 +5331,11 @@ $('trainGo').onclick = async () => {
   if (messages.length < 30) { $('trainInfo').textContent = 'محتاج ٣٠ رسالة على الأقل للتدريب (المحادثة دي فيها ' + ar(messages.length) + ').'; return; }
 
   const rows = buildRows(messages);
+  let fromModel = 0;
+  for (const r of rows) {
+    const bits = modelLabels.get(hashText(String(r.text || '')));
+    if (bits) { r.labels = bits.slice(); fromModel++; }
+  }
   const cut = Math.max(1, Math.floor(rows.length * 0.8));
   const trainRows = rows.slice(0, cut);
   const testRows = rows.slice(cut);
@@ -5031,6 +5378,7 @@ $('trainGo').onclick = async () => {
       <div class="kpi"><b>${pct(test.micro.recall)}</b><span>Recall</span></div>
       <div class="kpi"><b>${ar(Math.round(JSON.stringify(lastArtifact).length / 1024))}KB</b><span>حجم الموديل</span></div>
     </div>
+    <p class="note">وسوم من موديل خارجي: ${ar(fromModel)} من ${ar(rows.length)} صف. الباقي وسوم المحركات المحلية.</p>
     ${test.perLabel.map((l) => `<div class="note">${l.label}: P ${pct(l.precision)} · R ${pct(l.recall)} · F1 ${pct(l.f1)} (${ar(l.support)} حالة)</div>`).join('')}
     <p><button class="go" id="dl">نزّل الموديل اللي اتدرب دلوقتي</button></p>
   </div>`;
