@@ -6106,9 +6106,41 @@ function verdictBlock(text) {
   const readable = words.map((w) => `«${esc(w)}»`).join(' و');
   const disagree = ct && sw && ct.label && sw.label && ct.label !== sw.label;
   const weak = chosen && chosen.asserts === false;
+  const clarityP = chosen ? (Array.isArray(chosen.probs) && chosen.probs.length ? Math.max(...chosen.probs) : chosen.p) : null;
+
+  const PHRASE_ROLE = [
+    [/عل[ىي]\s*فكر[هة]/, '«على فكره» بتخفف الكلام مش بتزوده'],
+    [/يعني/, '«يعني» بتفسر اللي قبله'],
+    [/خلاص/, '«خلاص» بتقفل الموضوع'],
+    [/ماشي/, '«ماشي» موافقة مختصرة'],
+    [/طب/, '«طب» بترجع تفتح الكلام'],
+    [/بس/, '«بس» بتقلب الكلام'],
+    [/عشان\s*كده/, '«عشان كده» بتربط السبب بالنتيجة'],
+    [/والله/, '«والله» قسم بيأكد'],
+    [/بجد/, '«بجد» بتأكد'],
+    [/كده/, '«كده» بتأكد'],
+  ];
+  const WORD_ROLE = {
+    'مش': '«مش» نفي', 'لا': '«لا» نفي', 'لسه': '«لسه» استمرار', 'لسة': '«لسة» استمرار',
+    'فين': '«فين» سؤال عن المكان', 'فينك': '«فينك» سؤال عن المكان', 'ليه': '«ليه» سؤال عن السبب',
+    'ازاي': '«ازاي» سؤال عن الطريقة', 'امتى': '«امتى» سؤال عن الوقت',
+    'انتي': '«انتي» بتحدد مين بتكلمه', 'انت': '«انت» بتحدد مين بتكلمه', 'انا': '«انا» بتحدد المتكلم',
+    'اوي': '«اوي» بتزود الشدة', 'خالص': '«خالص» بتزود الشدة', 'كمان': '«كمان» بتضيف', 'تاني': '«تاني» تكرار',
+  };
+  const roleOf = (t) => {
+    const plain = String(text || '').replace(/[إأآ]/g, 'ا').replace(/ى/g, 'ي').replace(/\s+/g, ' ');
+    for (const [re, phrase] of PHRASE_ROLE) if (re.test(plain)) return phrase;
+    const PRIORITY = ['مش', 'لا', 'لسه', 'لسة', 'فين', 'فينك', 'ليه', 'ازاي', 'امتى', 'اوي', 'خالص', 'كمان', 'تاني', 'انتي', 'انت', 'انا'];
+    const toks = plain.split(' ');
+    const roles = PRIORITY.filter((k) => toks.includes(k)).map((k) => WORD_ROLE[k]);
+    return roles.length ? [...new Set(roles)].slice(0, 2).join(' و ') : null;
+  };
+  const role = roleOf(text);
 
   const plain = chosen
-    ? `القراءة دي جاية من ${readable || 'الكلام نفسه'}${gloss[chosen.label] ? ` — ${gloss[chosen.label]}` : ''}`
+    ? (role
+        ? `${role}${gloss[chosen.label] ? ` — ${gloss[chosen.label]}` : ''}`
+        : `القراءة دي جاية من ${readable || 'الكلام نفسه'}${gloss[chosen.label] ? ` — ${gloss[chosen.label]}` : ''}`)
     : 'المحرك مش لاقي كلمة يبني عليها القراءة.';
 
   return `<div class="card" style="background:var(--card2);border:1px solid var(--line)">
@@ -6116,13 +6148,15 @@ function verdictBlock(text) {
     <div class="row" style="gap:8px;margin-bottom:8px">
       ${isQ === null ? '' : `<span class="tag" style="font-size:14px;padding:6px 12px">${isQ ? 'سؤال' : 'كلام عادي'}</span>`}
       <span class="tag" style="font-size:14px;padding:6px 12px">${chosen ? esc(chosen.label) : 'مفيش قراءة'}</span>
+      ${clarityP === null ? '' : `<span class="tag" style="font-size:14px;padding:6px 12px">وضوح القراءة ${Math.round(clarityP * 100)}٪</span>`}
     </div>
     <p style="margin:0;font-size:15px">${plain}${weak ? ' — والقراءة دي ضعيفة، المحرك مش ماسك سبب واضح.' : ''}</p>
-    ${disagree ? `<p class="note" style="margin:6px 0 0">فيه خلاف بين طبقتين في المحرك: واحدة شايفاها «${esc(ct.label)}» والتانية «${esc(sw.label)}»، فخد القراءة دي كاحتمال.</p>` : ''}
-    <p class="note" style="margin:6px 0 0">كاشف الأسئلة بيمسك أسئلتك كلها تقريبًا، وممكن يحسب سؤال بلاغي سؤال زي «ازيك عامل ايه» أو «انا مالي ومال الاء دي». الوسم ده مش حكم على الجملة.</p>
+    ${disagree ? `<p class="note" style="margin:6px 0 0">فيه خلاف بين طبقتين، فخدها كاحتمال.</p>` : ''}
+    <p class="note" style="margin:6px 0 0">كاشف الأسئلة ممكن يحسب سؤال بلاغي سؤال، والوسم مش حكم.</p>
     <details style="margin-top:10px"><summary class="note" style="cursor:pointer">تفاصيل</summary>
       <div class="note" style="margin-top:8px">
         الطبقة اللي ردت: ${genOk ? 'موديل الجمل المولّدة' : 'موديل الكلمات الجزئية'}<br>
+        وضوح القراءة ${clarityP === null ? '—' : Math.round(clarityP * 100) + '٪'} — دي نسبة النبرة الأعلى بين التمانية، مش احتمال معاير.<br>
         ثقة السؤال: ${learnedP !== null ? learnedP.toFixed(2) + ' (حد ' + (QMODEL.threshold || 0.95) + ')' : '—'}<br>
         ثقة النبرة: ${chosen ? chosen.p.toFixed(2) : '—'}<br>
         أوزان الكلمات: ${(chosen && chosen.top_words || []).slice(0, 5).map((w) => `${esc(w.word)} ${Number(w.contribution).toFixed(2)}`).join('، ') || '—'}<br>
