@@ -1734,6 +1734,25 @@ export class Engine {
             choice = "مرح"; toneGuarded = true; shapeTone = true;
           }
         }
+        // ---- a comparison that puts the listener below is a jab, not warmth ------------------------------
+        // «صاحبتك احلى منك» read دافي: the engine saw «أحلى» and missed «منك». A praise adjective followed
+        // by «منك/منكم/منكو» puts the listener on the lower side — that is a tease, never affection. The
+        // shape is not «انت أحلى منها» (the listener is not the one below) and not «انت اطول مني».
+        // A humour cue makes it banter; without one it lands as a jab.
+        {
+          const _tc = String(text || "");
+          const PRAISE_CMP = /(?:أحلى|احلى|أجمل|اجمل|أذكى|اذكى|أشطر|اشطر|أحسن|احسن|أشيك|اشيك|أرقى|ارقى|ألطف|الطف|أظرف|اظرف|أجمد|اجمد|أكبر|اكبر|أطول|اطول|أغنى|اغنى|أقوى|اقوى)\s+من(?:ك|كم|كو|كوا)(?![\u0621-\u064A])/;
+          const HUMOUR_CUE = /(😂|🤣|😅|😆|ههه|بهزر|بهرز|هزار|اوي|خالص|بجد|يا\s*عم)/;
+          // «مفيش أحلى منك» is the opposite of a jab: the comparison is denied, so the listener is on top.
+          const NEG_PRAISE = /(مفيش|مافيش|مش\s+فيه)/;
+          // «عشان أبقى أشطر منك» is a boast about a future, and it reads as banter, not a put-down.
+          const BANTER = /(ابقى|ابقا|هبقى|هبقا|عشان|علشان|هكون|هطلع)/;
+          const _cm2 = _tc.match(PRAISE_CMP);
+          if (_cm2 && !NEG_PRAISE.test(_tc.slice(0, _cm2.index))) {
+            choice = (HUMOUR_CUE.test(_tc) || BANTER.test(_tc)) ? "مرح" : "متضايق";
+            toneGuarded = true; shapeTone = true;
+          }
+        }
         // ---- humour needs evidence, and waiting is never humour -----------------------------------------
         // The model reads waiting and reported speech as funny: «مستني ردك من امبارح» came back مرح, and so did
         // «هو قاله هيموتك» — a sentence reporting a death threat. A funny reading is only allowed when the
