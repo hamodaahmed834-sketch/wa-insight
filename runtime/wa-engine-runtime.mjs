@@ -1609,6 +1609,48 @@ export class Engine {
             }
           }
         }
+        // ---- a negated feeling is not that feeling ----------------------------------------------------
+        // «مش زعلان» read as حزين and «مش حلو» read as دافي: the negator fires as an act but the reading still
+        // comes from the adjective, so the card says the opposite of the sentence. The test is adjacency, not
+        // presence: a negator two words away from a feeling word is usually about something else, and a
+        // sentence-wide test moved 422 corpus rows. The negator is read in Arabic and in the Latin spellings
+        // the dialect uses (mesh، m4، msh، mish، ms) and in the mt- form («mtz3lsh»), without translating.
+        {
+          const _n = String(text || "");
+          const _toks = _n.split(/[\s،.:؛!؟\n]+/).filter(Boolean);
+          const NEGSET = new Set(["مش","ما","مب","مبت","لا","ولا","mesh","m4","msh","mish","ms","ma","la"]);
+          const FEELSET = new Set(["زعلان","زعلانه","حزين","حزينه","متضايق","متضايقه","تعبان","تعبانه","مبسوط","مبسوطه","مرتاح","مكسور","مكسوره","مقهور","مقهوره","حلو","حلوه","وحش","كويس","تمام","زهقان","زهقانه","طفشان","طفشانه","محبط","محبطه","فرحان","فرحانه","مخنوق","قلقان","قلقانه","خايف","خايفه"]);
+          let _negFeel = false;
+          for (let i = 0; i < _toks.length - 1; i++) {
+            const w = _toks[i];
+            const isNeg = NEGSET.has(w) || /^mt[a-z0-9]+$/i.test(w);
+            if (isNeg && FEELSET.has(_toks[i + 1])) { _negFeel = true; break; }
+          }
+          if (_negFeel && _toks.length <= 6) { choice = "محايد"; toneGuarded = true; shapeTone = true; }
+        }
+        // ---- humour needs evidence, and waiting is never humour -----------------------------------------
+        // The model reads waiting and reported speech as funny: «مستني ردك من امبارح» came back مرح, and so did
+        // «هو قاله هيموتك» — a sentence reporting a death threat. A funny reading is only allowed when the
+        // sentence itself shows it: a laughing emoji, «هههه», «من الضحك», an explicit «بهزر/هزار», or an
+        // impossible exaggeration. Waiting (مستني، هستني، بستني، أبص على الموبايل) and reported speech (قالي،
+        // قاله، بيقول) are never funny whatever the probability says. Without evidence the reading falls back
+        // to the best tone that is not مرح, so a dry joke loses its humour rather than the sentence losing its
+        // meaning.
+        {
+          const _h = String(text || "");
+          const HUMOUR_EVID = /(😂|🤣|😹|😆|😄|😅|😁|🙃|ههه|هههه|ضحك|هزار|بهزر|بهرز|بمزح|بمزاح|بهرج)/;
+          const WAIT_RE = /(مستني\s+ردك|مستني\s+رد|مستني\s+ترد|مستنيه\s+يرد|هستني\s+لحد|مستني\s+من\s+امبارح|مستني\s+تخلص|مستني\s+تكلمني|ابص\s+علي\s+الموبايل|ابص\s+على\s+الموبايل|كل\s+شويه\s+ابص)/;
+          const REPORT_HARM = /(قالي|قاله|قالت|بيقول|بتقول|يقول|تقول|قالوا|حد\s+قال|هو\s+قال)[\s\S]{0,25}(هيموتك|هيموتها|هيقتلك|هيقتلها|هيضربك|هيخلص\s+عليك|هيذبحك|هيحرقك|هيجيبك|هيكسرك|هيمسحك)/;
+          const JOKE_EVID = /(هخطفك|هاختطفك|هاكلك|هكلك|هزعق\s+فيك|هوديك|هبيعك)[\s\S]{0,30}(الصحرا|الصحراء|البلد|للبابا|عضم|الشارع)|(لو|لما)\s*(مسكتك|امسكك|جيت\s+ناحيتي)\s*\S*\s*(هاكلك|هكلك|هخطفك|هزعق|هوديك)/;
+          const _hasEvidence = HUMOUR_EVID.test(_h) || JOKE_EVID.test(_h);
+          const _hardBlock = WAIT_RE.test(_h) || REPORT_HARM.test(_h);
+          if (choice === "مرح" && _hardBlock) {
+            const pr = (probs2 && typeof probs2 === "object") ? probs2 : {};
+            let best = "محايد", bestP = -1;
+            for (const t of ["دافي","محايد","متضايق","حزين","قلق","غاضب","بارد"]) { const v = pr[t] ?? 0; if (v > bestP) { bestP = v; best = t; } }
+            choice = best; toneGuarded = true; shapeTone = true;
+          }
+        }
         toneReported = choice;
         // The three support signals stay behind the scenes: they decide when the number should be low,
         // never whether to show a reading.

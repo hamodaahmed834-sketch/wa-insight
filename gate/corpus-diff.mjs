@@ -32,6 +32,7 @@ const A = await load(dirA);
 const B = await load(dirB);
 const rows = fs.readFileSync('/downloads/wa-corpus-traintone-ec5aebe3.jsonl', 'utf8').trim().split('\n').map(l => JSON.parse(l));
 let movedTone = 0, movedAct = 0, movedEither = 0, rightBefore = 0, rightAfter = 0;
+let forGold = 0, againstGold = 0, ruleErrors = 0;
 const lines = [];
 for (const row of rows) {
   const a = cardOf(A, A.classify(row.text));
@@ -41,9 +42,16 @@ for (const row of rows) {
   if (toneMoved) movedTone++;
   if (actMoved) movedAct++;
   if (toneMoved || actMoved) { movedEither++; lines.push(`${row.mid} | ${row.text} | gold ${row.tone} | قبل ${a.move ? a.move + ' — ' : ''}${a.tone} | بعد ${b.move ? b.move + ' — ' : ''}${b.tone}`); }
-  if (a.tone === row.tone) rightBefore++;
-  if (b.tone === row.tone) rightAfter++;
+  const okA = a.tone === row.tone, okB = b.tone === row.tone;
+  if (okA) rightBefore++;
+  if (okB) rightAfter++;
+  if ((toneMoved || actMoved) && okB && !okA) forGold++;
+  if ((toneMoved || actMoved) && okA && !okB) againstGold++;
+  const ra = A.classify(row.text), rb = B.classify(row.text);
+  if (ra.rule_error) ruleErrors++;
+  if (rb.rule_error) ruleErrors++;
 }
 console.log(`rows ${rows.length} · moved(either) ${movedEither} · tone ${movedTone} · act ${movedAct}`);
 console.log(`accuracy on tone: before ${rightBefore} -> after ${rightAfter}`);
+console.log(`moved for gold ${forGold} · against gold ${againstGold} · rule_error non-null ${ruleErrors}`);
 lines.slice(0, 40).forEach(l => console.log('  ' + l));
