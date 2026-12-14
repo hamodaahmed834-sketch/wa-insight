@@ -5880,13 +5880,18 @@ function readMessage(text, previousText) {
   try {
     return prev === undefined ? ENGINE.classify(text) : ENGINE.classify(text, prev);
   } catch (e) {
-    return ENGINE.classify(text);
+    // a reading that throws must never empty the panel: retry bare, then give up quietly
+    try { return ENGINE.classify(text); } catch (e2) { return null; }
   }
 }
 
 function verdictBlock(text) {
   if (!ENGINE) return `<div class="card" style="background:var(--card2)"><h2 style="font-size:15px">قراءة المحرك</h2><p class="note">المحرك لسه بيحمّل…</p></div>`;
   const r = readMessage(text);
+  if (!r) return `<div class="card" style="background:var(--card2);border:1px solid var(--line)">
+    <h2 style="font-size:15px;margin-bottom:8px">قراءة المحرك</h2>
+    <p class="note" style="margin:0">القراءة مش راضية تطلع على الجملة دي. جرّب صيغة تانية.</p>
+  </div>`;
   const ml = r.model_labels || {};
   const ct = ml.tone, sw = ml.tone_subword, gt = ml.generated_tone;
   // the artifact states which layer decides; with no rule in the artifact, fall back to strongest corpus layer
@@ -6078,8 +6083,9 @@ function probe() {
       <div class="note">${esc(l.id)} · ${l.evidence.map((e) => esc(e.reason)).join(' + ') || 'بدون كلمات'}</div>
     </div>`).join('') || '<div class="note">مفيش تصنيف قوي على الجملة دي.</div>';
 
+  const safe = (fn, fallback) => { try { return fn(); } catch (e) { return fallback; } };
   $('probeOut').innerHTML = `
-    ${verdictBlock(text)}
+    ${safe(() => verdictBlock(text), '<div class="card" style="background:var(--card2)"><p class="note" style="margin:0">القراءة مش راضية تطلع على الجملة دي. جرّب صيغة تانية.</p></div>')}
     <details><summary class="note" style="cursor:pointer;padding:8px 4px">تفاصيل تقنية: القواعد، الكلمات المطبَّعة، الطبقات، التفصيص</summary>
     <div class="card" style="background:var(--card2)">
       <h2 style="font-size:15px">قراءة القواعد (ثانوية)</h2>
@@ -6091,9 +6097,9 @@ function probe() {
       ${labels}
       <p class="note">الجملة بتتقري لوحدها هنا. في التقرير كل رسالة بتتقري مع ١٠ رسايل قبلها و١٠ بعدها.</p>
     </div>
-    ${engineBlock(text)}
-    ${semanticBlock(text)}
-    ${breakdownBlock(text)}
+    ${safe(() => engineBlock(text), '')}
+    ${safe(() => semanticBlock(text), '')}
+    ${safe(() => breakdownBlock(text), '')}
     </details>`;
 }
 $('probeGo').onclick = probe;
