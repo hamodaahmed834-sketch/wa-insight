@@ -9,7 +9,7 @@
 //   5. hierarchy roll-up: L3 scores become L2 and L1 scores
 
 import { normalizeMessage } from './normalize.js';
-import { CUES, INTENSIFIERS, SOFTENERS } from './lexicon.js';
+import { PREPARED_CUES, INTENSIFIERS, SOFTENERS } from './lexicon.js';
 import { LABELS, getLabel } from './taxonomy/index.js';
 
 const MAX_LABELS = 14;
@@ -35,9 +35,6 @@ function softness(norm) {
 // Cues match whole words, in sequence, and tolerate the prefixes Arabic glues
 // onto words (و، ف، ب، ل، ال). Substring matching is a trap: "لا" lives inside
 // "زعلان", and a cue that fires on a fragment invents meanings that are not there.
-function normalizePhrase(phrase) {
-  return normalizeMessage(phrase).words;
-}
 
 const GLUED = ['وال', 'بال', 'فال', 'لل', 'ال', 'و', 'ف', 'ب', 'ل', 'ك'];
 
@@ -53,8 +50,7 @@ function wordEquals(token, cue) {
   return stripPrefix(token) === cue || stripPrefix(cue) === token;
 }
 
-function wordMatches(norm, phrase) {
-  const words = normalizePhrase(phrase);
+function wordMatches(norm, words) {
   if (!words.length) return [];
   const hits = [];
   for (let i = 0; i + words.length <= norm.words.length; i++) {
@@ -71,14 +67,14 @@ function lexical(norm, acc) {
   const factor = softness(norm);
   const perLabel = new Map();
 
-  for (const [phrase, id, weight] of CUES) {
-    if (/^\p{Extended_Pictographic}+$/u.test(phrase)) {
+  for (const { phrase, id, weight, isEmoji, words } of PREPARED_CUES) {
+    if (isEmoji) {
       if (norm.raw.includes(phrase)) add(acc, id, weight, `«${phrase}»`);
       continue;
     }
-    const hits = wordMatches(norm, phrase);
+    const hits = wordMatches(norm, words);
     if (!hits.length) continue;
-    const firstWord = normalizePhrase(phrase)[0] || '';
+    const firstWord = words[0] || '';
     const startsWithNegator = norm.negation.some((s) => s.from === hits[0].from && firstWord === s.word);
     const negated = !startsWithNegator && norm.negation.some((s) => hits[0].from >= s.from && hits[0].from <= s.to);
     const list = perLabel.get(id) || [];

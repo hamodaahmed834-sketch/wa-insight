@@ -31,25 +31,22 @@ const CUES = {
   ],
 };
 
-function normalizeWords(text) {
-  return String(text || '')
-    .replace(/[\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06ED\u0640]/g, '')
-    .replace(/[أإآٱ]/g, 'ا')
-    .replace(/ى/g, 'ي')
-    .replace(/ة/g, 'ه')
-    .replace(/[\u200B-\u200F\u061C\u202A-\u202E\u2066-\u2069\uFEFF]/g, '')
-    .toLowerCase();
-}
+import { tokenize, containsPhrase, preparePhrase } from './words.js';
+
+// Cues as word sequences: "كام" must not match "كلام".
+const PREPARED = Object.fromEntries(
+  Object.entries(CUES).map(([k, list]) => [k, list.map(([phrase, weight]) => ({ phrase, weight, tokens: preparePhrase(phrase) }))]),
+);
 
 export function scoreMessageIntent(text) {
-  const t = normalizeWords(text);
+  const tokens = tokenize(text);
   const scores = { 'شراء': 0, 'شكوى': 0, 'استفسار': 0 };
   const evidence = { 'شراء': [], 'شكوى': [], 'استفسار': [] };
-  for (const [intent, cues] of Object.entries(CUES)) {
-    for (const [phrase, weight] of cues) {
-      if (t.includes(normalizeWords(phrase))) {
-        scores[intent] += weight;
-        evidence[intent].push(phrase);
+  for (const [intent, cues] of Object.entries(PREPARED)) {
+    for (const cue of cues) {
+      if (containsPhrase(tokens, cue.tokens)) {
+        scores[intent] += cue.weight;
+        evidence[intent].push(cue.phrase);
       }
     }
   }

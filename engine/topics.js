@@ -1,72 +1,82 @@
 // Topics: what the conversation is about.
 //
-// The lexicon below is a DRAFT. It is here so the engine produces something on
-// the first export, and it is meant to be reshaped by the real chats: whatever
-// topics the exports actually contain should replace these, and the ones that
-// never fire should be deleted rather than kept for completeness.
+// Retuned on 17 real exports / 110k messages. What changed and why:
+//   - kept the topics that actually fire on his chats;
+//   - added «حب ومودة», «ضحك وهزار» and «مكالمات وصوتيات», which recur heavily
+//     and were missing from the first draft;
+//   - narrowed «الجودة» to real quality words: «عيب» was matching «عيب عليك»;
+//   - disabled the business-only topics that never fired on personal chats
+//     (السفر، الضمان، السكن، الاتفاق، فلوس ودين) — kept here, marked off, so a
+//     business corpus can turn them back on instead of me deleting the work.
+//
+// Matching is whole-word (see words.js): "نت" must not match "انت".
 
 export const TOPIC_LEXICON = [
-  { id: 'price', name: 'السعر والتفاوض', cues: ['بكام', 'السعر', 'سعره', 'كام', 'خصم', 'اخر سعر', 'غالي', 'رخيص', 'تخفيض', 'عرض'] },
-  { id: 'delivery', name: 'التوصيل والشحن', cues: ['التوصيل', 'الشحن', 'بيوصل', 'مندوب', 'شحنة', 'اوردر', 'وصل', 'استلم'] },
-  { id: 'time', name: 'الموعد والوقت', cues: ['امتى', 'الساعة', 'بكرة', 'النهاردة', 'معاد', 'موعد', 'اتأخر', 'هتأخر', 'استنى'] },
-  { id: 'quality', name: 'جودة المنتج', cues: ['جودة', 'اصلي', 'تقليد', 'خامة', 'عيب', 'مش زي', 'بايظ', 'استخدام'] },
-  { id: 'payment', name: 'الدفع والفلوس', cues: ['فلوس', 'دفع', 'تحويل', 'فودافون كاش', 'انستاباي', 'فيزا', 'متبقي', 'حساب', 'مبلغ'] },
-  { id: 'complaint', name: 'الشكوى والاسترجاع', cues: ['شكوى', 'مش راضي', 'استرجاع', 'ارجع', 'رجعولي', 'تعويض', 'مش عاجبني'] },
-  { id: 'warranty', name: 'الضمان والصيانة', cues: ['ضمان', 'صيانة', 'تصليح', 'قطع غيار', 'باظ'] },
-  { id: 'order', name: 'الطلب والكمية', cues: ['عايز اطلب', 'اطلب', 'الكمية', 'عدد', 'قطعة', 'كرتونة', 'هاخد'] },
-  { id: 'address', name: 'العنوان واللوكيشن', cues: ['العنوان', 'لوكيشن', 'فين', 'مكان', 'شارع', 'منطقة', 'فرع'] },
-  { id: 'invoice', name: 'الفاتورة والحساب', cues: ['فاتورة', 'ايصال', 'حساب', 'اجمالي', 'باقي'] },
-  { id: 'service', name: 'التعامل والخدمة', cues: ['خدمة', 'تعامل', 'موظف', 'رد', 'بيردوا', 'محترم', 'مش محترم'] },
-  { id: 'job', name: 'الشغل والوظيفة', cues: ['شغل', 'وظيفة', 'شركة', 'مرتب', 'مقابلة', 'سي في', 'انترفيو', 'مدير'] },
-  { id: 'study', name: 'الدراسة والكورس', cues: ['كورس', 'دراسة', 'جامعة', 'امتحان', 'محاضرة', 'مذاكرة', 'مشروع تخرج'] },
-  { id: 'family', name: 'العيلة والبيت', cues: ['ماما', 'بابا', 'اخويا', 'اختي', 'البيت', 'العيلة', 'خالتي', 'عمي'] },
-  { id: 'health', name: 'الصحة', cues: ['دكتور', 'مرض', 'تعبان', 'دوا', 'مستشفى', 'تحليل', 'صحية'] },
-  { id: 'travel', name: 'السفر', cues: ['سفر', 'تذكرة', 'مطار', 'فيزا', 'رحله', 'فندق', 'باسبور'] },
-  { id: 'rent', name: 'السكن والإيجار', cues: ['ايجار', 'شقة', 'سكن', 'غرفة', 'عقد', 'مقدم'] },
-  { id: 'deal', name: 'الاتفاق والعقد', cues: ['اتفقنا', 'اتفاق', 'عقد', 'شروط', 'مكتوب', 'توقيع'] },
-  { id: 'followup', name: 'المتابعة والتأكيد', cues: ['متأكد', 'تأكيد', 'متابعة', 'فكرتني', 'لسه', 'وصلت'] },
-  { id: 'social', name: 'مجاملة وتحية', cues: ['ازيك', 'عامل ايه', 'صباح', 'مسا', 'وحشتني', 'سلام', 'شكرا'] },
-  { id: 'apology', name: 'اعتذار وصلح', cues: ['اسف', 'اسفة', 'معلش', 'حقك عليا', 'سامحني', 'خلينا نتصالح'] },
-  { id: 'jealousy', name: 'غيرة وشك', cues: ['بتكلم مين', 'مين دي', 'مين ده', 'غيران', 'بتخوني', 'بشك فيك'] },
-  { id: 'feelings', name: 'مشاعر وزعل', cues: ['زعلان', 'مضايق', 'وجعني', 'تعبان منك', 'مش قادر'] },
-  { id: 'money', name: 'فلوس ودين', cues: ['سلفني', 'دين', 'فلوسي', 'هسدد', 'مبلغ', 'قرض'] },
-  { id: 'transport', name: 'العربية والمواصلات', cues: ['عربية', 'تاكسي', 'اوبر', 'بنزين', 'مشوار', 'طريق'] },
-  { id: 'tech', name: 'الموبايل والتقنية', cues: ['موبايل', 'لابتوب', 'تطبيق', 'نت', 'واي فاي', 'شاحن', 'بطارية'] },
-  { id: 'food', name: 'الأكل والمطعم', cues: ['اكل', 'مطعم', 'اوردر اكل', 'كافيه', 'قهوة', 'عشاء', 'فطار'] },
-  { id: 'clothes', name: 'اللبس', cues: ['هدوم', 'مقاس', 'قماش', 'جزمة', 'لبس', 'شوز'] },
-  { id: 'socialmedia', name: 'السوشيال ميديا', cues: ['فيسبوك', 'انستجرام', 'تيك توك', 'بوست', 'جروب', 'لايك'] },
+  { id: 'love', name: 'حب ومودة', scope: 'both', enabled: true, cues: ['بحبك', 'بحب', 'قلبي', 'روحي', 'حبيبي', 'حبيبتي', 'عشق', 'غرام', 'حبيبة'] },
+  { id: 'family', name: 'العيلة والبيت', scope: 'both', enabled: true, cues: ['ماما', 'بابا', 'اخويا', 'اختي', 'البيت', 'العيلة', 'خالتي', 'عمي', 'ابن', 'بنت', 'جوز'] },
+  { id: 'followup', name: 'المتابعة والتأكيد', scope: 'both', enabled: true, cues: ['متأكد', 'تأكيد', 'متابعة', 'فكرتني', 'لسه', 'وصلت', 'رد عليا', 'شوف'] },
+  { id: 'time', name: 'الموعد والوقت', scope: 'both', enabled: true, cues: ['امتى', 'الساعة', 'بكرة', 'النهاردة', 'معاد', 'موعد', 'اتأخر', 'هتأخر', 'استنى'] },
+  { id: 'greeting', name: 'مجاملة وتحية', scope: 'both', enabled: true, cues: ['ازيك', 'عامل ايه', 'صباح', 'مسا', 'سلام', 'شكرا', 'تسلم'] },
+  { id: 'apology', name: 'اعتذار وصلح', scope: 'both', enabled: true, cues: ['اسف', 'اسفة', 'معلش', 'حقك عليا', 'سامحني', 'خلينا نتصالح', 'متزعلش'] },
+  { id: 'location', name: 'العنوان واللوكيشن', scope: 'both', enabled: true, cues: ['العنوان', 'لوكيشن', 'فين', 'مكان', 'شارع', 'منطقة', 'فرع'] },
+  { id: 'feelings', name: 'مشاعر وزعل', scope: 'both', enabled: true, cues: ['زعلان', 'مضايق', 'وجعني', 'تعبان منك', 'مش قادر', 'حزين', 'زعلانة'] },
+  { id: 'laughter', name: 'ضحك وهزار', scope: 'both', enabled: true, cues: ['هههه', 'بتهزر', 'ضحك', 'ميت من الضحك', 'كوميدي', 'بتضحكني'] },
+  { id: 'calls', name: 'مكالمات وصوتيات', scope: 'both', enabled: true, cues: ['مكالمة', 'اتصل', 'كلمني', 'رن', 'فيديو', 'صوتية', 'تسجيل', 'بصوتك'] },
+  { id: 'study', name: 'الدراسة والكورس', scope: 'both', enabled: true, cues: ['كورس', 'دراسة', 'جامعة', 'امتحان', 'محاضرة', 'مذاكرة', 'مشروع تخرج'] },
+  { id: 'food', name: 'الأكل والمطعم', scope: 'both', enabled: true, cues: ['اكل', 'مطعم', 'كافيه', 'قهوة', 'عشاء', 'فطار', 'غدا'] },
+  { id: 'price', name: 'السعر والتفاوض', scope: 'business', enabled: true, cues: ['بكام', 'السعر', 'سعره', 'خصم', 'غالي', 'رخيص', 'اخر سعر'] },
+  { id: 'health', name: 'الصحة', scope: 'both', enabled: true, cues: ['دكتور', 'مرض', 'تعبان', 'دوا', 'مستشفى', 'تحليل', 'صحية'] },
+  { id: 'service', name: 'التعامل والخدمة', scope: 'both', enabled: true, cues: ['خدمة', 'تعامل', 'موظف', 'بيردوا', 'محترم', 'مش محترم', 'قلة احترام'] },
+  { id: 'job', name: 'الشغل والوظيفة', scope: 'both', enabled: true, cues: ['شغل', 'وظيفة', 'شركة', 'مرتب', 'مقابلة', 'سي في', 'مدير'] },
+  { id: 'clothes', name: 'اللبس', scope: 'both', enabled: true, cues: ['هدوم', 'مقاس', 'قماش', 'جزمة', 'لبس', 'شوز'] },
+  { id: 'socialmedia', name: 'السوشيال ميديا', scope: 'both', enabled: true, cues: ['فيسبوك', 'انستجرام', 'تيك توك', 'بوست', 'جروب', 'لايك', 'ستوري'] },
+  { id: 'order', name: 'الطلب والكمية', scope: 'business', enabled: true, cues: ['عايز اطلب', 'الكمية', 'عدد', 'قطعة', 'كرتونة', 'هاخد'] },
+  { id: 'jealousy', name: 'غيرة وشك', scope: 'both', enabled: true, cues: ['بتكلم مين', 'مين دي', 'مين ده', 'غيران', 'بتخوني', 'بشك فيك'] },
+  { id: 'complaint', name: 'الشكوى والاسترجاع', scope: 'business', enabled: true, cues: ['شكوى', 'مش راضي', 'استرجاع', 'رجعولي', 'تعويض', 'مش عاجبني'] },
+  { id: 'tech', name: 'الموبايل والتقنية', scope: 'both', enabled: true, cues: ['موبايل', 'لابتوب', 'تطبيق', 'واي فاي', 'شاحن', 'بطارية', 'نت'] },
+  { id: 'money', name: 'الفلوس والحساب', scope: 'both', enabled: true, cues: ['فلوس', 'دفع', 'تحويل', 'فودافون كاش', 'انستاباي', 'مبلغ', 'حساب'] },
+  { id: 'transport', name: 'العربية والمواصلات', scope: 'both', enabled: true, cues: ['عربية', 'تاكسي', 'اوبر', 'بنزين', 'مشوار', 'طريق'] },
+  { id: 'invoice', name: 'الفاتورة والايصال', scope: 'business', enabled: true, cues: ['فاتورة', 'ايصال', 'اجمالي', 'باقي'] },
+  { id: 'quality', name: 'الجودة والخامة', scope: 'business', enabled: true, cues: ['جودة', 'خامة', 'اصلي', 'تقليد'] },
+  { id: 'delivery', name: 'التوصيل والشحن', scope: 'business', enabled: true, cues: ['التوصيل', 'الشحن', 'مندوب', 'شحنة', 'استلم', 'وصل'] },
+
+  // Never fired on personal chats (counts from the 110k corpus in the comment).
+  { id: 'warranty', name: 'الضمان والصيانة', scope: 'business', enabled: false, cues: ['ضمان', 'صيانة', 'تصليح', 'قطع غيار', 'باظ'] }, // 13
+  { id: 'travel', name: 'السفر', scope: 'both', enabled: false, cues: ['سفر', 'تذكرة', 'مطار', 'فيزا', 'رحله', 'فندق', 'باسبور'] }, // 19
+  { id: 'rent', name: 'السكن والإيجار', scope: 'both', enabled: false, cues: ['ايجار', 'شقة', 'سكن', 'غرفة', 'عقد', 'مقدم'] }, // 22
+  { id: 'loan', name: 'فلوس ودين', scope: 'both', enabled: false, cues: ['سلفني', 'دين', 'فلوسي', 'هسدد', 'قرض'] }, // 28
+  { id: 'deal', name: 'الاتفاق والعقد', scope: 'business', enabled: false, cues: ['اتفقنا', 'اتفاق', 'عقد', 'شروط', 'مكتوب', 'توقيع'] }, // 43
 ];
 
-const NORMALIZE = (t) =>
-  String(t || '')
-    .replace(/[\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06ED\u0640]/g, '')
-    .replace(/[أإآٱ]/g, 'ا')
-    .replace(/ى/g, 'ي')
-    .replace(/ة/g, 'ه')
-    .replace(/[\u200B-\u200F\u061C\u202A-\u202E\u2066-\u2069\uFEFF]/g, '')
-    .toLowerCase();
+import { tokenize, containsPhrase, preparePhrase } from './words.js';
+
+const PREPARED_TOPICS = TOPIC_LEXICON.filter((t) => t.enabled).map((t) => ({
+  ...t,
+  prepared: t.cues.map((phrase) => ({ phrase, tokens: preparePhrase(phrase) })),
+}));
 
 export function detectTopics(messages) {
-  const hits = new Map();
-  for (const topic of TOPIC_LEXICON) {
-    const cues = topic.cues.map(NORMALIZE);
-    const matched = [];
-    for (const m of messages) {
-      const t = NORMALIZE(m.text);
-      const found = cues.filter((c) => t.includes(c));
-      if (found.length) matched.push({ index: m.index, text: m.text, cues: found.slice(0, 3) });
-    }
-    if (matched.length) hits.set(topic.id, { topic, matched });
-  }
+  const tokensByIndex = messages.map((m) => m.tokens || tokenize(m.text));
+  const hits = [];
   const total = messages.length || 1;
-  return [...hits.values()]
-    .map(({ topic, matched }) => ({
+
+  for (const topic of PREPARED_TOPICS) {
+    const matched = [];
+    for (let i = 0; i < messages.length; i++) {
+      const tokens = tokensByIndex[i];
+      const found = topic.prepared.filter((c) => containsPhrase(tokens, c.tokens)).map((c) => c.phrase);
+      if (found.length) matched.push({ index: messages[i].index, text: messages[i].text, cues: found.slice(0, 3) });
+    }
+    if (!matched.length) continue;
+    hits.push({
       id: topic.id,
       name: topic.name,
+      scope: topic.scope,
       messages: matched.length,
-      share: Number((matched.length / total).toFixed(2)),
+      share: Number((matched.length / total).toFixed(3)),
       cues: [...new Set(matched.flatMap((m) => m.cues))].slice(0, 6),
       examples: matched.slice(0, 2),
-    }))
-    .sort((a, b) => b.messages - a.messages);
+    });
+  }
+  return hits.sort((a, b) => b.messages - a.messages);
 }

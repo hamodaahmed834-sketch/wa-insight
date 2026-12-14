@@ -1,3 +1,5 @@
+import { normalizeMessage } from './normalize.js';
+
 // The cue lexicon: Egyptian markers that point at a specific label.
 //
 // Each entry is [phrase, labelId, weight]. Phrases are matched against the
@@ -453,6 +455,14 @@ export const INTENSIFIERS = ['اوي', 'جدا', 'بجد', 'خالص', 'فشخ',
 export const SOFTENERS = ['شوية', 'يمكن', 'ممكن', 'تقريبا', 'نوعا'];
 
 export const CUE_COUNT = CUES.length;
+
+// Prepared once: normalising 400 cue phrases on every message was the single
+// biggest cost in the engine (400 x messages normalisations per chat).
+export const PREPARED_CUES = CUES.map(([phrase, id, weight]) => {
+  const isEmoji = /^\p{Extended_Pictographic}+$/u.test(phrase);
+  const words = isEmoji ? [] : normalizeMessage(phrase).words;
+  return { phrase, id, weight, isEmoji, words };
+});
 
 export function cuesFor(labelId) {
   return CUES.filter(([, id]) => id === labelId);

@@ -3,130 +3,137 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>فهم محادثات واتساب</title>
+<title>محرك تحليل العلاقات — واتساب</title>
 <style>
   :root{--bg:#0b0f14;--panel:#111823;--panel2:#16202e;--line:#22303f;--text:#e8eef6;--muted:#8ea0b5;
-    --accent:#37d39b;--accent2:#4aa8ff;--warn:#f0b357;--bad:#ef6a6a}
+    --accent:#37d39b;--accent2:#4aa8ff;--warn:#f0b357;--bad:#ef6a6a;--violet:#a98bff}
   *{box-sizing:border-box}
   body{margin:0;background:var(--bg);color:var(--text);font-family:"Segoe UI",Tahoma,system-ui,-apple-system,sans-serif;font-size:15px;line-height:1.75}
-  header{padding:14px 18px;border-bottom:1px solid var(--line);background:linear-gradient(180deg,#101822,#0b0f14)}
+  header{padding:14px 18px 0;border-bottom:1px solid var(--line);background:linear-gradient(180deg,#101822,#0b0f14);position:sticky;top:0;z-index:10}
   header h1{font-size:17px;margin:0}
   header .sub{color:var(--muted);font-size:12.5px}
-  main{padding:16px;max-width:1000px;margin:0 auto}
+  .tabs{display:flex;gap:6px;margin-top:10px}
+  .tab{background:none;border:0;border-bottom:2px solid transparent;color:var(--muted);font-family:inherit;font-size:14px;padding:8px 12px;cursor:pointer}
+  .tab.on{color:var(--text);border-bottom-color:var(--accent)}
+  main{padding:16px;max-width:1040px;margin:0 auto}
   .card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:14px}
   .card h2{font-size:15px;margin:0 0 10px}
   .note{color:var(--muted);font-size:12.5px}
-  textarea,input[type=file]{width:100%;background:var(--panel2);border:1px solid var(--line);color:var(--text);
+  textarea,input[type=text],input[type=file]{width:100%;background:var(--panel2);border:1px solid var(--line);color:var(--text);
     padding:10px 12px;border-radius:10px;font-family:inherit;font-size:14px}
-  textarea{min-height:150px;resize:vertical;line-height:1.7}
-  button{background:var(--accent);color:#04231a;border:0;padding:10px 16px;border-radius:10px;font-weight:700;cursor:pointer;font-family:inherit;font-size:14px}
-  button.ghost{background:var(--panel2);color:var(--text);border:1px solid var(--line)}
+  textarea{min-height:140px;resize:vertical;line-height:1.7}
+  button.go{background:var(--accent);color:#04231a;border:0;padding:10px 16px;border-radius:10px;font-weight:700;cursor:pointer;font-family:inherit;font-size:14px}
+  button.ghost{background:var(--panel2);color:var(--text);border:1px solid var(--line);padding:9px 14px;border-radius:10px;font-family:inherit;font-size:13.5px;cursor:pointer}
   button:disabled{opacity:.5}
   .row{display:flex;gap:9px;flex-wrap:wrap;align-items:center}
-  .stage{display:grid;grid-template-columns:1fr 90px 64px;gap:10px;align-items:center;font-size:13px;padding:4px 0}
-  .stage .nm{color:var(--muted)}
-  .stage .bar{height:6px;background:var(--panel2);border-radius:99px;overflow:hidden}
-  .stage .bar i{display:block;height:100%;width:0;background:var(--accent);transition:width .16s linear}
-  .stage.done .bar i{background:var(--accent2)}
-  .stage .val{text-align:end;color:var(--muted);font-variant-numeric:tabular-nums;font-size:12.5px}
-  .kpis{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(130px,1fr))}
+  .grid{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(140px,1fr))}
   .kpi{background:var(--panel2);border:1px solid var(--line);border-radius:11px;padding:9px 11px}
-  .kpi b{display:block;font-size:20px}
+  .kpi b{display:block;font-size:19px}
   .kpi span{color:var(--muted);font-size:12px}
-  .tag{display:inline-block;background:var(--panel2);border:1px solid var(--line);border-radius:99px;padding:2px 9px;font-size:12px;margin:2px 3px 2px 0}
-  .quote{border-inline-start:3px solid var(--accent2);padding:4px 10px;margin:6px 0;color:var(--text);font-size:13.5px}
-  .quote small{display:block;color:var(--muted);font-size:11.5px}
-  .tone{display:flex;justify-content:space-between;gap:10px;border-bottom:1px dashed rgba(255,255,255,.06);padding:7px 0;font-size:13.5px}
+  .stage{display:grid;grid-template-columns:1fr 70px 58px;gap:8px;align-items:center;font-size:12.5px;padding:3px 0}
+  .stage .nm{color:var(--muted)}
+  .stage .bar{height:5px;background:var(--panel2);border-radius:99px;overflow:hidden}
+  .stage .bar i{display:block;height:100%;width:0;background:var(--accent);transition:width .15s linear}
+  .stage.done .bar i{background:var(--accent2)}
+  .stage .val{text-align:end;color:var(--muted);font-variant-numeric:tabular-nums}
+  .engine{border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:10px;background:var(--panel2)}
+  .engine h3{margin:0 0 4px;font-size:14px;display:flex;justify-content:space-between;gap:8px}
+  .engine .key{color:var(--muted);font-size:11.5px;font-weight:400}
+  .metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:6px;margin-top:8px}
+  .metric{font-size:12.5px;color:var(--muted)}
+  .metric b{display:block;color:var(--text);font-size:14px;font-variant-numeric:tabular-nums}
+  .finding{border-inline-start:3px solid var(--accent2);padding:3px 10px;margin:6px 0;font-size:13.5px}
+  .finding small{display:block;color:var(--muted);font-size:11.5px}
   .bar-l{height:7px;background:var(--panel2);border-radius:99px;overflow:hidden;margin-top:4px}
   .bar-l i{display:block;height:100%;background:var(--accent)}
-  .msg{border:1px solid var(--line);border-radius:10px;padding:8px 11px;margin-bottom:8px;background:var(--panel2);font-size:13.5px}
-  .msg .who{color:var(--accent2);font-size:12px;font-weight:700}
-  .warn{color:var(--warn)} .bad{color:var(--bad)}
-  details summary{cursor:pointer;color:var(--accent2);font-size:13px}
+  .tag{display:inline-block;background:var(--panel2);border:1px solid var(--line);border-radius:99px;padding:2px 9px;font-size:12px;margin:2px 3px 2px 0}
+  .hit{border:1px solid var(--line);border-radius:9px;padding:7px 10px;margin-bottom:6px;background:var(--panel2);font-size:13px}
+  .hit b{color:var(--accent)}
+  .hidden{display:none}
+  code{font-family:ui-monospace,Menlo,monospace;font-size:12.5px;color:var(--violet)}
 </style>
 </head>
 <body>
 <header>
-  <h1>فهم محادثات واتساب</h1>
-  <div class="sub" id="sub">الموضوعات · نبرة كل طرف · المشكلة · النية · الملخص</div>
+  <h1>محرك تحليل العلاقات — واتساب</h1>
+  <div class="sub" id="sub">١٢ محرك إحصائي على الرسايل · مفيش نموذج لغوي في المسار</div>
+  <div class="tabs">
+    <button class="tab on" data-tab="report">التقرير</button>
+    <button class="tab" data-tab="tester">اختبر جملة</button>
+  </div>
 </header>
 <main>
-  <div class="card">
-    <h2>١. المحادثة</h2>
-    <div class="row" style="margin-bottom:9px">
-      <input type="file" id="file" accept=".txt" style="max-width:280px">
-      <button class="ghost" id="demo">حمّل محادثة تجريبية</button>
-      <span class="note">أو الصق تصدير واتساب زي ما هو</span>
+
+  <section id="tab-report">
+    <div class="card">
+      <h2>١. الملف</h2>
+      <div class="row" style="margin-bottom:9px">
+        <input type="file" id="file" accept=".txt" style="max-width:280px">
+        <button class="ghost" id="demo">حمّل محادثة تجريبية</button>
+        <span class="note">أو الصق تصدير واتساب زي ما هو</span>
+      </div>
+      <textarea id="input" placeholder="[14/12/2026, 10:19:05 AM] أحمد: عايز أستفسر عن المنتج"></textarea>
+      <div class="row" style="margin-top:10px">
+        <button class="go" id="run">حلّل</button>
+        <span class="note" id="info"></span>
+      </div>
     </div>
-    <textarea id="input" placeholder="[14/12/2026, 10:19:05 AM] أحمد: عايز أستفسر عن المنتج"></textarea>
-    <div class="row" style="margin-top:10px">
-      <button id="run">حلّل</button>
-      <span class="note" id="info"></span>
+
+    <div class="card" id="stagesCard" style="display:none">
+      <h2>٢. المحركات بتشتغل</h2>
+      <div id="stages"></div>
+      <div id="log" class="note" style="margin-top:8px"></div>
     </div>
-  </div>
 
-  <div class="card">
-    <h2>٢. خط التشغيل</h2>
-    <div id="stages"></div>
-    <div id="log" class="note" style="margin-top:8px"></div>
-  </div>
+    <div class="card" id="indexCard" style="display:none">
+      <h2>٣. مؤشر العلاقة</h2>
+      <div class="grid" id="indexKpis"></div>
+      <div id="components" style="margin-top:10px"></div>
+      <p class="note">المؤشر مجموع مرجّح لمكوّنات مقاسة، وكل مكوّن معروض لوحده — الرقم مش حكم على العلاقة.</p>
+    </div>
 
-  <div class="card" id="out" style="display:none">
-    <h2>٣. الملخص</h2>
-    <div id="summary"></div>
-  </div>
+    <div class="card" id="findingsCard" style="display:none">
+      <h2>٤. أهم النتايج</h2>
+      <div id="findings"></div>
+    </div>
 
-  <div class="card" id="topicsCard" style="display:none">
-    <h2>٤. الموضوعات</h2>
-    <div id="topics"></div>
-  </div>
+    <div id="engines"></div>
 
-  <div class="card" id="problemCard" style="display:none">
-    <h2>٥. المشكلة</h2>
-    <div id="problem"></div>
-  </div>
+    <p class="note" id="footnote"></p>
+  </section>
 
-  <div class="card" id="intentCard" style="display:none">
-    <h2>٦. النية</h2>
-    <div id="intent"></div>
-  </div>
-
-  <div class="card" id="toneCard" style="display:none">
-    <h2>٧. نبرة كل طرف</h2>
-    <div id="tones"></div>
-  </div>
-
-  <div class="card" id="msgCard" style="display:none">
-    <h2>٨. الرسايل</h2>
-    <div id="msgs"></div>
-  </div>
-
-  <p class="note">كل الحساب في المتصفح. مفيش رسالة بتطلع من الجهاز.</p>
+  <section id="tab-tester" class="hidden">
+    <div class="card">
+      <h2>اختبر أي جملة</h2>
+      <p class="note">اكتب جملة بالمصري وشوف المحرك بيقرأها إزاي: الكلمات بعد التطبيع، والتصنيفات بدرجاتها، والمؤشرات اللي اشتغلت، والكلمات اللي طابقت.</p>
+      <div class="row" style="margin:10px 0">
+        <input type="text" id="probe" placeholder="مثال: مش زعلان بس كلامك وجعني" style="flex:1;min-width:220px">
+        <button class="go" id="probeGo">اقرأ الجملة</button>
+      </div>
+      <div id="probeOut"></div>
+    </div>
+  </section>
 </main>
 <script type="module">
-import { analyzeChat } from './insight.js';
+import { analyzeRelationship } from './ri/index.js';
 import { parseWhatsApp } from './parse.js';
+import { classifyMessage } from './classify.js';
+import { featuresOf } from './ri/features.js';
+import { tokenize } from './words.js';
 
 const $ = (id) => document.getElementById(id);
-const ar = (n) => Number(n).toLocaleString('ar-EG');
+const ar = (n) => (n === null || n === undefined ? '—' : Number(n).toLocaleString('ar-EG'));
 const pct = (v) => (v === null || v === undefined ? '—' : (v * 100).toLocaleString('ar-EG', { maximumFractionDigits: 0 }) + '٪');
-const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
-const STAGES = ['قراءة الرسائل', 'التطبيع', 'المطابقة اللغوية', 'الموضوعات', 'النية', 'المشكلة', 'نبرة الأطراف', 'الملخص'];
-const stageEls = STAGES.map((name) => {
-  const el = document.createElement('div');
-  el.className = 'stage';
-  el.innerHTML = `<span class="nm">${name}</span><span class="bar"><i></i></span><span class="val">—</span>`;
-  $('stages').appendChild(el);
-  return el;
-});
-function setStage(i, p, val) {
-  const el = stageEls[i];
-  el.querySelector('i').style.width = `${Math.round(Math.max(0, Math.min(1, p)) * 100)}%`;
-  if (val !== undefined) el.querySelector('.val').textContent = val;
-  if (p >= 1) el.classList.add('done');
+// tabs
+for (const tab of document.querySelectorAll('.tab')) {
+  tab.onclick = () => {
+    for (const t of document.querySelectorAll('.tab')) t.classList.toggle('on', t === tab);
+    $('tab-report').classList.toggle('hidden', tab.dataset.tab !== 'report');
+    $('tab-tester').classList.toggle('hidden', tab.dataset.tab !== 'tester');
+  };
 }
-const log = (line) => { $('log').textContent = line; };
 
 const DEMO = `[14/12/2026, 10:19:05 AM] أحمد: صباح الخير، عايز أستفسر عن المكنسة الكهربائية
 [14/12/2026, 10:19:40 AM] خدمة العملاء: صباح النور يا فندم، متوفرة
@@ -145,92 +152,148 @@ $('file').onchange = async (e) => {
   const f = e.target.files && e.target.files[0];
   if (!f) return;
   $('input').value = await f.text();
-  $('info').textContent = `اتقرأ: ${f.name}`;
+  $('info').textContent = 'اتقرأ: ' + f.name;
+};
+
+const METRIC_LABELS = {
+  sessions: 'جلسات', starts: 'بدايات', share: 'نسبة', balance: 'توازن', sessionsPerMonth: 'جلسات/شهر',
+  medianHours: 'وسيط الرد (س)', p90Hours: 'أبطأ ١٠٪ (س)', within1h: 'رد خلال ساعة', answerRate: 'نسبة الرد',
+  avgReplyWords: 'طول الرد', replies: 'ردود', index: 'المؤشر', alternationRate: 'تبادل الأدوار',
+  episodes: 'مواقف خلاف', per100: 'لكل ١٠٠ رسالة', resolved: 'اتحل', resolutionRate: 'نسبة الحل',
+  activeDays: 'أيام نشطة', spanDays: 'أيام', activeShare: 'نسبة الأيام النشطة', messagesPerDay: 'رسايل/يوم',
+  realtimeShare: 'رد فوري', burstiness: 'تشتت الكلام', score: 'الدرجة', weeks: 'أسابيع',
+  directReplyShare: 'رد خلال ٥ دقايق', questionAnswerRate: 'أسئلة اتجاوبت', messagesPerTurn: 'رسايل/دور',
+  longestSilenceHours: 'أطول سكوت (س)', messagesPerSession: 'رسايل/جلسة', messages: 'رسايل',
+  questionsAsked: 'أسئلة', questionsUnanswered: 'أسئلة بلا رد', backchannelShare: 'ردود مختصرة',
+  topicOverlapMedian: 'تشابه الموضوع', longestTurn: 'أطول دور', negativeVolatility: 'تقلب السلبي',
+  avgEmojiPerMessage: 'إيموجي/رسالة', medianLatencyMessages: 'تأخر الاعتذار (رسايل)',
+  medianLatencyHours: 'تأخر الاعتذار (س)', months: 'شهور', warmCv: 'تقلب الدفء', conflictCv: 'تقلب الخلاف',
+  replyCv: 'تقلب وقت الرد', avgWords: 'كلمات/رسالة', positiveShare: 'إيجابي', negativeShare: 'سلبي',
+};
+
+const ENGINE_LABELS = {
+  initiation: 'مين بيبدأ المحادثات',
+  response: 'سرعة وطبيعة الردود',
+  reciprocity: 'هل الاهتمام متبادل',
+  emotional: 'أنماط التعبير العاطفي',
+  conflict: 'اكتشاف الخلافات',
+  reconciliation: 'محاولات المصالحة',
+  engagement: 'مستوى المشاركة',
+  consistency: 'اتساق السلوك عبر الزمن',
+  changes: 'التغيرات المفاجئة',
+  context: 'فهم الرسالة في سياقها',
+  personality: 'أنماط سلوكية متكررة',
+  dynamics: 'طبيعة التفاعل',
 };
 
 $('run').onclick = async () => {
   const text = $('input').value.trim();
-  if (!text) { log('مفيش نص. الصق تصدير واتساب الأول.'); return; }
-  for (const el of stageEls) { el.classList.remove('done'); el.querySelector('i').style.width = '0'; el.querySelector('.val').textContent = '—'; }
+  if (!text) { $('info').textContent = 'مفيش نص. الصق تصدير واتساب الأول.'; return; }
+  const parsed = parseWhatsApp(text);
+  let messages = parsed.messages;
+  const CAP = 20000;
+  const truncated = messages.length > CAP;
+  if (truncated) messages = messages.slice(-CAP);
+  if (!messages.length) { $('info').textContent = 'مفيش رسايل مقروءة — اتأكد إن ده تصدير واتساب.'; return; }
+
+  $('run').disabled = true;
+  $('stagesCard').style.display = '';
+  const order = Object.keys(ENGINE_LABELS);
+  $('stages').innerHTML = order.map((k) => `<div class="stage" id="st-${k}"><span class="nm">${ENGINE_LABELS[k]}</span><span class="bar"><i></i></span><span class="val">—</span></div>`).join('');
+  $('log').textContent = `قرأت ${ar(parsed.stats.total)} رسالة` + (truncated ? ` — اتحلل آخر ${ar(messages.length)} عشان السرعة.` : '.');
+
   const started = performance.now();
-
-  const { messages, stats } = parseWhatsApp(text);
-  setStage(0, 1, `${ar(messages.length)} رسالة`);
-  if (!messages.length) { log('مفيش رسايل مقروءة — اتأكد إن ده تصدير واتساب.'); return; }
-  log(`قرأت ${messages.length} رسالة من ${stats.authors.length} أطراف.`);
-
-  const chunk = Math.max(1, Math.ceil(messages.length / 20));
-  for (let i = 0; i < messages.length; i += chunk) {
+  const report = analyzeRelationship(messages);
+  const order2 = report.engines.map((e) => e.key);
+  for (let i = 0; i < order2.length; i++) {
+    const el = document.getElementById('st-' + order2[i]);
+    if (!el) continue;
     await new Promise((r) => setTimeout(r, 0));
-    setStage(1, Math.min(1, (i + chunk) / messages.length), `${ar(Math.min(messages.length, i + chunk))}/${ar(messages.length)}`);
+    el.querySelector('i').style.width = '100%';
+    el.classList.add('done');
+    el.querySelector('.val').textContent = 'تم';
   }
-  setStage(1, 1, 'تم');
-  setStage(2, 1, 'تم');
-
-  const r = analyzeChat(messages);
-  setStage(3, 1, `${ar(r.topics.length)} موضوع`);
-  setStage(4, 1, r.intent.primary);
-  setStage(5, 1, r.problem.found ? 'اتحددت' : 'مفيش');
-  setStage(6, 1, `${ar(r.tones.length)} طرف`);
-  setStage(7, 1, 'تم');
   const ms = Math.round(performance.now() - started);
-  log(`خلص في ${ms}ms.`);
+  $('log').textContent += ` المحركات الاثنا عشر خلصت في ${ar(ms)} مللي ثانية.`;
 
-  // summary
-  $('out').style.display = '';
-  $('summary').innerHTML = `
-    <p style="font-size:15px;margin:0 0 8px">${esc(r.summary.headline)}</p>
-    ${r.summary.lines.slice(1).map((l) => `<div class="note">${esc(l)}</div>`).join('')}
-    <div style="margin-top:10px">${r.summary.quotes.map((q) => `<div class="quote">${esc(q.text)}<small>${esc(q.author)} · رسالة ${ar(q.index + 1)}</small></div>`).join('')}</div>
-    <div class="kpis" style="margin-top:12px">
-      <div class="kpi"><b>${ar(r.meta.messageCount)}</b><span>رسالة</span></div>
-      <div class="kpi"><b>${ar(r.meta.parties.length)}</b><span>طرف</span></div>
-      <div class="kpi"><b>${ar(r.meta.days)}</b><span>يوم</span></div>
-      <div class="kpi"><b>${pct(r.meta.labeledShare)}</b><span>رسايل ليها تصنيف</span></div>
-    </div>`;
-
-  // topics
-  $('topicsCard').style.display = '';
-  $('topics').innerHTML = r.topics.slice(0, 8).map((t) => `
-    <div style="margin-bottom:10px">
-      <div class="row" style="justify-content:space-between"><b>${esc(t.name)}</b><span class="note">${ar(t.messages)} رسالة · ${pct(t.share)}</span></div>
-      <div class="bar-l"><i style="width:${Math.round(t.share * 100)}%"></i></div>
-      <div>${t.cues.map((c) => `<span class="tag">${esc(c)}</span>`).join('')}</div>
-    </div>`).join('') || '<div class="note">مفيش موضوع واضح.</div>';
-
-  // problem
-  $('problemCard').style.display = '';
-  $('problem').innerHTML = r.problem.found
-    ? `<p style="margin:0 0 8px">${esc(r.problem.text)}</p>
-       <div class="note">الثقة ${pct(r.problem.confidence)} · ${esc(r.problem.summary)} · اتكررت ${ar(r.problem.repeated)} مرة</div>
-       ${r.problem.evidence.map((e) => `<div class="quote">${esc(e.text)}<small>${esc(e.author)} · ${e.labels.join(' + ')}</small></div>`).join('')}`
-    : `<p class="note">${esc(r.problem.text)}</p>`;
-
-  // intent
-  $('intentCard').style.display = '';
-  const order = ['شراء', 'شكوى', 'استفسار', 'أخرى'];
-  $('intent').innerHTML = `<p style="margin:0 0 8px">النية الغالبة: <b>${esc(r.intent.primary)}</b> · الثقة ${pct(r.intent.confidence)}</p>` +
-    order.map((k) => `<div style="margin:5px 0"><div class="row" style="justify-content:space-between"><span>${k}</span><span class="note">${ar(r.intent.counts[k])}</span></div>
-      <div class="bar-l"><i style="width:${Math.round((r.intent.distribution[k] || 0) * 100)}%"></i></div></div>`).join('');
-
-  // tones
-  $('toneCard').style.display = '';
-  $('tones').innerHTML = r.tones.map((t) => `
-    <div class="tone"><span><b>${esc(t.party)}</b> — ${esc(t.tone)}</span><span class="note">ثقة ${pct(t.confidence)}</span></div>
-    <div class="note" style="padding:0 0 8px">${esc(t.drivers.join(' · ') || 'مفيش إشارات كفاية')}</div>`).join('');
-
-  // messages
-  $('msgCard').style.display = '';
-  $('msgs').innerHTML = r.messages.slice(0, 60).map((m) => `
-    <div class="msg">
-      <div class="who">${esc(m.author)}${m.time ? ' · ' + esc(m.time.replace('T', ' ')) : ''}</div>
-      <div>${esc(m.text)}</div>
-      <details><summary>ليه؟</summary>
-        ${m.labels.slice(0, 4).map((l) => `<div class="note">${esc(l.name)} ${pct(l.confidence)} — ${esc(l.evidence.map((e) => e.reason).join(' + '))}</div>`).join('') || '<div class="note">مفيش تصنيف قوي.</div>'}
-      </details>
-    </div>`).join('');
+  render(report, truncated, parsed.stats.total);
+  $('run').disabled = false;
 };
 
+function render(r, truncated, totalParsed) {
+  $('indexCard').style.display = '';
+  $('findingsCard').style.display = '';
+  $('indexKpis').innerHTML = [
+    ['مؤشر العلاقة', ar(r.index) + ' من ١٠٠'],
+    ['رسايل', ar(r.meta.messages)],
+    ['أيام', ar(r.meta.spanDays)],
+    ['محركات', ar(r.meta.engines)],
+    ['أطراف', ar(r.meta.parties.length)],
+    ['وقت الحساب', ar(r.meta.computedInMs) + ' مللي'],
+  ].map(([k, v]) => `<div class="kpi"><b>${v}</b><span>${k}</span></div>`).join('');
+
+  const labels = { reciprocity: 'التبادل', response: 'الردود', warmth: 'الدفء', conflict: 'الخلاف', stability: 'الثبات', engagement: 'المشاركة' };
+  $('components').innerHTML = Object.entries(r.components).map(([k, v]) => `
+    <div style="margin:6px 0">
+      <div class="row" style="justify-content:space-between"><span>${labels[k] || k}</span><span class="note">${v === null ? '—' : ar(v)}/١٠٠</span></div>
+      <div class="bar-l"><i style="width:${v === null ? 0 : Math.max(0, Math.min(100, v))}%"></i></div>
+    </div>`).join('');
+
+  $('findings').innerHTML = r.findings.slice(0, 8).map((f) => `
+    <div class="finding">${esc(f.text)}<small>${esc(f.engine)} · ثقة ${pct(f.confidence)}</small></div>`).join('')
+    || '<div class="note">مفيش نتايج كفاية.</div>';
+
+  $('engines').innerHTML = r.engines.map((e) => {
+    const metrics = Object.entries(e.metrics || {})
+      .filter(([, v]) => v === null || typeof v === 'number' || typeof v === 'string')
+      .slice(0, 8)
+      .map(([k, v]) => `<div class="metric">${esc(METRIC_LABELS[k] || k)}<b>${typeof v === 'number' ? ar(v) : esc(v)}</b></div>`)
+      .join('');
+    const findings = (e.findings || []).map((f) => `<div class="finding">${esc(f.text)}<small>ثقة ${pct(f.confidence)}</small></div>`).join('');
+    return `<div class="card engine"><h3>${esc(e.name)}<span class="key">${esc(e.key)}</span></h3>
+      ${findings || '<div class="note">مفيش نتيجة واضحة على البيانات دي.</div>'}
+      <div class="metrics">${metrics}</div>
+      ${e.note ? `<p class="note">${esc(e.note)}</p>` : ''}</div>`;
+  }).join('');
+
+  $('footnote').textContent = (truncated ? `اتحلل ${ar(r.meta.messages)} من ${ar(totalParsed)} رسالة. ` : '') +
+    'كل رقم محسوب من الرسايل: مفيش نموذج لغوي، ومفيش نص بيتكتب من عند المحرك.';
+}
+
+// ---- sentence tester
+function probe() {
+  const text = $('probe').value.trim();
+  if (!text) return;
+  const cls = classifyMessage(text);
+  const f = featuresOf(text);
+  const tokens = tokenize(text);
+
+  const flags = Object.entries({
+    'سؤال': f.isQuestion, 'خلاف': f.conflict, 'عتاب': f.reproach, 'اعتذار': f.apology,
+    'دفء/مودة': f.warmth || f.affection, 'هزار/ضحك': f.isLaugh, 'أمر/طلب': f.isCommand,
+    'رد مختصر': f.isBackchannel,
+  }).map(([k, v]) => `<span class="tag" style="opacity:${v ? 1 : 0.35}">${v ? '✓' : '·'} ${k}</span>`).join('');
+
+  const labels = cls.labels.slice(0, 6).map((l) => `
+    <div class="hit"><b>${esc(l.name)}</b> — ${pct(l.confidence)}
+      <div class="note">${esc(l.id)} · ${l.evidence.map((e) => esc(e.reason)).join(' + ') || 'بدون كلمات'}</div>
+    </div>`).join('') || '<div class="note">مفيش تصنيف قوي على الجملة دي.</div>';
+
+  $('probeOut').innerHTML = `
+    <div class="card" style="background:var(--panel2)">
+      <h2 style="font-size:14px">الكلمات بعد التطبيع (${ar(tokens.length)})</h2>
+      <div>${tokens.map((t) => `<span class="tag">${esc(t)}</span>`).join('')}</div>
+      <h2 style="font-size:14px;margin-top:12px">المؤشرات اللي اشتغلت</h2>
+      <div>${flags}</div>
+      <h2 style="font-size:14px;margin-top:12px">التصنيفات</h2>
+      ${labels}
+      <p class="note">الجملة بتتقري لوحدها هنا. في التقرير كل رسالة بتتقري مع ١٠ رسايل قبلها و١٠ بعدها.</p>
+    </div>`;
+}
+$('probeGo').onclick = probe;
+$('probe').addEventListener('keydown', (e) => { if (e.key === 'Enter') probe(); });
+
+if (location.hash === '#tester') document.querySelector('[data-tab="tester"]').click();
 if (location.hash === '#demo') { $('input').value = DEMO; setTimeout(() => $('run').click(), 60); }
 </script>
 </body>

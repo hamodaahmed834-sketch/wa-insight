@@ -18,9 +18,11 @@ DIST = os.path.join(ROOT, 'dist')
 ORDER = [
     'taxonomy/emotions', 'taxonomy/conflict', 'taxonomy/relations', 'taxonomy/interaction',
     'taxonomy/sensitive', 'taxonomy/composites', 'taxonomy/index',
-    'normalize', 'lexicon', 'classify', 'confidence', 'context', 'conversation',
-    'parties', 'relationship', 'intent', 'topics', 'tone', 'problem', 'summary',
-    'insight', 'parse',
+    'normalize', 'lexicon', 'classify', 'words',
+    'ri/stats', 'ri/features', 'ri/initiation', 'ri/response', 'ri/reciprocity',
+    'ri/emotional', 'ri/conflict', 'ri/reconciliation', 'ri/engagement', 'ri/consistency',
+    'ri/changes', 'ri/context', 'ri/personality', 'ri/dynamics', 'ri/index',
+    'parse',
 ]
 
 IMPORT_RE = re.compile(r"^import\s+\{([^}]*)\}\s+from\s+'([^']+)';?\s*$", re.M)
@@ -124,8 +126,11 @@ function __req(id) {
 }
 """
     footer = """
-const INSIGHT = __req('insight');
+const RI = __req('ri/index');
 const TEXT = __req('parse');
+const CLASSIFY = __req('classify');
+const FEATURES = __req('ri/features');
+const WORDS = __req('words');
 """
     bundle = header + '\n'.join(out) + footer
 
@@ -134,11 +139,17 @@ const TEXT = __req('parse');
     if not m:
         sys.exit('app/index.html has no module script')
     script = m.group(1)
-    script = script.replace("""import { analyzeChat } from './insight.js';
-import { parseWhatsApp } from './parse.js';""",
-"""const { analyzeChat } = INSIGHT;
-const { parseWhatsApp } = TEXT;""")
-    if 'const { analyzeChat } = INSIGHT;' not in script:
+    script = script.replace("""import { analyzeRelationship } from './ri/index.js';
+import { parseWhatsApp } from './parse.js';
+import { classifyMessage } from './classify.js';
+import { featuresOf } from './ri/features.js';
+import { tokenize } from './words.js';""",
+"""const { analyzeRelationship } = RI;
+const { parseWhatsApp } = TEXT;
+const { classifyMessage } = CLASSIFY;
+const { featuresOf } = FEATURES;
+const { tokenize } = WORDS;""")
+    if 'const { analyzeRelationship } = RI;' not in script:
         sys.exit('could not rewrite the page imports')
 
     html = page.replace(m.group(0), '<script>\n' + bundle + '\n' + script + '\n</script>')
