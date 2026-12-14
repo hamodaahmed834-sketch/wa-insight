@@ -290,7 +290,7 @@ export function detectProvocation(text) {
   if (leaving.length) parts.push(`فعل ترك «${leaving[0][1]}»`);
   const effect = act === "reassurance"
     ? "طمأنة: نفي الترك — " + parts.join(" + ") + " (مش تهديد)"
-    : "استفزاز: نية مستقبلية — " + parts.join(" + ");
+    : "تهديد: نية مستقبلية — " + parts.join(" + ");
   const gloss = act === "reassurance"
     ? "نية مستقبلية منفية عن الترك: تطمين إنه مش هيسيب، مش تهديد"
     : "نية مستقبلية بصيغة المتكلم موجّهة للمخاطب، ببديل أو مقارنة أو ترك";
@@ -347,7 +347,7 @@ const DECISIVE = new Set(["provocation", "reassurance"]);
 export const ACT_AR = {
   request: "طلب", vocative: "نداء", negation: "نفي", refusal: "رفض", emphasis: "توكيد",
   reason: "سبب", softener: "تلطيف", continuation: "استكمال", addendum: "إضافة", question: "سؤال",
-  surrender: "استسلام", threat: "تهديد", closing: "ختام", provocation: "استفزاز",
+  surrender: "استسلام", threat: "تهديد", closing: "ختام", provocation: "تهديد",
   surprise: "مفاجأة", reassurance: "طمأنة",
 };
 export function arDigits(n) {

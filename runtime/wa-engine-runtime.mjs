@@ -25,6 +25,10 @@ const STRETCHED_RE = /(.)\1{2,}/;
 const LETTER_TEST = /\p{L}/u;
 const WS_RE = /[ \t]+/g;
 import { loadLayer, composeTextFull, supports, isGreeting, ACT_AR, arDigits } from "./acts_runtime.mjs";
+// The acts that make the headline: what the message is doing, which the composer knows structurally.
+const DECISIVE_ACTS = new Set(["provocation", "threat", "reassurance", "question", "negation", "closing", "refusal"]);
+// Tones a decisive act's own rows can support. تهديد excludes the warm tones by the owner's reading.
+const TONE_GUARD = { provocation: ["متضايق", "غاضب", "حزين", "قلق"] };
 
 export const NEGATORS = new Set(["مش", "ما", "لا", "بلاش", "مفيش", "ابدا", "ولا", "مب", "غير"]);
 
@@ -445,38 +449,52 @@ export class Engine {
     const flags = ["conflict", "repair", "affection", "greeting", "goodbye", "gratitude", "refusal", "question_words"].filter((k) => lex[k].length);
     const flagWords = {}; for (const k of flags) flagWords[k] = lex[k].slice(0, 6);
     // The reading the panel shows is the subword layer's, so the withholding test runs on that one.
-    let toneReported = null, unresolvedReason = null, unresolved = null;
-    // Two exemptions, both of them repairs to defects found on his own sentences:
-    //  - a greeting or vocative carries its warmth lexically, so no act table may withhold it;
-    //  - a message with no act at all has nothing that contradicts its reading, so it reports.
+    // The reading has two lines now, and the tone is never missing. He rejected «مش واضحة» as a
+    // displayed outcome: a panel that says it does not know on a sentence whose meaning is obvious
+    // reads as having given up. So: the move first (the act the composer actually knows), the tone
+    // under it, always present, with its measured accuracy from the clarity map.
+    let toneReported = null, toneRaw = null, toneProbs = null;
+    let unresolvedReason = null, unresolved = null, move = null, moveAct = null, toneGuarded = false;
     if (this.actsLayer && this.m.supervised && this.m.supervised.models
         && this.m.supervised.models.tone_subword) {
       try {
         const toks2 = tokenize(text).match;
-        const [lab2] = this.nbMulti(this.m.supervised.models.tone_subword, subwordTokens(toks2));
+        const [lab2, p2, probs2] = this.nbMulti(this.m.supervised.models.tone_subword, subwordTokens(toks2));
+        toneProbs = probs2; toneRaw = Math.round(p2 * 1e4) / 1e4;
         const greeting = isGreeting(clean(text));
-        // A greeting is warm in the words themselves; the tone model is trained on the corpus, where
-        // «اهلا» alone is short enough that the reading wanders. Nothing hostile in the same message
-        // and it reads دافي, which is what the words mean.
         const hostile = acts.some((a) => a === "threat" || a === "refusal" || a === "negation");
-        if (greeting && !hostile) { toneReported = "دافي"; }
-        const v = (acts.length && !greeting)
-          ? supports(lab2, acts, this.actsLayer.actTone, this.actsLayer.actToneBase)
-          : { supported: true, evidence: null };
-        if (toneReported) { /* greeting rule already settled the reading */ }
-        else if (!v.supported && v.evidence) {
-          unresolved = v.evidence;
-          const actAr = ACT_AR[v.evidence.act] || v.evidence.act;
-          unresolvedReason = "الحركة دي «" + actAr + "»، ومزاجها مش بيتحدد من الكلام لوحده: "
-            + actAr + " بتيجي " + v.evidence.top_tone + " " + arDigits(v.evidence.top_share) + "٪ من "
-            + arDigits(v.evidence.n) + " صف، ومعاها " + lab2 + " " + arDigits(v.evidence.reading_share) + "٪ بس";
-        } else {
-          toneReported = lab2;
+        const decisive = acts.find((a) => DECISIVE_ACTS.has(a));
+        moveAct = decisive || acts[0] || null;
+        move = moveAct ? (ACT_AR[moveAct] || moveAct) : null;
+        let choice = lab2;
+        // A decisive act narrows the tones its own rows can support. This is the product owner's own
+        // reading of his language, not a measured result: he has said three times that a threat is not
+        // warm. For تهديد the warm tones are out, and the model chooses among the rest. The betrayal
+        // batch re-fits the set when it lands.
+        if (decisive && TONE_GUARD[decisive]) {
+          const allowed = TONE_GUARD[decisive];
+          choice = allowed.reduce((best, t) => ((probs2[t] || 0) > (probs2[best] || 0) ? t : best), allowed[0]);
+          toneGuarded = choice !== lab2;
         }
-      } catch (exc) { /* withholding is an addition; never break classify for it */ }
+        if (greeting && !hostile) { choice = "دافي"; toneGuarded = true; }
+        toneReported = choice;
+        // The three support signals stay behind the scenes: they decide when the number should be low,
+        // never whether to show a reading.
+        const v = supports(lab2, acts, this.actsLayer.actTone, this.actsLayer.actToneBase);
+        unresolved = v.supported ? null : v.evidence;
+        unresolvedReason = null;
+      } catch (exc) { /* a reading that throws must still not empty the panel */ }
     }
-    return { label, acts, trace, tone_reported: toneReported, unresolved_reason: unresolvedReason,
-      unresolved, polarity_score: score, polarity_words: hits, lexicon_flags: flags, flag_words: flagWords,
+    if (!toneReported && this.m.supervised && this.m.supervised.models
+        && this.m.supervised.models.tone) {
+      try {
+        const [lab3, p3, probs3] = this.nbMulti(this.m.supervised.models.tone, tokenize(text).match);
+        toneReported = lab3; toneRaw = Math.round(p3 * 1e4) / 1e4; toneProbs = probs3;
+      } catch (exc) { /* nothing to add */ }
+    }
+    return { label, acts, trace, move, move_act: moveAct, tone_reported: toneReported,
+      tone_raw: toneRaw, tone_probs: toneProbs, tone_guarded: toneGuarded,
+      unresolved_reason: unresolvedReason, unresolved, polarity_score: score, polarity_words: hits, lexicon_flags: flags, flag_words: flagWords,
       learned_tone: { p_positive: Math.round(pPos * 1e4) / 1e4, log_odds: Math.round(s * 1e3) / 1e3, top_words: thits.slice(0, 6), note: "trained on emoji distant labels; weak on its own" },
       topics, emoji, tokens: raw.length, model_labels: this.modelLabels(match) };
   }
