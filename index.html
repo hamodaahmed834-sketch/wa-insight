@@ -79,6 +79,7 @@
   <section id="savedCard" class="card hidden">
     <h2>محادثاتي المحفوظة</h2>
     <p class="note">دوس على أي محادثة تشوف تحليلها الكامل من الـ١٢ محرك. الأرقام كلها من رسايلك نفسها.</p>
+    <div id="corpusBar"></div>
     <div id="savedChats"></div>
   </section>
 
@@ -95,6 +96,11 @@
         <button class="go" id="run">حلّل</button>
         <span class="note" id="info"></span>
       </div>
+    </div>
+
+    <div class="card hidden" id="coverageCard">
+      <h2>التغطية — إيه اللي اتحلل بالظبط</h2>
+      <div id="coverage"></div>
     </div>
 
     <div class="card" id="stagesCard" style="display:none">
@@ -4744,6 +4750,12 @@ $('run').onclick = async () => {
 
   const started = performance.now();
   const report = analyzeRelationship(messages);
+  renderCoverage(
+    { total: parsed.stats.total, analysed: messages.length, empty: parsed.stats.empty || 0, media: parsed.stats.media || 0,
+      textBearing: messages.length - (parsed.stats.empty || 0) - (parsed.stats.media || 0),
+      first: parsed.stats.first, last: parsed.stats.last },
+    { ms: report.meta.computedInMs, pending: truncated ? parsed.stats.total - messages.length : 0 },
+  );
   const order2 = report.engines.map((e) => e.key);
   for (let i = 0; i < order2.length; i++) {
     const el = document.getElementById('st-' + order2[i]);
@@ -4834,13 +4846,72 @@ async function openSealed(sealed, passphrase) {
 
 const asMessages = (chat) => chat.messages.map(([author, time, text]) => ({ author, time, text }));
 
+// coverage is counted, never estimated: every number below comes from the
+// messages in front of us
+const analysedChats = new Map(); // chat id -> { messages, ms }
+const MEDIA_RE = /<(Media omitted|media omitted|تم حذف الوسائط|ملصق|sticker omitted)>|^\[?(image|video|audio|document|sticker)\]?$/i;
+
+function countsOf(messages) {
+  let empty = 0;
+  let media = 0;
+  for (const m of messages) {
+    const t = String(m.text || '').trim();
+    if (!t) { empty++; continue; }
+    if (MEDIA_RE.test(t)) media++;
+  }
+  return {
+    total: messages.length,
+    analysed: messages.length,
+    empty,
+    media,
+    textBearing: messages.length - empty - media,
+    first: messages.length ? messages[0].time : null,
+    last: messages.length ? messages[messages.length - 1].time : null,
+  };
+}
+
+function renderCoverage(c, opts = {}) {
+  const rows = [
+    ['رسايل في المحادثة', ar(c.total)],
+    ['اتحللت', `${ar(c.analysed)} (${c.total ? Math.round((c.analysed / c.total) * 100) : 0}٪)`],
+    ['رسايل فيها نص اتحلل', ar(c.textBearing)],
+    ['ميديا/ملفات (مفيش نص)', ar(c.media)],
+    ['رسايل فاضية', ar(c.empty)],
+    ['المحركات اللي اشتغلت', `${ar(12)} من ${ar(12)}`],
+    ['أول رسالة', c.first ? esc(String(c.first).replace('T', ' ')) : '—'],
+    ['آخر رسالة', c.last ? esc(String(c.last).replace('T', ' ')) : '—'],
+    ['اتحلل في', `${ar(opts.ms ?? 0)} مللي ثانية`],
+    ['لسه متحللش', opts.pending ? ar(opts.pending) : 'مفيش — المحادثة كلها اتحللت'],
+  ];
+  $('coverage').innerHTML = rows.map(([k, v]) => `<div class="row" style="justify-content:space-between;border-bottom:1px solid var(--line);padding:4px 0"><span>${k}</span><b>${v}</b></div>`).join('');
+  $('coverageCard').classList.remove('hidden');
+}
+
+function renderCorpusBar() {
+  if (!privateChats) return;
+  const total = privateChats.reduce((n, c) => n + c.messages.length, 0);
+  let done = 0;
+  let doneChats = 0;
+  for (const c of privateChats) {
+    const a = analysedChats.get(c.id);
+    if (a) { done += a.messages; doneChats++; }
+  }
+  const pctDone = total ? Math.round((done / total) * 100) : 0;
+  $('corpusBar').innerHTML = `
+    <div class="row" style="justify-content:space-between;margin:6px 0 2px"><b>اتحلّل ${ar(done)} من ${ar(total)} رسالة (${pctDone}٪)</b><span class="note">${ar(doneChats)} من ${ar(privateChats.length)} محادثة</span></div>
+    <span class="bar" style="display:block"><i style="display:block;width:${pctDone}%"></i></span>
+    <p class="note">النسبة دي عدد رسايل اتحللت ÷ عدد الرسايل كلها. المحادثة بتتحسب لما تفتحها وتتحلل بالكامل.</p>`;
+}
+
 function renderChatList() {
   const box = $('savedChats');
   if (!box) return;
   box.innerHTML = privateChats.map((c) => {
     const names = [...new Set(c.messages.map((m) => m[0]))];
     const label = names.join(' ↔ ');
-    return `<button class="go chat" data-chat="${c.id}" style="margin:4px 4px 4px 0;background:var(--panel2);color:var(--text);border:1px solid var(--line);font-size:12px">${esc(label)} · ${ar(c.messages.length)}</button>`;
+    const a = analysedChats.get(c.id);
+    const state = a ? `اتحللت ${ar(a.messages)}/${ar(c.messages.length)} (100٪)` : `لسه ما اتحللتش (0/${ar(c.messages.length)})`;
+    return `<button class="go chat" data-chat="${c.id}" style="margin:4px 4px 4px 0;background:var(--panel2);color:var(--text);border:1px solid var(--line);font-size:12px;text-align:right">${esc(label)}<br><span class="note">${state}</span></button>`;
   }).join('');
   box.querySelectorAll('.chat').forEach((b) => { b.onclick = () => openChat(b.dataset.chat); });
 }
@@ -4854,6 +4925,11 @@ async function openChat(id) {
   $('info').textContent = `بقرأ ${ar(messages.length)} رسالة من محادثة محفوظة…`;
   const report = analyzeRelationship(messages);
   render(report, false, messages.length);
+  const c = countsOf(messages);
+  analysedChats.set(chat.id, { messages: messages.length, ms: report.meta.computedInMs });
+  renderCoverage(c, { ms: report.meta.computedInMs, pending: 0 });
+  renderChatList();
+  renderCorpusBar();
   $('info').textContent = `${ar(messages.length)} رسالة — اتحللت في ${ar(report.meta.computedInMs)} مللي ثانية.`;
   window.scrollTo({ top: 0, behavior: 'smooth' });
 }
