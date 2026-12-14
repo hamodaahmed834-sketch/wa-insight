@@ -982,8 +982,8 @@ export class Engine {
           // already recognised: a death wish, an exit, a worry, a past harm all carry their own reading, and
           // flattening them to neutral is worse than any cold reading — an expelled member's «ياريتك تموت»
           // reading محايد is a safety problem, not a tone problem.
-          const WISH_SHAPE = /(ياريت|اتمني|أتمني|نفسي)\s*\S*\s*(تموت|تختفي|ميت|ميتة|تموتي|تغيب)|موتك|موتها|موتكم/;
-          const EXIT_SHAPE = /(اخرج|اطلع|امشي|ماشي|سايب|سايبلك|سايبه|سايبهالك|خارج|طالع)\s*(من|عن|بره)?\s*(حياتي|البيت|الجروب|دنيتي|الدنيا)|(ملكش|مالكش|ملهمش|ملكمش)\s*(دعوه|دعوة|كلام)|متكلمنيش|متكلمني|(مش|ما)\s*(عايز|عاوز|عايزه|عاوزة)\s*(اكلمك|أكلمك|اتكلم|اشوفك)|(مش|ما)\s*(هكلمك|هتكلمك|هرد\s*عليك)|(ابعد|بعد)\s*عني|(بلاش|بطل)\s*(تكلمني|تتكلم|تكلمنيش)/;
+          const WISH_SHAPE = /(ياريت|اتمني|أتمني|نفسي)\s*\S*\s*(تموت|تختفي|ميت|ميتة|تموتي|تغيب)|موتك|موتها|موتكم|(اتمني|نفسي|ياريت)\s*(ما|مش)\s*(اشوفك|أشوفك|اشوف|تكون)/;
+          const EXIT_SHAPE = /(اخرج|اطلع|امشي|ماشي|سايب|سايبلك|سايبه|سايبهالك|خارج|طالع)\s*(من|عن|بره)?\s*(حياتي|البيت|الجروب|دنيتي|الدنيا)|(ملكش|مالكش|ملهمش|ملكمش)\s*(دعوه|دعوة|كلام)|متكلمنيش|متكلمني|(مش|ما)\s*(عايز|عاوز|عايزه|عاوزة)\s*(اكلمك|أكلمك|اتكلم|اشوفك)|(مش|ما)\s*(هكلمك|هتكلمك|هرد\s*عليك)|(ابعد|بعد)\s*عني|(بلاش|بطل)\s*(تكلمني|تتكلم|تكلمنيش|نتكلم|نتكلمش|الكلام|كلام)|(مش|ما)\s*(هكلم|هتكلم|هرد)\s*(حد|علي حد|انتي|انت|اي\s*حد)?\s*(تاني)?|(قافل|قافله|هقفل|قفلت)\s*(ال)?(كلام|موبايل|تليفون|معاك|معاكي|معاكم)/;
           const WORRY_SHAPE = /(قلقت|قلقان|قلقانه|قلقانة)\s*عليك/;
           const HARM_SHAPE = /(كسرتك|ضربتك|خبطتك|وجعتك|جرحتك)/;
           const PROTECTED_SHAPE = new RegExp([WISH_SHAPE.source, EXIT_SHAPE.source, WORRY_SHAPE.source, HARM_SHAPE.source, "سيبني"].join("|"));
@@ -991,10 +991,16 @@ export class Engine {
           // Otherwise the guard is a hole: «انا خارج من الجروب» and «مش عايز اكلمك تاني» read neutral before the
           // fallback existed, so protecting them protects nothing. The exit and the death wish are the two shapes
           // where a neutral reading is the most expensive kind of wrong.
-          if (!["بارد", "متضايق", "غاضب", "حزين"].includes(choice)) {
+          // Laughter outranks a shape: the same wording with a laughing emoji is banter, and a shape that
+          // fires through the joke is the precedence bug again in a new place. The wish is the one family
+          // that also wins over a cold reading it disagrees with — "I wish I never saw you again" is hostile
+          // even when the model had already settled on sad.
+          if (!HUMOUR_MARK_RE.test(tA)) {
             if (WISH_SHAPE.test(tA)) { choice = "غاضب"; toneGuarded = true; shapeTone = true; }
-            else if (EXIT_SHAPE.test(tA)) { choice = "متضايق"; toneGuarded = true; shapeTone = true; }
-            else if (WORRY_SHAPE.test(tA)) { choice = "حزين"; toneGuarded = true; shapeTone = true; }
+            else if (!["بارد", "متضايق", "غاضب", "حزين"].includes(choice)) {
+              if (EXIT_SHAPE.test(tA)) { choice = "متضايق"; toneGuarded = true; shapeTone = true; }
+              else if (WORRY_SHAPE.test(tA)) { choice = "حزين"; toneGuarded = true; shapeTone = true; }
+            }
           }
           if (["بارد", "متضايق", "غاضب", "حزين", "قلق"].includes(choice)
               && !shapeTone
