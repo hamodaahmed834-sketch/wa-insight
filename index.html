@@ -5566,31 +5566,20 @@ async function bootBaked() {
     </button>`).join('');
   box.querySelectorAll('.chatrow').forEach((b) => { b.onclick = () => showBaked(b.dataset.chat); });
 
-  // play the analysis through chat by chat, engine by engine, with real numbers
-  let done = 0, msgs = 0;
-  for (const c of BAKED.chats) {
-    done++; msgs += c.messages;
-    const label = `محادثة ${ar(Number(c.id.split('-')[1]))}`;
-    activityStart(label);
-    for (let i = 0; i < c.engines.length; i++) {
-      await new Promise((r) => setTimeout(r, 70));
-      activityUpdate({
-        what: `تحليل ${ar(i + 1)} من ${ar(c.engines.length)} محرك`,
-        pct: Math.round(((i + 1) / c.engines.length) * 100),
-        count: `${ar(c.messages * (i + 1))} تحليل جزئي · ${ar(c.messages)} رسالة`,
-        chip: c.engines[i].name,
-      });
-    }
-    const pctDone = Math.round((msgs / total) * 100);
-    $('corpusBar').innerHTML = `
-      <div class="row" style="justify-content:space-between;margin:6px 0 2px"><b>اتحلّل ${ar(msgs)} من ${ar(total)} رسالة (${pctDone}٪)</b><span class="note">${ar(done)} من ${ar(BAKED.chats.length)} محادثة</span></div>
-      <span class="bar-l" style="display:block"><i style="display:block;width:${pctDone}%"></i></span>`;
-    $('analyseAllNote').textContent = `${ar(done)} من ${ar(BAKED.chats.length)} محادثة · ${ar(msgs)} رسالة`;
-    box.querySelector(`[data-chat="${c.id}"] .st`).textContent = `اتحللت ${ar(c.messages)}/${ar(c.messages)} (100٪)`;
-    box.querySelector(`[data-chat="${c.id}"] .st`).classList.add('done');
-    if (done === 1) showBaked(c.id, true);
-  }
-  activityEnd('خلص تحليل ١٧ محادثة');
+  // no replay: the numbers are computed at build time, so they are shown at
+  // once with the time they were computed. Only the training below really runs.
+  const totalMsgs = BAKED.chats.reduce((n, c) => n + c.messages, 0);
+  $('corpusBar').innerHTML = `
+    <div class="row" style="justify-content:space-between;margin:6px 0 2px"><b>${ar(totalMsgs)} رسالة في ${ar(BAKED.chats.length)} محادثة — محلَّلة</b><span class="note">اتحسبت ${esc(BAKED.computedAt || 'وقت البناء')}</span></div>
+    <span class="bar-l" style="display:block"><i style="display:block;width:100%"></i></span>
+    <p class="note">الأرقام دي اتحسبت من تصديراتك وقت البناء (مش عرض متحرك)، وبتظهر زي ما هي كل مرة تفتح الصفحة. اللي بيتحرك تحت هو التدريب بس، لأنه بيشتغل فعلًا دلوقتي.</p>`;
+  $('analyseAllNote').textContent = `${ar(BAKED.chats.length)} محادثة · ${ar(totalMsgs)} رسالة`;
+  box.querySelectorAll('.chatrow').forEach((row) => {
+    const c = BAKED.chats.find((x) => `chat-${x.id.split('-')[1]}` === row.dataset.chat || x.id === row.dataset.chat);
+    const st = row.querySelector('.st');
+    if (c && st) { st.textContent = `${ar(c.messages)} رسالة · مؤشر ${c.index}`; st.classList.add('done'); }
+  });
+  showBaked(BAKED.chats[0].id, true);
   await trainOnMatrix();
   finishState();
 }
@@ -5725,13 +5714,16 @@ async function loadLabelsAndLog() {
     if (r.ok) {
       const log = await r.json();
       window.__log = log.iterations;
-      $('logRows').innerHTML = log.iterations.map((it) => `
-        <div class="hit" style="border-inline-start:3px solid var(--tint)">
-          <b>${esc(it.title)}</b> <span class="note">${esc(it.at || '')}</span>
-          <div class="note">${esc(it.what)}</div>
-          ${(it.numbers || []).map((n) => `<span class="tag">${esc(n)}</span>`).join('')}
-          <div class="note" style="margin-top:6px">${esc(it.changed || '')}</div>
-        </div>`).join('');
+      $('logRows').innerHTML = log.groups.map((g) => `
+        <h3 style="margin:18px 0 8px;font-size:16px">${esc(g.heading)}</h3>
+        ${g.items.map((it) => `
+          <div class="hit" style="border-inline-start:3px solid var(--tint)">
+            <div class="note" style="margin-bottom:6px">${esc(it.at)}</div>
+            <b style="font-size:15px">${esc(it.headline)}</b>
+            <div style="margin-top:8px;font-size:14px"><span class="note">قبل:</span> ${esc(it.before)}</div>
+            <div style="font-size:14px"><span class="note">بعد:</span> ${esc(it.after)}</div>
+            ${it.detail ? `<details style="margin-top:8px"><summary class="note" style="cursor:pointer">التفاصيل</summary><div class="note" style="margin-top:6px">${esc(it.detail)}</div></details>` : ''}
+          </div>`).join('')}`).join('');
     }
   } catch (e) {}
 
