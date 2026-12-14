@@ -642,8 +642,13 @@ export class Engine {
         // A death wish is aimed at him rather than acted by the speaker, so the verb class cannot catch it
         // and it was reading طلب — دافي at 38%: warmth on a wish that he die is the reading he would
         // notice first. The act is left alone; the mood is not warm.
-        const DEATH_WISH_RE = /(?:ياريت|يا\s*ريت|اتمنى|اتمنّى)\s*(?:انك\s*)?(?:تموت|تموتي|تموتوا|يموت)/;
-        if (DEATH_WISH_RE.test(text || "")) { toneWish = true; }
+        const DEATH_WISH_RE = /(?:ياريتك|ياريت|يا\s*ريت|اتمن[يى]|اتمنّى|نفسي)\s*(?:انك\s*)?(?:تموت|تموتي|تموتوا|يموت)/;
+        if (DEATH_WISH_RE.test(text || "")) {
+          toneWish = true;
+          // A wish that he die is not a request: «ياريت» carries طلب in the layer and a death wish
+          // headlined as a request reads as asking him for something.
+          acts = acts.filter((a) => a !== "request");
+        }
         // «ما» is not always a negation: in «لحد ما تيجي» it is a relative particle, and it was putting a
         // negation flag on a sentence that has none — a four-word sentence carrying two wrong readings.
         if (/(لحد|بعد|قبل|كل|وقت)\s*ما/.test(text || "")) {
@@ -735,6 +740,14 @@ export class Engine {
             .sort((a, b) => b[1] - a[1]);
           choice = calmer.length ? calmer[0][0] : "محايد";
           toneGuarded = true;
+        }
+        // A habitual or temporal frame is not a feeling. «كل ما اشوفك بفتكر» is a statement about every
+        // time, and it was reading متضايق after the joke guard refused the playful reading; «بعد ما»,
+        // «قبل ما», «لحد ما» are the same shape. The frame carries no mood, so the mood is neutral unless
+        // something hostile is in it.
+        if (/(كل|لحد|بعد|قبل|وقت)\s*ما/.test(text || "")
+            && !acts.some((a) => a === "threat" || a === "disrespect" || a === "betrayal")) {
+          choice = "محايد"; toneGuarded = true;
         }
         if (greeting && !hostile) { choice = "دافي"; toneGuarded = true; }
         // Laughter forces the reading. Measured on the shipped build: the layer produced مرح on 2 of the
