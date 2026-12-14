@@ -1734,23 +1734,65 @@ export class Engine {
             choice = "مرح"; toneGuarded = true; shapeTone = true;
           }
         }
-        // ---- a comparison that puts the listener below is a jab, not warmth ------------------------------
-        // «صاحبتك احلى منك» read دافي: the engine saw «أحلى» and missed «منك». A praise adjective followed
-        // by «منك/منكم/منكو» puts the listener on the lower side — that is a tease, never affection. The
-        // shape is not «انت أحلى منها» (the listener is not the one below) and not «انت اطول مني».
-        // A humour cue makes it banter; without one it lands as a jab.
+        // ---- تقليل من الشخص: a put-down hidden inside a comparison ---------------------------------------
+        // The family is «تقليل من الشخص» (the user's own naming, 15 Dec): the listener is put below someone
+        // else. «صاحبتك احلى منك» read دافي: the engine saw «أحلى» and missed «منك». A praise adjective
+        // followed by «منك/منكم/منكو» puts the listener on the lower side — that is تقليل, never affection.
+        // The default reading is متضايق; humour is not read from the wording but from a humour signal (a
+        // laughing emoji, exaggeration, the «عشان أبقى…» frame). The shape is not «انت أحلى منها» (the
+        // listener is not the one below) and not «انت اطول مني» — those are مدح and stay دافي.
         {
           const _tc = String(text || "");
-          const PRAISE_CMP = /(?:أحلى|احلى|أجمل|اجمل|أذكى|اذكى|أشطر|اشطر|أحسن|احسن|أشيك|اشيك|أرقى|ارقى|ألطف|الطف|أظرف|اظرف|أجمد|اجمد|أكبر|اكبر|أطول|اطول|أغنى|اغنى|أقوى|اقوى)\s+من(?:ك|كم|كو|كوا)(?![\u0621-\u064A])/;
+          const PUTDOWN_CMP = /(?:أحلى|احلى|أحلي|احلي|أجمل|اجمل|أذكى|اذكى|أذكي|اذكي|أشطر|اشطر|أحسن|احسن|أفضل|افضل|أشيك|اشيك|أرقى|ارقى|أرقي|ارقي|ألطف|الطف|أظرف|اظرف|أجمد|اجمد|أكبر|اكبر|أطول|اطول|أغنى|اغنى|أقوى|اقوى)\s+من(?:ك|كم|كو|كوا)(?![\u0621-\u064A])/;
           const HUMOUR_CUE = /(😂|🤣|😅|😆|ههه|بهزر|بهرز|هزار|اوي|خالص|بجد|يا\s*عم)/;
           // «مفيش أحلى منك» is the opposite of a jab: the comparison is denied, so the listener is on top.
           const NEG_PRAISE = /(مفيش|مافيش|مش\s+فيه)/;
           // «عشان أبقى أشطر منك» is a boast about a future, and it reads as banter, not a put-down.
           const BANTER = /(ابقى|ابقا|هبقى|هبقا|عشان|علشان|هكون|هطلع)/;
-          const _cm2 = _tc.match(PRAISE_CMP);
+          const _cm2 = _tc.match(PUTDOWN_CMP);
           if (_cm2 && !NEG_PRAISE.test(_tc.slice(0, _cm2.index))) {
             choice = (HUMOUR_CUE.test(_tc) || BANTER.test(_tc)) ? "مرح" : "متضايق";
             toneGuarded = true; shapeTone = true;
+          } else if (!_cm2) {
+            // The other direction — مدح: the listener is the higher side — «انت أذكى من كلهم»، «انت أحسن منهم
+            // كلهم». That is praise, and reading it محايد drops the warmth the words carry. The rule reads
+            // which side the listener is on instead of banning the praise adjective.
+            const PRAISE_UP = /(?:أحلى|احلى|أحلي|احلي|أجمل|اجمل|أذكى|اذكى|أذكي|اذكي|أشطر|اشطر|أحسن|احسن|أفضل|افضل|أشيك|اشيك|أرقى|ارقى|أرقي|ارقي|ألطف|الطف|أظرف|اظرف|أجمد|اجمد|أكبر|اكبر|أطول|اطول|أغنى|اغنى|أقوى|اقوى)\s+من\s*(?:ها|هم|هن|هما|كلهم|كلكم|الكل|كل\s+الناس|الجميع)(?![\u0621-\u064A])/;
+            // «ولا أحسن منها ولا حاجة» is the comparison denied, not praise.
+            const _pu = _tc.match(PRAISE_UP);
+            const NEG_UP = /(?:^|[\s،.:؛!؟\n])(?:ولا|مش|ما|مفيش|مافيش)\s*$/;
+            if (_pu && !NEG_UP.test(_tc.slice(0, _pu.index)) && !/(مفيش|مافيش)/.test(_tc.slice(0, _pu.index))) { choice = "دافي"; toneGuarded = true; shapeTone = true; }
+          }
+        }
+        // ---- an insult aimed at the listener carries its own weight --------------------------------------
+        // «انت خول» read محايد while «انت غبي» read عدم احترام: both are ذم in the layer's own lexicon, but
+        // only some of them reach the act composer. The frame — انت/انتي/انتم/يا before the word — is what
+        // makes it aimed at the listener, and an aimed insult is never neutral. A laughing emoji still makes
+        // it banter. The bare word alone is untouched («عبيط» stays محايد, as he asked).
+        {
+          const _ai = String(text || "");
+          const AIM = /(?:^|[\s،.:؛!؟\n])(?:انت|انتي|أنت|أنتي|انتم|انتو|يا)(?![\u0621-\u064A])/;
+          const LAUGH_AI = /(😂|🤣|😅|😆|ههه)/;
+          const LEXAI = this.actsLayer && this.actsLayer.lex;
+          const _aitoks = _ai.split(/[\s،.:؛!؟\n]+/).filter(Boolean);
+          // The insult must sit right after the second-person marker («انت خول»، «يا خول»). A ذم word
+          // anywhere else in a long sentence is describing something, not insulting the listener:
+          // «بس اللي انتي عملتيه غلط» is anger at the act, and it stays غاضب.
+          const AIM_MARK = new Set(["انت","انتي","أنت","أنتي","انتم","انتو","يا"]);
+          let _aimedInsult = false;
+          if (LEXAI) {
+            for (let i = 0; i < _aitoks.length - 1; i++) {
+              if (!AIM_MARK.has(_aitoks[i])) continue;
+              const e = LEXAI[_aitoks[i + 1]];
+              if (e && e.f === "ذم") { _aimedInsult = true; break; }
+            }
+          }
+          // An insult followed by an affection clause is fond teasing, not disrespect: «انت غبي بس بحبك».
+          const AFFECTION_AFTER = /(?:بس|لكن)\s+(?:بحبك|بحبك\s+اوي|بموت\s+فيك|بموت\s+في|حبيبي|يا\s+حبيبي|قلبي)/;
+          if (_aimedInsult && _aitoks.length <= 4 && !LAUGH_AI.test(_ai) && !AFFECTION_AFTER.test(_ai)) {
+            if (!acts.includes("disrespect")) acts = acts.concat(["disrespect"]);
+            if (!moveAct) { moveAct = "disrespect"; move = ACT_AR["disrespect"] || "عدم احترام"; }
+            choice = "متضايق"; toneGuarded = true; shapeTone = true;
           }
         }
         // ---- humour needs evidence, and waiting is never humour -----------------------------------------
