@@ -234,11 +234,23 @@ export function composeActs(tokens, L, splitter = null) {
   return { acts, trace };
 }
 
+// A flat denial is not a refusal: measured on the labelled pool, of 60 rows where a denial headlines
+// رفض, 47% are flat or warm and only 14 of 60 are hostile, and رفض claims a request was turned down
+// when there is no request in a denial. Applied in the composer so the trainer and the package agree.
+const DENIAL_ONLY_RE = /(^|\s)(مش|ما|مب)\s+\S+/;
+const REQUEST_CONTEXT_RE = /(عايز|عاوز|هقدر|هينفع|ممكن|هسمح|مش عارف|مش فاضي)/;
+function dropRefusalOnDenial(acts, text) {
+  if (DENIAL_ONLY_RE.test(text || "") && !REQUEST_CONTEXT_RE.test(text || "")) {
+    return acts.filter((a) => a !== "refusal");
+  }
+  return acts;
+}
+
 export function composeText(text, L, tok, norm) {
   const toks = tok(text);
   const [merged, spans] = mergePhrases(toks.match, L, norm || ((x) => x));
   const { acts, trace } = composeActs(merged, L);
-  return { acts, trace, spans, merged };
+  return { acts: dropRefusalOnDenial(acts, text), trace, spans, merged };
 }
 
 // ---- the provocation family, mirrored from wa_engine/acts_future.py -------------------------

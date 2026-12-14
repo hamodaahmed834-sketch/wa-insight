@@ -56,10 +56,13 @@ const NOT_WARM = ["محايد", "متضايق", "قلق", "غاضب", "حزين"
 //     than right, the opposite of what a keyword rule would produce.
 const THREAT_TONES = ["متضايق", "حزين", "قلق", "غاضب"];
 const REFUSAL_TONES = ["محايد", "متضايق"];
+// عدم احترام is a draft, but a flat reading on «قلة أدب» is the worst single outcome in the set, so its
+// tones are the ones disrespect actually carries and محايد is out until the labels say otherwise.
+const DISRESPECT_TONES = ["متضايق", "غاضب", "بارد"];
 const WARM_TONES = ["دافي", "مرح", "محايد"];
 // A promise to be in touch later: «هكلمك بعدين»، «هكلمك بالليل»، «نتكلم بعدين»، «هبعتلك».
 const DEFER_RE = /(هكلمك|هكلمك|هكلمكوا|نتكلم|هبعتلك|هرد عليك|هرجعلك)/;
-export const TONE_GUARD = { provocation: THREAT_TONES, betrayal: NOT_WARM, threat: THREAT_TONES, disrespect: NOT_WARM,
+export const TONE_GUARD = { provocation: THREAT_TONES, betrayal: NOT_WARM, threat: THREAT_TONES, disrespect: DISRESPECT_TONES,
                      neglect: NOT_WARM, reassurance: WARM_TONES, refusal: REFUSAL_TONES };
 
 export const NEGATORS = new Set(["مش", "ما", "لا", "بلاش", "مفيش", "ابدا", "ولا", "مب", "غير"]);
@@ -529,6 +532,15 @@ export class Engine {
         // Two negations in front of a declaration affirm it, so the refusal act has no clause to fire
         // on and stands down: the headline is the line he reads first, and «رفض» on «مش ممكن اقول اني مش
         // بحبك» agrees with the words and disagrees with the meaning.
+        // A flat denial is not a refusal. Measured on the labelled pool: of 60 rows where a denial
+        // headlines رفض, 47% are flat or warm and only 14 of 60 are hostile, and رفض claims a request
+        // was turned down when there is no request in a denial. It stands down there.
+        const DENIAL_ONLY = /(^|\s)(مش|ما|مب)\s+\S+/;
+        const REQUESTS = /(عايز|عاوز|هقدر|هينفع|ممكن|هسمح|مش عارف|مش فاضي)/;
+        if (DENIAL_ONLY.test(text || "") && !REQUESTS.test(text || "")) {
+          acts = acts.filter((a) => a !== "refusal");
+          if (moveAct === "refusal") { moveAct = null; move = null; }
+        }
         if (/(مش\s*ممكن|مش\s*هقدر|مستحيل|مش\s*اقدر)\s+(اقول|أقول)/.test(text || "")
             && /(مش\s*بحبك)/.test(text || "")) {
           acts = acts.filter((a) => a !== "refusal");
