@@ -1,0 +1,56 @@
+{
+ "format": "wa-clarity-map",
+ "format_version": 1,
+ "note": "raw confidence -> measured accuracy on the labelled pool. Display the accuracy, never the raw number: a 0.93 that is right 40% of the time must say 40%.",
+ "rows": 4125,
+ "table": [
+  {
+   "raw_from": 0.2,
+   "raw_to": 0.3,
+   "n": 28,
+   "accuracy": 0.286
+  },
+  {
+   "raw_from": 0.3,
+   "raw_to": 0.4,
+   "n": 150,
+   "accuracy": 0.227
+  },
+  {
+   "raw_from": 0.4,
+   "raw_to": 0.5,
+   "n": 210,
+   "accuracy": 0.343
+  },
+  {
+   "raw_from": 0.5,
+   "raw_to": 0.6,
+   "n": 333,
+   "accuracy": 0.381
+  },
+  {
+   "raw_from": 0.6,
+   "raw_to": 0.7,
+   "n": 328,
+   "accuracy": 0.381
+  },
+  {
+   "raw_from": 0.7,
+   "raw_to": 0.8,
+   "n": 317,
+   "accuracy": 0.401
+  },
+  {
+   "raw_from": 0.8,
+   "raw_to": 0.9,
+   "n": 391,
+   "accuracy": 0.371
+  },
+  {
+   "raw_from": 0.9,
+   "raw_to": 1.0,
+   "n": 2367,
+   "accuracy": 0.59
+  }
+ ]
+}

@@ -269,31 +269,70 @@ export function detectProvocation(text) {
   const comparison = toks.filter((t) => COMPARATIVE.has(t));
   const replace = toks.filter((t) => REPLACE_NOUN.has(t) || ALTERNATIVE.has(t));
   const leaving = futures.filter(([, t]) => LEAVING.some((lv) => t.includes(lv)));
-  const negatedLeaving = leaving.length > 0 && toks.some((t) => NEGATORS.has(t));
+  const bareNeg = (t) => { let x = t; while (x.length > 2 && "وفب".includes(x[0]) && "مالب".includes(x[1])) x = x.slice(1); return x; };
+  const negatedLeaving = leaving.length > 0 && toks.some((t) => NEGATORS.has(t) || NEGATORS.has(bareNeg(t)));
 
   const hasSecond = second.length > 0 || objectSuffix.length > 0;
   if (!hasSecond && !negatedLeaving) return [null, null];
   const replacement = comparison.length > 0 || (replace.length > 0 && toks.some((t) => ALTERNATIVE.has(t)));
   if (!replacement && !leaving.length) return [null, null];
 
-  const seen = [`future ${futures[0][1]}`];
-  if (!hasSecond) seen.push("a negated leaving verb with no explicit second person");
-  if (second.length) seen.push(`second person «${second[0]}»`);
-  if (objectSuffix.length) seen.push(`the future verb carries the object «${objectSuffix[0][1]}»`);
-  if (comparison.length) seen.push(`comparison «${comparison[0]}»`);
-  if (replace.length) seen.push(`replacement «${replace[0]}»`);
-  if (leaving.length) seen.push(`leaving verb «${leaving[0][1]}»`);
-  return ["provocation", { word: futures[0][1], function: "تهديد", is_act: true,
-    effect: "provocation: " + seen.join(" + "),
-    gloss: "نية مستقبلية بصيغة المتكلم موجّهة للمخاطب، ببديل أو مقارنة أو ترك" }];
+  // Two moves, not one: a negated leaving verb is reassurance, a positive leaving or a replacement
+  // is the provocation. The strings are Arabic on purpose: the panel prints them verbatim.
+  const act = (negatedLeaving && !replacement) ? "reassurance" : "provocation";
+  const parts = [`«${futures[0][1]}»`];
+  if (second.length) parts.push(`مخاطب «${second[0]}»`);
+  if (objectSuffix.length) parts.push(`الفعل واقع على «${objectSuffix[0][1]}»`);
+  if (comparison.length) parts.push(`مقارنة «${comparison[0]}»`);
+  if (replace.length) parts.push(`بديل «${replace[0]}»`);
+  if (leaving.length) parts.push(`فعل ترك «${leaving[0][1]}»`);
+  const effect = act === "reassurance"
+    ? "طمأنة: نفي الترك — " + parts.join(" + ") + " (مش تهديد)"
+    : "استفزاز: نية مستقبلية — " + parts.join(" + ");
+  const gloss = act === "reassurance"
+    ? "نية مستقبلية منفية عن الترك: تطمين إنه مش هيسيب، مش تهديد"
+    : "نية مستقبلية بصيغة المتكلم موجّهة للمخاطب، ببديل أو مقارنة أو ترك";
+  return [act, { word: futures[0][1], function: "تهديد", is_act: true, effect, gloss }];
 }
 
 export function composeTextFull(text, L, tok, norm) {
   const r = composeText(text, L, tok, norm);
+  for (const e of detectNegationScope(text)) r.trace.push(e);
   const [act, entry] = detectProvocation(text);
   if (act && !r.acts.includes(act)) r.acts.push(act);
   if (entry) r.trace.push(entry);
   if (!r.acts.length) r.trace.push({ word: null, function: null, is_act: false, gloss: "",
-    effect: "no act in this sentence: the reading rests on word frequencies alone" });
+    effect: "مفيش حركة في الجملة دي: القراءة جاية من كلمات بس" });
   return r;
+}
+
+// ---- negation scope over an evaluative adjective, mirrored from negation_scope.py --------------
+// «مش وحش» is a compliment. Narrow on purpose: a negator, then within two tokens an evaluative
+// adjective, and only that adjective's polarity flips. The tone model cannot see polarity, so this
+// fixes what the engine says about the message, not the reading.
+const NS_NEGATORS = new Set(["مش", "ما", "مفيش", "مب", "بلاش", "ملوش", "مافيش"]);
+const NS_EVALUATIVES = new Set(["وحش", "وحشه", "وحشة", "بطال", "بطاله", "بطالة", "قليل", "قليله",
+  "قليلة", "ضعيف", "ضعيفه", "ضعيفة", "بايخ", "بايخه", "بايخة", "سىء", "سيء", "سيئه", "سيئة", "زفت",
+  "مقبول", "عادي", "رخيص", "رخيصه", "رخيصة", "تعبان", "تعبانه", "تعبانة"]);
+const NS_INTENSIFIERS = new Set(["خالص", "اوي", "أوي", "بجد", "فعلا", "فعلاً", "الصراحه", "بصراحه",
+  "بصراحة", "النهارده", "النهاردة", "اليومين", "دلوقتي", "عموما", "عموماً"]);
+const NS_STRIP = /^[؟!?.,،؛:…\u200f\u200e]+|[؟!?.,،؛:…\u200f\u200e]+$/g;
+
+export function detectNegationScope(text) {
+  const toks = (text || "").trim().split(/\s+/).filter(Boolean).map((t) => t.replace(NS_STRIP, ""));
+  const out = [];
+  for (let i = 0; i < toks.length; i++) {
+    if (!NS_NEGATORS.has(toks[i])) continue;
+    for (let j = i + 1; j <= i + 3 && j < toks.length; j++) {
+      const w = toks[j];
+      if (NS_INTENSIFIERS.has(w)) continue;
+      if (NS_EVALUATIVES.has(w)) {
+        out.push({ word: w, function: "نفي", is_act: true, polarity_flip: -1,
+          effect: `النفي بيقلب «${w}»: «${toks[i]} … ${w}» معناها مدح مش ذم`,
+          gloss: `«${toks[i]}» + صفة تقييمية «${w}» = عكس المعنى` });
+        break;
+      }
+    }
+  }
+  return out;
 }

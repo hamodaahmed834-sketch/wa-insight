@@ -1392,7 +1392,16 @@ function verdictBlock(text) {
     return v.length ? Math.max(...v) : fallback;
   };
   const rawShare = chosen ? topShare(chosen.probs, chosen.p) : null;
-  const clarityP = chosen ? topShare(chosen.calibrated_probs, chosen.p_calibrated !== undefined ? chosen.p_calibrated : chosen.p) : null;
+  const CLARITY_MAP = [
+    [0.20, 0.30, 0.286], [0.30, 0.40, 0.227], [0.40, 0.50, 0.343], [0.50, 0.60, 0.381],
+    [0.60, 0.70, 0.381], [0.70, 0.80, 0.401], [0.80, 0.90, 0.371], [0.90, 1.01, 0.590],
+  ];
+  const accuracyOf = (raw) => {
+    if (raw === null || raw === undefined) return null;
+    const band = CLARITY_MAP.find(([a, b]) => raw >= a && raw < b);
+    return band ? band[2] : CLARITY_MAP[0][2];
+  };
+  const clarityP = chosen ? accuracyOf(rawShare) : null;
   const UNCLEAR = 0.15;
   const unclear = clarityP !== null && clarityP < UNCLEAR;
   const withheld = Object.prototype.hasOwnProperty.call(r, 'tone_reported') && r.tone_reported === null;
@@ -1405,6 +1414,7 @@ function verdictBlock(text) {
   const noActEntry = engineTrace.find((e) => e && e.word === null && e.effect);
   const hasArabic = (t) => /[\u0621-\u064A]/.test(String(t || ''));
   const arabicActEffects = actEffects.filter((e) => hasArabic(e) && !/[A-Za-z]/.test(e));
+  const latinActEffects = actEffects.filter((e) => /[A-Za-z]/.test(e));
   const actWordBits = engineTrace
     .filter((e) => e && e.is_act && e.word && hasArabic(e.function) && e.function !== '—')
     .map((e) => `«${e.word}» ${e.function}`);
@@ -1429,7 +1439,7 @@ function verdictBlock(text) {
     <div class="row" style="gap:8px;margin-bottom:8px">
       ${isQ === null ? '' : `<span class="tag" style="font-size:14px;padding:6px 12px">${isQ ? 'سؤال' : 'كلام عادي'}</span>`}
       <span class="tag" style="font-size:14px;padding:6px 12px">${esc(shownLabel)}</span>
-      ${clarityP === null ? '' : `<span class="tag" style="font-size:14px;padding:6px 12px">وضوح القراءة ${Math.round(clarityP * 100)}٪</span>`}
+      ${clarityP === null ? '' : `<span class="tag" style="font-size:14px;padding:6px 12px">وضوح القراءة ${rawShare !== null && rawShare >= 0.40 && rawShare < 0.90 ? 'حوالي ' : ''}${Math.round(clarityP * 100)}٪</span>`}
     </div>
     <p style="margin:0;font-size:15px">${plain}${unclear ? ' — والقراءة مش واضحة، فمش بنسمي مود.' : ''}</p>
     <details style="margin-top:10px"><summary class="note" style="cursor:pointer">تفاصيل</summary>
@@ -1437,7 +1447,7 @@ function verdictBlock(text) {
         ${disagree ? `الطبقة التانية شايفاها «${esc(ct.label === chosen.label ? sw.label : ct.label)}» — عشان كده القراءة دي احتمال.<br>` : ''}
         الأفعال اللي المحرك طلعها: ${engineActs.length ? esc(engineActs.join('، ')) : 'مفيش'}<br>
         الطبقة اللي ردت: ${chosen === gt ? 'موديل الجمل المولّدة' : (chosen === sw ? 'موديل الكلمات الجزئية' : 'موديل الكلمات الكاملة')} — قاعدة الاختيار من الموديل نفسه: ${selectionRule ? esc(selectionRule) : 'مفيش، فالأقوى بيرد'}<br>
-        وضوح القراءة ${clarityP === null ? '—' : Math.round(clarityP * 100) + '٪'} — دي نسبة النبرة الأعلى بين التمانية بعد المعايرة (حرارة الطبقة ${chosen && chosen.temperature !== undefined ? chosen.temperature : '—'})، ونفس الرقم اللي عليه قرار «الطبقة واثقة ولا لأ». النسبة الخام قبل المعايرة ${rawShare === null ? '—' : Math.round(rawShare * 100) + '٪'}. تحت ${Math.round(UNCLEAR * 100)}٪ بس بنقول «مش واضحة».<br>
+        وضوح القراءة ${clarityP === null ? '—' : Math.round(clarityP * 100) + '٪'} — مش ثقة الموديل: دي دقة مقاسة على ٤١٢٥ صف موسوم، لنفس نطاق الثقة الخام اللي الموديل طلعه (${rawShare === null ? '—' : Math.round(rawShare * 100) + '٪'}). النطاق من ٤٠٪ لـ ٩٠٪ كله بيتحرك بين ٣٤٪ و٤٠٪، فبنكتب «حوالي ٣٨٪» بدل رقم بيدّعي دقة مش موجودة. فوق ٩٠٪ الدقة ٥٩٪. تحت ${Math.round(UNCLEAR * 100)}٪ بس بنقول «مش واضحة».<br>
         أقرب نبرة (مخبية تحت الحد): ${chosen ? esc(chosen.label) : '—'}<br>
         ثقة السؤال: ${learnedP !== null ? learnedP.toFixed(2) + ' (حد ' + (qm && qm.threshold ? qm.threshold : '—') + ')' : '—'} — والوسم مش حكم: الكاشف ممكن يحسب سؤال بلاغي سؤال.<br>
         ثقة النبرة: ${chosen ? chosen.p.toFixed(2) : '—'}<br>
