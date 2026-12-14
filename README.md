@@ -63,3 +63,11 @@ node test/insight.test.js # الاختبارات
 - مفيش رقم دقة على محادثاتك لحد ما تبعت التصديرات.
 - الملخص استخراجي: بيختار رسايل، مش بيكتب كلام من عنده.
 - مفيش أي رسالة بتطلع من الجهاز؛ كل الحساب في المتصفح.
+
+## الموقع
+
+https://hamodaahmed834-sketch.github.io/wa-insight/
+
+المستودع: https://github.com/hamodaahmed834-sketch/wa-insight
+
+الصفحة اللي على الموقع هي `index.html` = نفس `dist/wa-insight.html` (ملف واحد، من غير سيرفر).
