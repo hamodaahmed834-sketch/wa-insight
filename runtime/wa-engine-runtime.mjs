@@ -659,7 +659,12 @@ export class Engine {
         // «ولا» is the conjunction "or", not a negation: «خلصت ولا لسه؟» was carrying a negation act from it,
         // which marked the sentence hostile and blocked the greeting rule, so a plain question read as anger.
         // Only removed when no real negator is in the sentence.
-        if (/(^|\s)ولا(\s|$)/.test(text || "") && !/(^|\s)(مش|ما|مب|مبت|مفيش)(\s|$)/.test(text || "")) {
+        // The -ش circumfix is a real negator too. «مجبتش العيش» carries the negation act on its own, and with
+        // «ولا» next to it this guard was cancelling the act the layer had just added — two of our own rules
+        // fighting, with the older one winning. Found by the deploy agent, not by me.
+        if (/(^|\s)ولا(\s|$)/.test(text || "")
+            && !/(^|\s)(مش|ما|مب|مبت|مفيش)(\s|$)/.test(text || "")
+            && !/(^|\s)م[\u0621-\u064A]{2,}ش(\s|$)/.test(text || "")) {
           acts = acts.filter((a) => a !== "negation");
         }
         const greeting = isGreeting(clean(text));
@@ -876,8 +881,17 @@ export class Engine {
           // A complaint is about what someone else did not do. The lexicon already read «مجاش» as a plain
           // negation, so a broken promise read دافي: nothing marked it as a complaint about a person.
           if (!hasAct("complaint") && !/(لو|لما|اذا|إذا)\s+(?:و?مجاش|و?مجوش|اتأخر)/.test(tA)
-              && /(^|\s)و?(مجاش|مجوش|ماردش|مردش|مبعتلوش|اتأخرت|اتأخروا|اتأخر)(\s|$)/.test(tA)) {
+              && /(^|\s)و?(مجاش|مجوش|مجيتش|مجيتوش|ماردش|مردش|مردتيش|مكتبتيش|مبعتلوش|اتأخرت|اتأخروا|اتأخر)(\s|$)/.test(tA)) {
             acts.push("complaint"); if (!moveAct) { moveAct = "complaint"; move = "شكوى"; }
+          }
+          // Egyptian negation is a circumfix, not a word: م…ش wraps the verb. The dictionary had a dozen of
+          // these and the corpus has 348 rows with the shape, so this is the shape rather than the list.
+          // Two exclusions, both measured: the negative imperative «متزعلش»، «متقلقيش» is consolation and
+          // reads warm, and «معلش»/«مفيش» are words of their own that the lexicon already handles.
+          if (!hasAct("negation") && !hasAct("complaint")
+              && /(^|\s)م[\u0621-\u064A]{2,}ش(\s|$)/.test(tA)
+              && !/(متزعلش|متقلقيش|متخافش|متنساش|متكلمنيش|متضايقش|معلش|مفيش)/.test(tA)) {
+            acts.push("negation");
           }
           if (!hasAct("complaint") && /(مفيش\s+(?:أي|اى|اي)\s+دليل)/.test(tA)) {
             acts.push("complaint"); if (!moveAct) { moveAct = "complaint"; move = "شكوى"; }
@@ -931,7 +945,7 @@ export class Engine {
           // and a mediation are flat, a reproach is annoyed, a complaint is hurt or cold. When the reading
           // falls outside that set, the highest-probability tone the act can carry replaces it.
           const ADMIN_TONES = { expulsion: ["بارد"], warning: ["بارد", "غاضب", "متضايق"],
-                                rule: ["بارد", "محايد"], reproach: ["متضايق", "بارد", "غاضب"],
+                                rule: ["محايد"], reproach: ["متضايق", "بارد", "غاضب"],
                                 complaint: ["متضايق", "بارد", "حزين"], mediation: ["محايد", "دافي"],
                                 reminder: ["محايد", "دافي"] };
           for (const a of ["expulsion", "warning", "rule", "reproach", "complaint", "mediation", "reminder"]) {
