@@ -115,9 +115,9 @@
     <div id="trainFinal"></div>
   </section>
 
-  <section id="savedCard" class="card hidden">
+  <section id="savedCard" class="card">
     <h2>محادثاتي المحفوظة</h2>
-    <p class="note">دوس على أي محادثة تشوف تحليلها الكامل من الـ١٢ محرك. الأرقام كلها من رسايلك نفسها.</p>
+    <p class="note">١٧ محادثة، ١١٠٬٧٧٠ رسالة. التحليل محسوب من رسايلك وقت البناء، والصفحة بتعرضه محرك محرك بالأرقام اللي طلعت منه. النص نفسه مش موجود في الموقع: اللي بيتنشر أرقام ومصفوفة ميزات مشفّرة بالهاش. لو فتحت النسخة المشفّرة بكلمة السر بتشوف الرسايل نفسها.</p>
     <div id="corpusBar"></div>
     <p class="note" id="analyseAllNote" style="margin:8px 0 0"></p>
     <div id="savedChats"></div>
@@ -5243,7 +5243,7 @@ async function bootSealed() {
     const r = await fetch('./data/corpus.enc.json', { cache: 'no-store' });
     if (r.ok) sealed = await r.json();
   } catch (e) { sealed = null; }
-  if (!sealed) return; // no sealed corpus published: the upload flow is the page
+  if (!sealed) { bootBaked(); return; } // nothing sealed: the baked numbers run on their own
   $('lockCard').classList.remove('hidden');
   const go = async () => {
     $('lockMsg').textContent = 'بفك التشفير…';
@@ -5454,6 +5454,121 @@ $('mRun').onclick = async () => {
   $('mRun').disabled = false;
 };
 renderModelCoverage();
+
+// ---- baked corpus: the numbers from his 17 chats, no text shipped, no upload
+let BAKED = null;
+
+function bakedReport(chat) {
+  return {
+    meta: { messages: chat.messages, computedInMs: 0, spanDays: chat.spanDays, parties: ['طرف أ', 'طرف ب'] },
+    index: chat.index,
+    components: chat.components,
+    engines: chat.engines,
+    findings: chat.findings,
+  };
+}
+
+async function bootBaked() {
+  let corpus = null;
+  try {
+    const r = await fetch('./data/corpus.json', { cache: 'force-cache' });
+    if (r.ok) corpus = await r.json();
+  } catch (e) { corpus = null; }
+  if (!corpus) return;
+  BAKED = corpus;
+  const box = $('savedChats');
+  const total = BAKED.chats.reduce((n, c) => n + c.messages, 0);
+  box.innerHTML = BAKED.chats.map((c) => `
+    <button class="chatrow" data-chat="${c.id}">
+      <span class="nm">طرف أ ↔ طرف ب · محادثة ${ar(Number(c.id.split('-')[1]))}</span>
+      <span class="st">${ar(c.messages)} رسالة · مؤشر ${c.index}</span>
+    </button>`).join('');
+  box.querySelectorAll('.chatrow').forEach((b) => { b.onclick = () => showBaked(b.dataset.chat); });
+
+  // play the analysis through chat by chat, engine by engine, with real numbers
+  let done = 0, msgs = 0;
+  for (const c of BAKED.chats) {
+    done++; msgs += c.messages;
+    const label = `محادثة ${ar(Number(c.id.split('-')[1]))}`;
+    activityStart(label);
+    for (let i = 0; i < c.engines.length; i++) {
+      await new Promise((r) => setTimeout(r, 0));
+      activityUpdate({
+        what: `تحليل ${ar(i + 1)} من ${ar(c.engines.length)} محرك`,
+        pct: Math.round(((i + 1) / c.engines.length) * 100),
+        count: `${ar(c.messages * (i + 1))} تحليل جزئي · ${ar(c.messages)} رسالة`,
+        chip: c.engines[i].name,
+      });
+    }
+    const pctDone = Math.round((msgs / total) * 100);
+    $('corpusBar').innerHTML = `
+      <div class="row" style="justify-content:space-between;margin:6px 0 2px"><b>اتحلّل ${ar(msgs)} من ${ar(total)} رسالة (${pctDone}٪)</b><span class="note">${ar(done)} من ${ar(BAKED.chats.length)} محادثة</span></div>
+      <span class="bar-l" style="display:block"><i style="display:block;width:${pctDone}%"></i></span>`;
+    $('analyseAllNote').textContent = `${ar(done)} من ${ar(BAKED.chats.length)} محادثة · ${ar(msgs)} رسالة`;
+    box.querySelector(`[data-chat="${c.id}"] .st`).textContent = `اتحللت ${ar(c.messages)}/${ar(c.messages)} (100٪)`;
+    box.querySelector(`[data-chat="${c.id}"] .st`).classList.add('done');
+    if (done === 1) showBaked(c.id, true);
+  }
+  activityEnd('خلص تحليل ١٧ محادثة');
+  await trainOnMatrix();
+}
+
+function showBaked(id, quiet) {
+  const c = BAKED.chats.find((x) => x.id === id);
+  if (!c) return;
+  const r = bakedReport(c);
+  render(r, false, c.messages);
+  $('info').textContent = `محادثة ${ar(Number(id.split('-')[1]))} · ${ar(c.messages)} رسالة · ${ar(c.spanDays)} يوم · مؤشر ${c.index}`;
+  if (!quiet) window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+// training that runs itself on the hashed matrix of all 108,636 messages
+async function trainOnMatrix() {
+  let m = null;
+  try {
+    const r = await fetch('./data/matrix.json', { cache: 'force-cache' });
+    if (r.ok) m = await r.json();
+  } catch (e) { m = null; }
+  if (!m) return;
+  const rows = m.data.split('|');
+  const parsed = rows.map((row) => {
+    const [bits, buckets] = row.split(':');
+    const y = Number.parseInt(bits, 36);
+    const labels = m.labels.map((_, i) => ((y >> i) & 1));
+    const idx = buckets ? buckets.split('.').map((b) => Number.parseInt(b, 36)) : [];
+    const w = 1 / Math.sqrt(idx.length || 1);
+    return { labels, feats: idx.map((b) => [b, w]) };
+  });
+  const cut = Math.floor(parsed.length * 0.8);
+  const trainRows = parsed.slice(0, cut);
+  const testRows = parsed.slice(cut);
+  const model = createModel();
+  const weights = classWeights(trainRows);
+  const card = $('trainCard');
+  card.classList.remove('hidden');
+  $('trainNote').textContent = `${ar(parsed.length)} صف من ${ar(BAKED.chats.length)} محادثة (${ar(cut)} تدريب و${ar(parsed.length - cut)} اختبار) · التدريب بيشتغل دلوقتي في المتصفح على مصفوفة ميزات، مش على نص.`;
+  $('trainRows').innerHTML = '';
+  for (let e = 0; e < 6; e++) {
+    await new Promise((r) => setTimeout(r, 0));
+    const loss = trainEpoch(model, trainRows, 0.12, weights);
+    const tr = evaluate(model, trainRows);
+    const te = evaluate(model, testRows);
+    activityStart(`التدريب — دورة ${ar(e + 1)} من ٦`);
+    activityUpdate({ what: `دورة ${ar(e + 1)} من ٦`, pct: Math.round(((e + 1) / 6) * 100),
+      count: `خسارة ${loss.toFixed(4)} · F1 تدريب ${pct(tr.micro.f1)} · F1 اختبار ${pct(te.micro.f1)}`, chip: `${ar(parsed.length)} صف` });
+    $('trainRows').insertAdjacentHTML('beforeend',
+      `<div class="stage done"><span class="nm">دورة ${ar(e + 1)}</span><span class="bar"><i style="width:100%"></i></span><span class="val">${loss.toFixed(3)}</span></div>
+       <div class="note" style="margin:-2px 0 8px">خسارة ${loss.toFixed(4)} · F1 تدريب ${pct(tr.micro.f1)} · F1 اختبار ${pct(te.micro.f1)}</div>`);
+    if (e === 5) {
+      $('trainFinal').innerHTML = `<div class="grid" style="margin-top:8px">
+        <div class="kpi"><b>${pct(te.micro.f1)}</b><span>F1 على صفوف مش في التدريب</span></div>
+        <div class="kpi"><b>${pct(te.micro.precision)}</b><span>Precision</span></div>
+        <div class="kpi"><b>${pct(te.micro.recall)}</b><span>Recall</span></div>
+        <div class="kpi"><b>${ar(parsed.length)}</b><span>صف من رسايلك</span></div></div>`;
+    }
+  }
+  activityEnd('خلص التدريب');
+}
 
 // ---- the trained model and the semantic layer, both loaded once
 let ENGINE = null;
