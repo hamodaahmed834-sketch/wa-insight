@@ -12,6 +12,8 @@
  */
 export const VERSION = "1.0.0";
 
+
+
 const AR_DIGITS_MAP = { "٠": "0", "١": "1", "٢": "2", "٣": "3", "٤": "4", "٥": "5", "٦": "6", "٧": "7", "٨": "8", "٩": "9", "۰": "0", "۱": "1", "۲": "2", "۳": "3", "۴": "4", "۵": "5", "۶": "6", "۷": "7", "۸": "8", "۹": "9" };
 const MARKS_RE = /[\u200e\u200f\u202a-\u202e\u2066-\u2069\u00a0\ufeff\u061c\u0640]/g;
 const DIAC_RE = /[\u0610-\u061a\u064b-\u065f\u0670\u06d6-\u06ed]/g;
@@ -510,7 +512,7 @@ export class Engine {
     // reads as having given up. So: the move first (the act the composer actually knows), the tone
     // under it, always present, with its measured accuracy from the clarity map.
     let toneReported = null, toneRaw = null, toneProbs = null;
-    let unresolvedReason = null, unresolved = null, move = null, moveAct = null, moveSyntactic = null, toneGuarded = false, humourRefused = false, boundaryGuarded = false, humourForced = false;
+    let unresolvedReason = null, unresolved = null, move = null, moveAct = null, moveSyntactic = null, toneGuarded = false, humourRefused = false, boundaryGuarded = false, humourForced = false, phraseGuarded = false, pm = null;
     if (this.actsLayer && this.m.supervised && this.m.supervised.models
         && this.m.supervised.models.tone_subword) {
       try {
@@ -526,13 +528,20 @@ export class Engine {
         moveSyntactic = synAct ? (ACT_AR[synAct] || synAct) : null;
         // The guard follows the headline, not the first act in the list: «ومش هسيبك» carries reason,
         // negation and reassurance, and the reading must be constrained by طمأنة, not by نفي.
-        const decisive = (moveAct && DECISIVE_ACTS.has(moveAct)) ? moveAct : acts.find((a) => DECISIVE_ACTS.has(a));
+        let decisive = (moveAct && DECISIVE_ACTS.has(moveAct)) ? moveAct : acts.find((a) => DECISIVE_ACTS.has(a));
         move = moveAct ? (ACT_AR[moveAct] || moveAct) : null;
         let choice = lab2;
         // A decisive act narrows the tones its own rows can support. This is the product owner's own
         // reading of his language, not a measured result: he has said three times that a threat is not
         // warm. For تهديد the warm tones are out, and the model chooses among the rest. The betrayal
         // batch re-fits the set when it lands.
+        // The phrase layer. A phrase that names an act overrides the per-word act list, inside its own
+        // clause, with its negation window checked: «ملكش دعوه بيا» was دافي 34% on per-word evidence and
+        // is a boundary. A phrase that carries only a tone is evidence with a heavier weight, not a veto.
+        pm = (typeof matchPhrase === "function") ? matchPhrase(text || "") : null;
+        if (pm && pm.act && !pm.negated && DECISIVE_ACTS.has(pm.act)) {
+          decisive = pm.act; moveAct = pm.act; move = ACT_AR[pm.act] || pm.act;
+        }
         if (decisive && TONE_GUARD[decisive]) {
           const allowed = TONE_GUARD[decisive];
           choice = allowed.reduce((best, t) => ((probs2[t] || 0) > (probs2[best] || 0) ? t : best), allowed[0]);
@@ -599,13 +608,14 @@ export class Engine {
         // A greeting that opens a message and then draws a boundary is cool, not flat: «صباح الخير يا
         // حبيبي … انا مش عايز اتكلم في موضوع امبارح». The refusal guard flattened it to محايد.
         if (decisive === "refusal" && greeting) { choice = "بارد"; toneGuarded = true; }
+        if (pm && pm.tone && !pm.act && !pm.negated) { choice = pm.tone; toneGuarded = true; phraseGuarded = true; }
         toneReported = choice;
         // The three support signals stay behind the scenes: they decide when the number should be low,
         // never whether to show a reading.
         const v = supports(lab2, acts, this.actsLayer.actTone, this.actsLayer.actToneBase);
         unresolved = v.supported ? null : v.evidence;
         unresolvedReason = null;
-      } catch (exc) { /* a reading that throws must still not empty the panel */ }
+      } catch (exc) { if (process.env.WA_DEBUG) console.error("READER THROW:", exc && exc.message, exc && exc.stack && exc.stack.split("\n")[1]); }
     }
     if (!toneReported && this.m.supervised && this.m.supervised.models
         && this.m.supervised.models.tone) {
@@ -615,6 +625,7 @@ export class Engine {
       } catch (exc) { /* nothing to add */ }
     }
     return { label, acts, trace, move, move_act: moveAct, move_syntactic: moveSyntactic, tone_reported: toneReported,
+      phrase: pm ? pm.phrase : null, phrase_guarded: phraseGuarded,
       humour_refused: humourRefused, humour_forced: humourForced, boundary_guarded: boundaryGuarded,
       humour_note: humourRefused ? "القراءة كانت هتكون هزار، بس مفيش في الكلام حاجة تقول هزار — فمفيش مرح" : null,
       tone_raw: toneRaw, tone_probs: toneProbs, tone_guarded: toneGuarded,
