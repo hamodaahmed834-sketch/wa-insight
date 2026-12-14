@@ -117,6 +117,19 @@
     <p style="margin-top:14px"><button class="ghost" id="trainReset">امسح التقدّم وابدأ من الأول</button></p>
   </section>
 
+  <section id="serverCard" class="card">
+    <div class="row" style="justify-content:space-between;align-items:baseline">
+      <h2 style="margin:0">التحليل على السيرفر</h2>
+      <span class="chip" id="serverState">بيحمّل</span>
+    </div>
+    <p class="note" id="serverLine" style="margin:8px 0 0">بيقرا حالة الشغل من السيرفر…</p>
+    <div class="bar-l"><i id="serverBar" style="width:0%"></i></div>
+    <div class="row" style="justify-content:space-between;margin-top:8px">
+      <span class="note" id="serverCounts"></span>
+      <span class="note" id="serverUpdated"></span>
+    </div>
+  </section>
+
   <section id="statusCard" class="card hidden" style="border:1px solid rgba(48,209,88,.35)">
     <div class="row" style="justify-content:space-between;align-items:flex-start">
       <div>
@@ -5325,7 +5338,7 @@ async function bootSealed() {
     const r = await fetch('./data/corpus.enc.json', { cache: 'no-store' });
     if (r.ok) sealed = await r.json();
   } catch (e) { sealed = null; }
-  if (!sealed) { bootBaked(); return; } // nothing sealed: the baked numbers run on their own
+  if (!sealed) { startStatusPolling(); bootBaked(); return; } // nothing sealed: the baked numbers run on their own
   $('lockCard').classList.remove('hidden');
   const go = async () => {
     $('lockMsg').textContent = 'بفك التشفير…';
@@ -5548,6 +5561,55 @@ function bakedReport(chat) {
     engines: chat.engines,
     findings: chat.findings,
   };
+}
+
+let STATUS_TIMER = null;
+
+function renderServerStatus(st) {
+  const p = st.progress || {};
+  const c = st.corpus || {};
+  const total = c.messages || 0;
+  const done = p.messagesDone || 0;
+  const pctDone = total ? Math.min(100, Math.round((done / total) * 100)) : 0;
+  const stateText = st.state === 'finished' ? 'خلص' : st.state === 'running' ? 'بيشتغل دلوقتي' : st.state === 'failed' ? 'وقف بخطأ' : st.state === 'paused' ? 'متوقف مؤقتًا' : '—';
+  $('serverState').textContent = stateText;
+  $('serverLine').textContent = st.state === 'finished'
+    ? `خلص — آخر تحديث ${st.updatedAt || '—'}`
+    : `بيشتغل على ${p.chatLabel || '—'} · رسالة ${ar(p.messageIndex || 0)} من ${ar(total)}`;
+  $('serverBar').style.width = pctDone + '%';
+  $('serverCounts').textContent = `${ar(p.chatsDone || 0)} من ${ar(c.chats || 0)} محادثة · ${ar(p.messagesDone || 0)} من ${ar(total)} رسالة · ${ar(p.analysesDone || 0)} تحليل`;
+  $('serverUpdated').textContent = `آخر تحديث من السيرفر ${st.updatedAt || '—'}`;
+  if (st.state === 'finished') {
+    $('statusCard').classList.remove('hidden');
+    $('statusLine').textContent = `السيرفر خلص التحليل في ${st.finishedAt || st.updatedAt || '—'}: ${ar(total)} رسالة في ${ar(c.chats || 0)} محادثة. الأرقام دي محفوظة على السيرفر، مش بتتحسب في المتصفح.`;
+    $('statusClock').textContent = 'آخر تحديث ' + (st.updatedAt || '—');
+  }
+}
+
+let STATUS_SEEN = false;
+
+async function pollStatus() {
+  try {
+    const r = await fetch('./data/status.json', { cache: 'no-store' });
+    if (!r.ok) throw new Error('missing');
+    renderServerStatus(await r.json());
+    STATUS_SEEN = true;
+    return true;
+  } catch (e) {
+    if (!STATUS_SEEN) {
+      $('serverState').textContent = 'لسه مفيش تشغيل';
+      $('serverLine').textContent = 'لسه مفيش تشغيل على السيرفر. لما أول دفعة تخلص هتظهر هنا: كام رسالة اتحللت من ١١٠٬٧٧٠، وأنهي محادثة بتشتغل، ووقت آخر تحديث.';
+      $('serverCounts').textContent = '';
+      $('serverUpdated').textContent = '';
+    }
+    return false;
+  }
+}
+
+function startStatusPolling() {
+  if (STATUS_TIMER) return;
+  pollStatus();
+  STATUS_TIMER = setInterval(pollStatus, 5000);
 }
 
 async function bootBaked() {
