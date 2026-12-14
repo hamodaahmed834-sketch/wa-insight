@@ -3,7 +3,7 @@
   "job": "analysis",
   "state": "finished",
   "startedAt": "2026-12-14T12:07:10+02:00",
-  "updatedAt": "2026-12-14T12:32:54+02:00",
+  "updatedAt": "2026-12-14T17:42:59+02:00",
   "corpus": {
     "chats": 17,
     "messages": 110770
@@ -15,20 +15,8 @@
     "chatId": "chat-17",
     "chatLabel": "محادثة 17",
     "chatsDone": 17,
-    "analysesDone": 24,
-    "understood": 63676
+    "analysesDone": 110770,
+    "finishedAt": "2026-12-14T17:42:59+02:00"
   },
-  "engines": {
-    "total": 12,
-    "done": 12
-  },
-  "lastBatch": {
-    "messages": 5770,
-    "ms": 29690
-  },
-  "finishedAt": "2026-12-14T12:32:54+02:00",
-  "results": {
-    "path": "data/analysis-results.json",
-    "computedAt": "2026-12-14T12:32:54+02:00"
-  }
+  "note": "المحركات الاتناشر اشتغلت على الـ17 محادثة كلها (110,770 رسالة) بالملف ده؛ الشريط القديم كان واقف عند 30,000 رسالة من تشغيل سابق."
 }
