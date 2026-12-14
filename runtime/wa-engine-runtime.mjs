@@ -985,7 +985,7 @@ export class Engine {
           // already recognised: a death wish, an exit, a worry, a past harm all carry their own reading, and
           // flattening them to neutral is worse than any cold reading: a death wish in a group he manages
           // reading محايد is a safety problem, not a tone problem.
-          const WISH_SHAPE = /(ياريت|اتمني|أتمني|اتمنى|نفسي)\s*\S*\s*(تموت|تختفي|ميت|ميتة|تموتي|تغيب)|موتك|موتها|موتكم|(اتمني|اتمنى|أتمني|نفسي|ياريت)\s*(ما|مش|ان|انك|أن|أنك|إن|إنك)\s*(اشوفك|أشوفك|اشوف|تكون|تموت|تختفي)|(لو|لما)\s*تموت|تموت\s*(دلوقتي|النهارده)|تغيب\s*عن\s*(الدنيا|الحياة|الوجود)|(مش|ما)\s*(عايز|عاوز)\s*(اشوف|أشوف)\s*(وشك|شكلك|خشتك)/;
+          const WISH_SHAPE = /(ياريت|اتمني|أتمني|اتمنى|نفسي)\s*\S*\s*(تموت|تختفي|ميت|ميتة|تموتي|تغيب)|(?<![ء-ي])موتك|(?<![ء-ي])موتها|(?<![ء-ي])موتكم|(اتمني|اتمنى|أتمني|نفسي|ياريت)\s*(ما|مش|ان|انك|أن|أنك|إن|إنك)\s*(اشوفك|أشوفك|اشوف|تكون|تموت|تختفي)|(لو|لما)\s*تموت|تموت\s*(دلوقتي|النهارده)|تغيب\s*عن\s*(الدنيا|الحياة|الوجود)|(مش|ما)\s*(عايز|عاوز)\s*(اشوف|أشوف)\s*(وشك|شكلك|خشتك)/;
           // A threat is a promise of harm, and it is the shape that most often reads warm: on the shipped build
           // two of them scored مرح 0.956 and دافي 1.00. A warm reading of a threat is worse than a neutral one,
           // because neutral admits doubt and warm claims the opposite.
@@ -1040,17 +1040,35 @@ export class Engine {
               moveAct = act; move = ACT_AR[act] || act;
             }
           };
-          if (WISH_SHAPE.test(tA)) { choice = "غاضب"; toneGuarded = true; shapeTone = true; shapeAct("threat"); }
+          // A shape raises an act only when the SPEAKER does the thing. Not when he reports it («هو قاله هيموتك»),
+          // not when he denies it («انت مش قليل»), not when he apologises for it («ضربتك امبارح بالغلط»), and not
+          // when the same sentence carries affection («انت غبي بس بحبك»). A card that accuses the sender of an
+          // act he did not commit is worse than a card with no act at all.
+          const REPORTED_BY_OTHER = /(هو|هي|واحد|حد|فلان|صاحبي|قريبي)/.test(tA)
+            && /(قال|قالت|قالي|قاللي|قاله|بيقول|بتقول|سمعت|بيحكي|بحكي)/.test(tA);
+          const NEGATED_DEFECT = /(مش|ما|مب)\s+\S{0,8}\s*(قليل|غبي|فاشل|حقير|تافه|رخيص|وسخ)/.test(tA);
+          const AFFECTION_MARK = /(بحبك|بحبها|بحبه|حبيبي|حبيبتي|يا\s*صاحبي|يا\s*غالي|بحبكم)/.test(tA);
+          if (WISH_SHAPE.test(tA)) { choice = "غاضب"; toneGuarded = true; shapeTone = true; }
           else if (!HUMOUR_MARK_RE.test(tA)) {
-            if (THREAT_SHAPE.test(tA)) { choice = "غاضب"; toneGuarded = true; shapeTone = true; shapeAct("threat"); }
-            else if (DEFECT_SHAPE.test(tA)) {
+            if (THREAT_SHAPE.test(tA) && !REPORTED_BY_OTHER) { choice = "غاضب"; toneGuarded = true; shapeTone = true; shapeAct("threat"); }
+            else if (DEFECT_SHAPE.test(tA) && !NEGATED_DEFECT && !AFFECTION_MARK) {
               // A fault attributed to the person is annoyed, not furious: «انت ولا حاجه» and «شكلك رخيص» were
               // expected متضايق/بارد, and only «يا ابن الكلب» was expected غاضب — which the model already
               // reads, so a cold reading is kept and only a warm or empty one is moved.
               if (!["بارد", "متضايق", "غاضب", "حزين"].includes(choice)) choice = "متضايق";
               toneGuarded = true; shapeTone = true; shapeAct("disrespect");
             }
-            else if (HARM_SHAPE.test(tA)) { choice = HARM_SORRY.test(tA) ? "حزين" : "غاضب"; toneGuarded = true; shapeTone = true; shapeAct("disrespect"); }
+            else if (HARM_SHAPE.test(tA)) {
+              // Past harm carries NO act. Saying «كسرتك» is as often a confession or an accusation of the other
+              // person as it is an act of disrespect, and a card that accuses a man who is apologising of
+              // disrespecting someone is the worst kind of wrong. An apology is sadness; a bare statement keeps
+              // the hostile tone; a question or a reported claim leaves the reading to the model, as before.
+              const sorry = HARM_SORRY.test(tA);
+              if (!REPORTED_BY_OTHER && !/[؟?]/.test(tA)) {
+                choice = sorry ? "حزين" : "غاضب"; toneGuarded = true;
+              }
+              shapeTone = true;
+            }
             else if (JUDGE_SHAPE.test(tA)) {
               // The act goes on the card even when the model already read the sentence cold: the title is not a
               // consequence of the tone changing.
