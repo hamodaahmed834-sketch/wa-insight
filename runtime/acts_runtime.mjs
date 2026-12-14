@@ -255,6 +255,16 @@ const REPLACE_NOUN = new Set(["واحده", "واحدة", "واحد", "حد", "�
 const ALTERNATIVE = new Set(["غير", "غيرك", "بدالك", "بدال", "جديد", "جديدة"]);
 // «تاني» on its own means "again" («لو كلمتيه تاني هسيبك» is a threat, not a betrayal); it is an
 // alternative only when it qualifies a person noun: «واحدة تانية»، «حد تاني».
+const PERSON_NOUNS = new Set(["واحده", "واحدة", "واحد", "حد", "بنت", "ست", "جوز", "عريس", "شخص"]);
+const RIVAL_WORDS = new Set(["غيرك", "بدالك", "بدال"]);
+const KNOWN_NOUNS = new Set([...PERSON_NOUNS, ...RIVAL_WORDS, ...COMPARATIVE, ...REPLACE_NOUN, ...ALTERNATIVE]);
+// A blind prefix strip eats the word itself («واحدة» starts with و), so a prefix comes off only when
+// what is left is a word the tests know. This is the bug that broke the first attempt at this fix.
+function nounBare(tok) {
+  if (KNOWN_NOUNS.has(tok)) return tok;
+  if (tok.length > 3 && "وفبل".includes(tok[0]) && KNOWN_NOUNS.has(tok.slice(1))) return tok.slice(1);
+  return tok;
+}
 const AGAIN = new Set(["تاني", "تانيه", "تانية", "تانيين"]);
 const LEAVING = ["سيب", "مشي", "رجع", "بعد", "طلق", "انهي", "خلص", "سافر", "اتجوز"];
 const OBJECT_SUFFIX = ["ك", "لك", "كي", "لكي"];
@@ -312,10 +322,10 @@ export function detectProvocation(text) {
   // being made against.
   if (!futures.length) {
     const compliment = toks.some((t, i) => (t === "انت" || t === "انتي") && comparison.includes(toks[i + 1]));
-    const PERSON_NOUN = new Set(["واحده", "واحدة", "واحد", "حد", "بنت", "ست", "جوز", "عريس", "شخص"]);
     const compSecond = toks.some((t, i) => COMPARATIVE.has(t) && SECOND_PERSON.has(toks[i + 1] || ""));
-    const personReplace = toks.some((t) => PERSON_NOUN.has(t));
-    if (comparison.length && personReplace && compSecond && !compliment) {
+    const personReplace = toks.some((t) => PERSON_NOUNS.has(nounBare(t)));
+    const negBefore = toks.slice(0, 4).some((t) => NEGATORS.has(t) || t === "عمري" || t === "عمرى");
+    if (comparison.length && personReplace && compSecond && !compliment && !negBefore) {
       return ["betrayal", { word: comparison[0], function: "خيانة", is_act: true,
         effect: "خيانة: مقارنة بحد تاني — " + [`مقارنة «${comparison[0]}»`, `بديل «${replace[0]}»`].join(" + "),
         gloss: "مقارنة صريحة بحد تاني، من غير فعل ترك" }];
@@ -326,7 +336,16 @@ export function detectProvocation(text) {
   const objectSuffix = futures.filter(([, t]) => t.length > 4 && OBJECT_SUFFIX.some((s) => t.endsWith(s)));
   const leaving = futures.filter(([, t]) => LEAVING.some((lv) => t.includes(lv)));
   const bareNeg = (t) => { let x = t; while (x.length > 2 && "وفب".includes(x[0]) && "مالب".includes(x[1])) x = x.slice(1); return x; };
-  const negatedLeaving = leaving.length > 0 && toks.some((t) => NEGATORS.has(t) || NEGATORS.has(bareNeg(t)));
+  // Only the first leaving verb decides: «هسيبك وامشي ومش هرجع» is a threat whose second clause is
+  // negated, not a promise. The negation has to sit on the leaving verb the sentence leads with.
+  let negatedLeaving = false;
+  if (leaving.length) {
+    const i = leaving[0][0];
+    const prev = i > 0 ? (toks[i - 1] || "") : "";
+    negatedLeaving = NEGATORS.has(prev) || NEGATORS.has(bareNeg(prev))
+      || ["عمري", "عمرى", "ابدا", "أبدا"].includes(prev)
+      || (i > 1 && ["عمري", "عمرى"].includes(toks[i - 2]));
+  }
 
   const hasSecond = second.length > 0 || objectSuffix.length > 0;
   if (!hasSecond && !negatedLeaving) return [null, null];
@@ -339,7 +358,14 @@ export function detectProvocation(text) {
   // exists and is being weighed against him). The owner drew that line himself — «ممكن خيانه مش تهديد»
   // — and it is structural, not a judgement call: the trace already carries whether a replacement or
   // comparison is present. The strings are Arabic on purpose: the panel prints them verbatim.
-  const act = (negatedLeaving && !replacement) ? "reassurance" : (replacement ? "betrayal" : "provocation");
+  // Negation scope before the rival: «عمري م هحب غيرك»، «مش هبص ل غيرك» are promises, not betrayals.
+  const bareToks = toks.map(nounBare);
+  const negAt = toks.findIndex((t) => NEGATORS.has(t) || ["عمري", "عمرى", "ابدا", "أبدا"].includes(t));
+  const rivalAt = bareToks.findIndex((t) => COMPARATIVE.has(t) || REPLACE_NOUN.has(t) || ALTERNATIVE.has(t));
+  const negatedRival = negAt >= 0 && rivalAt >= 0 && negAt < rivalAt;
+  const rival = bareToks.some((t) => PERSON_NOUNS.has(t) || RIVAL_WORDS.has(t));
+  const act = (negatedLeaving && !replacement) ? "reassurance"
+    : (negatedRival ? "reassurance" : ((replacement && rival) ? "betrayal" : "provocation"));
   const parts = [`«${futures[0][1]}»`];
   if (second.length) parts.push(`مخاطب «${second[0]}»`);
   if (objectSuffix.length) parts.push(`الفعل واقع على «${objectSuffix[0][1]}»`);
