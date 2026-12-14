@@ -100,7 +100,7 @@
 
   <section id="lockCard" class="card hidden">
     <h2>محادثاتي — مقفولة</h2>
-    <p class="note">المحادثات الحقيقية متشفّرة (AES-256-GCM، مفتاح من كلمة السر بـPBKDF2). مفيش أي نص مقروء في الصفحة ولا في المستودع. اكتب كلمة السر، وفك التشفير بيحصل هنا على جهازك — كلمة السر نفسها مش بتتبعت لأي حتة.</p>
+    <details class="note"><summary>؟</summary>المحادثات الحقيقية متشفّرة (AES-256-GCM، مفتاح من كلمة السر بـPBKDF2). مفيش أي نص مقروء في الصفحة ولا في المستودع. اكتب كلمة السر، وفك التشفير بيحصل هنا على جهازك — كلمة السر نفسها مش بتتبعت لأي حتة.</details>
     <div class="row" style="margin:10px 0">
       <input type="password" id="pass" placeholder="كلمة السر" style="flex:1">
       <button class="go" id="unlock">افتح</button>
@@ -111,22 +111,26 @@
   <section id="tab-report">
   <section id="trainCard" class="card hidden">
     <h2>التدريب — بيشتغل لوحده</h2>
-    <p class="note" id="trainNote">بيبدأ أول ما المحادثات تتفتح. مفيش زرار: الدورة، والخسارة، وF1 على رسايل مش في التدريب، كلها بتتحرك هنا.</p>
+    <details class="note"><summary>؟</summary>بيبدأ أول ما المحادثات تتفتح. مفيش زرار: الدورة، والخسارة، وF1 على رسايل مش في التدريب، كلها بتتحرك هنا.</details>
     <div id="trainRows"></div>
     <div id="trainFinal"></div>
     <p style="margin-top:14px"><button class="ghost" id="trainReset">امسح التقدّم وابدأ من الأول</button></p>
   </section>
 
-  <section id="serverCard" class="card">
-    <div class="row" style="justify-content:space-between;align-items:baseline">
-      <h2 style="margin:0">التحليل على السيرفر</h2>
-      <span class="chip" id="serverState">بيحمّل</span>
+  <section id="board" class="card" style="padding:18px">
+    <div class="grid" style="grid-template-columns:repeat(3,1fr);gap:10px">
+      <div class="kpi" style="text-align:center"><b id="bDone">—</b><span>اتحلل</span><div class="bar-l" style="margin-top:6px"><i id="bDoneBar" style="width:0%"></i></div></div>
+      <div class="kpi" style="text-align:center"><b id="bLeft">—</b><span>فاضل</span><div class="bar-l" style="margin-top:6px"><i id="bLeftBar" style="width:0%;background:var(--orange)"></i></div></div>
+      <div class="kpi" style="text-align:center"><b id="bNot">—</b><span>ما اتحللش</span><div class="bar-l" style="margin-top:6px"><i id="bNotBar" style="width:0%;background:#48484a"></i></div></div>
     </div>
-    <p class="note" id="serverLine" style="margin:8px 0 0">بيقرا حالة الشغل من السيرفر…</p>
-    <div class="bar-l"><i id="serverBar" style="width:0%"></i></div>
-    <div class="row" style="justify-content:space-between;margin-top:8px">
-      <span class="note" id="serverCounts"></span>
-      <span class="note" id="serverUpdated"></span>
+    <div class="grid" style="grid-template-columns:1fr 1fr;gap:10px;margin-top:10px">
+      <div class="kpi" style="text-align:center"><b id="bCls">—</b><span>التصنيفات اللي اتعملت</span></div>
+      <div class="kpi" style="text-align:center"><b id="bUnd">—</b><span>الفهم اللي اتعمل</span></div>
+    </div>
+    <div id="bCats" style="margin-top:12px"></div>
+    <div class="row" style="justify-content:space-between;margin-top:10px">
+      <span class="note" id="bChat">—</span>
+      <span class="note" id="bUpd">—</span>
     </div>
   </section>
 
@@ -147,7 +151,7 @@
 
   <section id="savedCard" class="card">
     <h2>محادثاتي المحفوظة</h2>
-    <p class="note">١٧ محادثة، ١١٠٬٧٧٠ رسالة. التحليل محسوب من رسايلك وقت البناء، والصفحة بتعرضه محرك محرك بالأرقام اللي طلعت منه. النص نفسه مش موجود في الموقع: اللي بيتنشر أرقام ومصفوفة ميزات مشفّرة بالهاش. لو فتحت النسخة المشفّرة بكلمة السر بتشوف الرسايل نفسها.</p>
+    <details class="note"><summary>؟</summary>١٧ محادثة، ١١٠٬٧٧٠ رسالة. التحليل محسوب من رسايلك وقت البناء، والصفحة بتعرضه محرك محرك بالأرقام اللي طلعت منه. النص نفسه مش موجود في الموقع: اللي بيتنشر أرقام ومصفوفة ميزات مشفّرة بالهاش. لو فتحت النسخة المشفّرة بكلمة السر بتشوف الرسايل نفسها.</details>
     <div id="corpusBar"></div>
     <p class="note" id="analyseAllNote" style="margin:8px 0 0"></p>
     <div id="savedChats"></div>
@@ -199,7 +203,7 @@
   <section id="tab-log" class="hidden">
     <div class="card">
       <h2>السجل — كل دورة بتسيب أثر</h2>
-      <p class="note">كل تحسين بيتسجل هنا: إيه اللي اتوسم، بأنهي موديل، الأرقام اللي طلعت، وإيه اللي اتغيّر بعده. الأرقام دي محسوبة مش مكتوبة باليد.</p>
+      <details class="note"><summary>؟</summary>كل تحسين بيتسجل هنا: إيه اللي اتوسم، بأنهي موديل، الأرقام اللي طلعت، وإيه اللي اتغيّر بعده. الأرقام دي محسوبة مش مكتوبة باليد.</details>
       <div id="logRows" class="note">بيحمّل…</div>
     </div>
     <div class="card" id="labelCard">
@@ -211,7 +215,7 @@
   <section id="tab-model" class="hidden">
     <div class="card">
       <h2>موديل خارجي</h2>
-      <p class="note">بتبعت محادثة (أو جزء منها) لمزوّد بتختاره بمفتاحك إنت، وترجّع التحليل بصيغة منظمة: المواضيع، نبرة كل طرف، المشكلة، النية، ووسوم كل رسالة. الوسوم دي بتدخل التدريب جنب الوسوم المحلية.</p>
+      <details class="note"><summary>؟</summary>بتبعت محادثة (أو جزء منها) لمزوّد بتختاره بمفتاحك إنت، وترجّع التحليل بصيغة منظمة: المواضيع، نبرة كل طرف، المشكلة، النية، ووسوم كل رسالة. الوسوم دي بتدخل التدريب جنب الوسوم المحلية.</details>
       <div class="warnbox" style="margin:12px 0">الطلب ده بيبعت نص المحادثة دي لمزوّد الخدمة اللي اخترته، بمفتاحك، وبيتحسب على حسابك عندهم. مفيش حاجة بتتبعت غير لما تدوس «حلّل بموديل خارجي».</div>
 
       <label class="note">المزوّد</label>
@@ -261,7 +265,7 @@
   <section id="tab-tester" class="hidden">
     <div class="card">
       <h2>اختبر أي جملة</h2>
-      <p class="note">اكتب جملة بالمصري وشوف المحرك بيقرأها إزاي: الكلمات بعد التطبيع، والتصنيفات بدرجاتها، والمؤشرات اللي اشتغلت، والكلمات اللي طابقت.</p>
+      <details class="note"><summary>؟</summary>اكتب جملة بالمصري وشوف المحرك بيقرأها إزاي: الكلمات بعد التطبيع، والتصنيفات بدرجاتها، والمؤشرات اللي اشتغلت، والكلمات اللي طابقت.</details>
       <div class="row" style="margin:10px 0">
         <input type="text" id="probe" placeholder="مثال: مش زعلان بس كلامك وجعني" style="flex:1;min-width:220px">
         <button class="go" id="probeGo">اقرأ الجملة</button>
@@ -812,7 +816,7 @@ function renderModelCoverage() {
     <div class="row" style="justify-content:space-between"><span>رسايل موسومة محليًا (المحركات)</span><b class="mono">${ar(localCount)}</b></div>
     <div class="row" style="justify-content:space-between"><span>نسبة الوسوم الخارجية</span><b class="mono">${pctModel}٪</b></div>
     <div class="bar-l"><i style="width:${pctModel}%"></i></div>
-    <p class="note" style="margin-top:8px">العدّاد ده عدد الرسايل اللي رجع لها الموديل وسم، مش عدد الرسايل اللي اتبعتت. الوسوم الخارجية بتدخل التدريب بدل الوسوم المحلية للرسايل اللي عندها وسم خارجي.</p>`;
+    <details class="note"><summary>؟</summary>العدّاد ده عدد الرسايل اللي رجع لها الموديل وسم، مش عدد الرسايل اللي اتبعتت. الوسوم الخارجية بتدخل التدريب بدل الوسوم المحلية للرسايل اللي عندها وسم خارجي.</details>`;
 }
 
 $('mRun').onclick = async () => {
@@ -868,7 +872,7 @@ $('mRun').onclick = async () => {
            <div class="kpi"><b>${esc(String(parsed.problem || '—')).slice(0, 60)}</b><span>المشكلة</span></div>
            <div class="kpi"><b>${esc(String(parsed.intent || '—')).slice(0, 60)}</b><span>النية</span></div>
          </div>
-         <p class="note" style="margin-top:12px">المواضيع: ${(parsed.topics || []).map((t) => `<span class="tag">${esc(String(t))}</span>`).join('') || '—'}</p>
+         <details class="note"><summary>؟</summary>المواضيع: ${(parsed.topics || []).map((t) => `<span class="tag">${esc(String(t))}</span>`).join('') || '—'}</details>
          <p class="note">طرف أ: ${esc(String(parsed.tone_a || '—'))}</p>
          <p class="note">طرف ب: ${esc(String(parsed.tone_b || '—'))}</p>`
       : `<p class="note">الرد مش JSON مفهوم. ده اللي رجع زي ما هو:</p><pre class="note" style="white-space:pre-wrap">${esc(res.text.slice(0, 2000))}</pre>`;
@@ -899,26 +903,29 @@ function bakedReport(chat) {
 
 let STATUS_TIMER = null;
 
-function renderServerStatus(st) {
-  const p = st.progress || {};
-  const c = st.corpus || {};
-  const total = c.messages || 0;
-  const done = p.messagesDone || 0;
-  const pctDone = total ? Math.min(100, Math.round((done / total) * 100)) : 0;
-  const stateText = st.state === 'finished' ? 'خلص' : st.state === 'running' ? 'بيشتغل دلوقتي' : st.state === 'failed' ? 'وقف بخطأ' : st.state === 'paused' ? 'متوقف مؤقتًا' : '—';
-  $('serverState').textContent = stateText;
-  $('serverLine').textContent = st.state === 'finished'
-    ? `خلص — آخر تحديث ${st.updatedAt || '—'}`
-    : `بيشتغل على ${p.chatLabel || '—'} · رسالة ${ar(p.messageIndex || 0)} من ${ar(total)}`;
-  $('serverBar').style.width = pctDone + '%';
-  $('serverCounts').textContent = `${ar(p.chatsDone || 0)} من ${ar(c.chats || 0)} محادثة · ${ar(p.messagesDone || 0)} من ${ar(total)} رسالة · ${ar(p.analysesDone || 0)} تحليل`;
-  $('serverUpdated').textContent = `آخر تحديث من السيرفر ${st.updatedAt || '—'}`;
-  if (st.state === 'finished') {
-    $('statusCard').classList.remove('hidden');
-    $('statusLine').textContent = `السيرفر خلص التحليل في ${st.finishedAt || st.updatedAt || '—'}: ${ar(total)} رسالة في ${ar(c.chats || 0)} محادثة. الأرقام دي محفوظة على السيرفر، مش بتتحسب في المتصفح.`;
-    $('statusClock').textContent = 'آخر تحديث ' + (st.updatedAt || '—');
-  }
+function renderBoard(st, results) {
+  const total = (st.corpus && st.corpus.messages) || 0;
+  const done = (st.progress && (st.progress.messagesDone || st.progress.messageIndex)) || 0;
+  const left = Math.max(0, total - done);
+  const pctDone = total ? Math.round((done / total) * 100) : 0;
+  $('bDone').textContent = ar(done);
+  $('bLeft').textContent = ar(left);
+  $('bNot').textContent = ar(total ? left : 0);
+  $('bDoneBar').style.width = pctDone + '%';
+  $('bLeftBar').style.width = (100 - pctDone) + '%';
+  $('bNotBar').style.width = (100 - pctDone) + '%';
+  const cls = (st.progress && st.progress.analysesDone) || 0;
+  const und = (st.progress && st.progress.understood) || (results && results.understood) || 0;
+  $('bCls').textContent = ar(cls);
+  $('bUnd').textContent = und ? ar(und) : '—';
+  const cats = (results && (results.categories || results.classifications || results.counts)) || null;
+  $('bCats').innerHTML = cats && typeof cats === 'object'
+    ? Object.entries(cats).slice(0, 8).map(([k, v]) => `<div class="row" style="justify-content:space-between;padding:4px 0;border-bottom:1px solid var(--line)"><span>${esc(k)}</span><b class="mono">${ar(v)}</b></div>`).join('')
+    : '';
+  $('bChat').textContent = st.state === 'finished' ? 'خلص' : (st.progress && st.progress.chatLabel) ? `بيشتغل على ${st.progress.chatLabel}` : '—';
+  $('bUpd').textContent = `آخر تحديث ${st.updatedAt || '—'}`;
 }
+
 
 let STATUS_SEEN = false;
 
@@ -926,15 +933,20 @@ async function pollStatus() {
   try {
     const r = await fetch('./data/status.json', { cache: 'no-store' });
     if (!r.ok) throw new Error('missing');
-    renderServerStatus(await r.json());
+    const st = await r.json();
+    let results = null;
+    try {
+      const rr = await fetch('./data/analysis-results.json', { cache: 'no-store' });
+      if (rr.ok) results = await rr.json();
+    } catch (e) {}
+    renderBoard(st, results);
     STATUS_SEEN = true;
     return true;
   } catch (e) {
     if (!STATUS_SEEN) {
-      $('serverState').textContent = 'لسه مفيش تشغيل';
-      $('serverLine').textContent = 'لسه مفيش تشغيل على السيرفر. لما أول دفعة تخلص هتظهر هنا: كام رسالة اتحللت من ١١٠٬٧٧٠، وأنهي محادثة بتشتغل، ووقت آخر تحديث.';
-      $('serverCounts').textContent = '';
-      $('serverUpdated').textContent = '';
+      $('bDone').textContent = '—'; $('bLeft').textContent = '—'; $('bNot').textContent = '—';
+      $('bChat').textContent = 'لسه مفيش تشغيل'; $('bUpd').textContent = '';
+      $('bChat').textContent = 'لسه مفيش تشغيل';
     }
     return false;
   }
@@ -969,7 +981,7 @@ async function bootBaked() {
   $('corpusBar').innerHTML = `
     <div class="row" style="justify-content:space-between;margin:6px 0 2px"><b>${ar(totalMsgs)} رسالة في ${ar(BAKED.chats.length)} محادثة — محلَّلة</b><span class="note">اتحسبت ${esc(BAKED.computedAt || 'وقت البناء')}</span></div>
     <span class="bar-l" style="display:block"><i style="display:block;width:100%"></i></span>
-    <p class="note">الأرقام دي اتحسبت من تصديراتك وقت البناء (مش عرض متحرك)، وبتظهر زي ما هي كل مرة تفتح الصفحة. اللي بيتحرك تحت هو التدريب بس، لأنه بيشتغل فعلًا دلوقتي.</p>`;
+    <details class="note"><summary>؟</summary>الأرقام دي اتحسبت من تصديراتك وقت البناء (مش عرض متحرك)، وبتظهر زي ما هي كل مرة تفتح الصفحة. اللي بيتحرك تحت هو التدريب بس، لأنه بيشتغل فعلًا دلوقتي.</details>`;
   $('analyseAllNote').textContent = `${ar(BAKED.chats.length)} محادثة · ${ar(totalMsgs)} رسالة`;
   box.querySelectorAll('.chatrow').forEach((row) => {
     const c = BAKED.chats.find((x) => `chat-${x.id.split('-')[1]}` === row.dataset.chat || x.id === row.dataset.chat);
@@ -1225,7 +1237,7 @@ async function loadLabelsAndLog() {
     const rows = Object.entries(CENTROIDS).map(([label, c]) => `
       <div class="hit"><b>${esc(label)}</b> — ${ar(c.support)} جملة من الموديل
         <div class="note">أقوى كلماتها: ${c.topWords.map((w) => esc(w)).join('، ')}</div></div>`).join('');
-    $('labelInfo').innerHTML = `<p class="note">${ar(data.items.length)} جملة موسومة بـ${esc(data.model || 'موديل')}. الطبقة الدلالية بتستخدم مراكز الوسوم دي بدل البذور المكتوبة، وأي دفعة جديدة بتوسّعها.</p>` + rows;
+    $('labelInfo').innerHTML = `<details class="note"><summary>؟</summary>${ar(data.items.length)} جملة موسومة بـ${esc(data.model || 'موديل')}. الطبقة الدلالية بتستخدم مراكز الوسوم دي بدل البذور المكتوبة، وأي دفعة جديدة بتوسّعها.</details>` + rows;
   } catch (e) {}
 }
 
@@ -1242,7 +1254,7 @@ function runRegression() {
     </div>`;
   });
   const passed = rows.filter((r) => r.includes('var(--green)')).length;
-  box.innerHTML = `<p class="note">${ar(passed)} من ${ar(REGRESSION.length)} جملة صح — الاختبار ده بيشتغل لوحده كل مرة الصفحة تفتح.</p>` + rows.join('');
+  box.innerHTML = `<details class="note"><summary>؟</summary>${ar(passed)} من ${ar(REGRESSION.length)} جملة صح — الاختبار ده بيشتغل لوحده كل مرة الصفحة تفتح.</details>` + rows.join('');
 }
 
 function engineBlock(text) {
@@ -1258,7 +1270,7 @@ function engineBlock(text) {
     <h3 style="margin-top:12px;font-size:13px">كلمات القطبية</h3><div>${pol}</div>
     <h3 style="margin-top:12px;font-size:13px">قوائم الكلمات اللي اشتغلت</h3>${flags}
     <h3 style="margin-top:12px;font-size:13px">النبرة المتعلَّمة</h3>
-    <p class="note">احتمال إيجابي ${tone.p_positive ?? '—'} — وده أضعف مخرج في الموديل: النبرة المتعلَّمة بتقرب من الصدفة، فالمحرك بيعتمد على قوائم الكلمات الأول. الرقم ده معروض للأمانة مش للحسم.</p>
+    <details class="note"><summary>؟</summary>احتمال إيجابي ${tone.p_positive ?? '—'} — وده أضعف مخرج في الموديل: النبرة المتعلَّمة بتقرب من الصدفة، فالمحرك بيعتمد على قوائم الكلمات الأول. الرقم ده معروض للأمانة مش للحسم.</details>
   </div>`;
 }
 
@@ -1272,9 +1284,9 @@ function semanticBlock(text) {
   }).join('');
   return `<div class="card" style="background:var(--card2)">
     <h2 style="font-size:15px">الطبقة الدلالية</h2>
-    <p class="note">المعنى بيتقاس من المتجهات اللي اتعلمت من ${ar(SEM.vocab.length)} كلمة في محادثاتك: الكلمة بتتقارن بأقرب كلمة بذرة، ولو الكلمة مش موجودة بياخد معناها من أقرب كلمة ليها في الحروف — وده اللي بيخلي «تعبني» تتحسب زي «وجعني».</p>
+    <details class="note"><summary>؟</summary>المعنى بيتقاس من المتجهات اللي اتعلمت من ${ar(SEM.vocab.length)} كلمة في محادثاتك: الكلمة بتتقارن بأقرب كلمة بذرة، ولو الكلمة مش موجودة بياخد معناها من أقرب كلمة ليها في الحروف — وده اللي بيخلي «تعبني» تتحسب زي «وجعني».</details>
     ${rows}
-    <p class="note">الشرح جنب كل رقم: الكلمة اللي اشتغلت، والكلمة اللي جابت معناها، والبذرة اللي اتقارنت بيها.</p>
+    <details class="note"><summary>؟</summary>الشرح جنب كل رقم: الكلمة اللي اشتغلت، والكلمة اللي جابت معناها، والبذرة اللي اتقارنت بيها.</details>
   </div>`;
 }
 
