@@ -526,6 +526,14 @@ export class Engine {
         if (!moveAct && DEFER_RE.test(text || "")) { choice = "محايد"; toneGuarded = true; }
         // «مش ممكن اقول اني مش بحبك» is a declaration of love with two negations in front of it. The
         // refusal act read it as a refusal, which is the opposite of what it says.
+        // Two negations in front of a declaration affirm it, so the refusal act has no clause to fire
+        // on and stands down: the headline is the line he reads first, and «رفض» on «مش ممكن اقول اني مش
+        // بحبك» agrees with the words and disagrees with the meaning.
+        if (/(مش\s*ممكن|مش\s*هقدر|مستحيل|مش\s*اقدر)\s+(اقول|أقول)/.test(text || "")
+            && /(مش\s*بحبك)/.test(text || "")) {
+          acts = acts.filter((a) => a !== "refusal");
+          moveAct = null; move = null;
+        }
         if (/(مش\s*ممكن|مش\s*هقدر|مستحيل|مش\s*اقدر)\s+(اقول|أقول)/.test(text || "")
             && /(مش\s*بحبك|مش\s*بحبك)/.test(text || "")) { choice = "دافي"; toneGuarded = true; }
         // A reproach after the reassurance keeps the reproach: «انا معاك ومش هسيبك … بس لما بتحتاجك مش

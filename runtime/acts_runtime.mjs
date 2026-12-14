@@ -299,7 +299,7 @@ const RIVAL_RE = /(غيرك|غيرى|غيري|حد\s*تاني|حد\s*تانى|و
 // A question is not an accusation: «كلمت حد غيرك؟»، «بتكلم حد تاني؟». A wrong خيانة on a plain question
 // is worse for him than a missed one, so the past/present path stands down on interrogatives.
 const INTERROGATIVE_RE = /[؟?]|(^|\s)(هل|مين|فين|امتى|إمتى|ليه|كام|ايه|إيه|ازاي|إزاي|مش\s*سامع)(\s|$)/;
-const NEG_BEFORE_RE = /(مش|ما|مب|عمري|عمرى)\s+(عجبتني|عاجبني|حبيت|كلمت|شوفت|شفت|قابلت)/;
+const NEG_BEFORE_RE = /(مش|ما|مب|عمري|عمرى)\s*(عجبتني|عاجبني|حبيت|كلمت|شوفت|شفت|قابلت|بتكلم|بكلم|بتشوف|بشوف|بتقابل|بكلم)/;
 
 // «عدم احترام» — he named it separately from betrayal: «خيانة وعدم احترام». A draft to be corrected by
 // labels; it should fire a little wide on the obvious cases rather than miss «بتتكلم معايا كده».
@@ -327,8 +327,11 @@ export function detectProvocation(text) {
       effect: `خيانة: إعجاب أو تواصل مع حد تاني — «${v[0]}» + «${r[0]}»`,
       gloss: "فعل إعجاب أو تواصل في الماضي أو الحاضر ومعاه بديل صريح" }];
   }
-  // The same guard on the present-tense accusation path: «بتكلم حد تاني؟» is a question.
-  const acc = INTERROGATIVE_RE.test(text || "") ? null : (text || "").match(ACCUSE_RE);
+  // The same guard on the present-tense accusation path: «بتكلم حد تاني؟» is a question, and
+  // «مش بتكلم حد تاني» is a denial — neither is a betrayal.
+  const DENIED_RE = /(مش|ما|مب|عمري|عمرى)\s*(بتكلم|بكلم|بتخون|بخون|كلمت|بتشوف|بشوف|شوفت|شفت)/;
+  const acc = (INTERROGATIVE_RE.test(text || "") || DENIED_RE.test(text || ""))
+    ? null : (text || "").match(ACCUSE_RE);
   if (acc) {
     return ["betrayal", { word: acc[0], function: "خيانة", is_act: true,
       effect: `خيانة: اتهام في الحاضر — «${acc[0]}»`,
