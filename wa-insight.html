@@ -5947,9 +5947,10 @@ function verdictBlock(text) {
     .filter((e) => e && e.word && FN_PHRASE[e.function])
     .slice(0, 2)
     .map((e) => `«${e.word}» ${FN_PHRASE[e.function]}`);
+  const isUnclearTone = toneShown === 'مش واضح';
   const reason = move
     ? (arabicActEffects.length ? arabicActEffects.join(' · ') : (fnBits.length ? fnBits.join(' · ') : 'الحركة دي واضحة من تركيب الجملة.'))
-    : 'مفيش حركة واضحة في الجملة، فالقراءة جاية من الكلمات.';
+    : (isUnclearTone ? 'مفيش إشارة مزاج في الكلام، فمش بنخمّن.' : 'مفيش حركة واضحة في الجملة، فالقراءة جاية من الكلمات.');
   const clauses = [];
   if (disagree && move) clauses.push('والطبقتين شايفينها غير بعض، فخدها كاحتمال');
   const plain = clauses.length ? `${reason} — ${clauses.join('، ')}` : reason;
@@ -5968,7 +5969,7 @@ function verdictBlock(text) {
     <div class="row" style="gap:8px;margin-bottom:8px">
       ${move ? `<span class="tag" style="font-size:17px;padding:7px 14px;font-weight:600">${esc(move)}</span>` : ''}
       <span class="tag" id="toneTag" style="font-size:14px;padding:6px 12px">${toneShown ? esc(toneShown) : 'مفيش قراءة'}</span>
-      ${clarityP === null ? '' : `<span class="tag" id="clarityTag" data-pct="${Math.round(clarityP * 100)}" style="font-size:14px;padding:6px 12px">وضوح القراءة ${rawShare !== null && rawShare >= 0.40 && rawShare < 0.90 ? 'حوالي ' : ''}${Math.round(clarityP * 100)}٪</span>`}
+      ${(clarityP === null || isUnclearTone) ? '' : `<span class="tag" id="clarityTag" data-pct="${Math.round(clarityP * 100)}" style="font-size:14px;padding:6px 12px">وضوح القراءة ${rawShare !== null && rawShare >= 0.40 && rawShare < 0.90 ? 'حوالي ' : ''}${Math.round(clarityP * 100)}٪</span>`}
     </div>
     <p style="margin:0;font-size:15px">${plain}</p>
     ${humNote ? `<p class="note" id="humNote" style="margin:8px 0 0">${esc(humNote)}</p>` : ''}
@@ -5980,7 +5981,7 @@ function verdictBlock(text) {
         الحركة اللي طلعت: ${move ? esc(move) : 'مفيش'}${(typeof r.move_syntactic === 'string' && r.move_syntactic) ? ` — والتركيب النحوي: ${esc(r.move_syntactic)}` : ''}<br>
         الطبقة اللي ردت: ${chosen === gt ? 'موديل الجمل المولّدة' : (chosen === sw ? 'موديل الكلمات الجزئية' : 'موديل الكلمات الكاملة')} — قاعدة الاختيار من الموديل نفسه: ${selectionRule ? esc(selectionRule) : 'مفيش، فالأقوى بيرد'}<br>
         ${boundaryNote ? esc(boundaryNote) + '<br>' : ''}${humNote ? 'الهزار: ' + esc(humNote) + '<br>' : ''}
-        وضوح القراءة ${clarityP === null ? '—' : Math.round(clarityP * 100) + '٪'} — مش ثقة الموديل: دي دقة مقاسة على ٤١٢٥ صف موسوم من محادثاتك، مش على محادثات محجوزة — فخدها تقدير متفائل مش نتيجة، لنفس نطاق الثقة الخام اللي الموديل طلعه (${rawShare === null ? '—' : Math.round(rawShare * 100) + '٪'}). النطاق من ٤٠٪ لـ ٩٠٪ كله بيتحرك بين ٣٤٪ و٤٠٪، فبنكتب «حوالي ٣٨٪» بدل رقم بيدّعي دقة مش موجودة. فوق ٩٠٪ الدقة ٥٩٪. تحت ${Math.round(UNCLEAR * 100)}٪ بس بنقول «مش واضحة».<br>
+        ${isUnclearTone ? 'وضوح القراءة: مش بنحسبها لما الرسالة مالهاش إشارة مزاج.<br>' : `وضوح القراءة ${clarityP === null ? '—' : Math.round(clarityP * 100) + '٪'} — مش ثقة الموديل: دي دقة مقاسة على ٤١٢٥ صف موسوم من محادثاتك، مش على محادثات محجوزة — فخدها تقدير متفائل مش نتيجة، لنفس نطاق الثقة الخام اللي الموديل طلعه (${rawShare === null ? '—' : Math.round(rawShare * 100) + '٪'}). النطاق من ٤٠٪ لـ ٩٠٪ كله بيتحرك بين ٣٤٪ و٤٠٪، فبنكتب «حوالي ٣٨٪» بدل رقم بيدّعي دقة مش موجودة. فوق ٩٠٪ الدقة ٥٩٪. تحت ${Math.round(UNCLEAR * 100)}٪ بس بنقول «مش واضحة».<br>`}
         أقرب نبرة (مخبية تحت الحد): ${chosen ? esc(chosen.label) : '—'}<br>
         ثقة السؤال: ${learnedP !== null ? learnedP.toFixed(2) + ' (حد ' + (qm && qm.threshold ? qm.threshold : '—') + ')' : '—'} — والوسم مش حكم: الكاشف ممكن يحسب سؤال بلاغي سؤال.<br>
         ثقة النبرة: ${chosen ? chosen.p.toFixed(2) : '—'}<br>
