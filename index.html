@@ -6039,14 +6039,7 @@ function verdictBlock(text) {
   const r = ENGINE.classify(text);
   const ml = r.model_labels || {};
   const ct = ml.tone, pt = ml.probe_tone, gt = ml.generated_tone;
-  const useProbe = ct && pt && ct.p < 0.4 && pt.p >= 0.45;
-  const base = useProbe ? pt : ct;
-  const layerName = useProbe ? 'موديل الجمل الجديدة' : 'موديل محادثاتك';
-  const genSorted = gt ? Object.entries(gt.probs || {}).sort((a, b) => b[1] - a[1]) : null;
-  const genClear = genSorted && genSorted.length > 1 ? genSorted[0][1] - genSorted[1][1] : 0;
-  const useGen = gt && gt.p >= 0.45 && genClear >= 0.1;
-  const chosen = useGen ? gt : base;
-  const polAr = r.label === 'positive' ? 'إيجابي' : r.label === 'negative' ? 'سلبي' : 'محايد';
+  const base = ct || pt;
   // 1) question first, from the learned detector the artifact ships (not a word list)
   const qm = ml.question;
   const isQ = qm ? !!qm.is_question : false;
