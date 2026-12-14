@@ -371,12 +371,23 @@ export class Engine {
     const out = {}; classes.forEach((c, i) => { out[c] = Math.round(probs[i] * 1e4) / 1e4; });
     return [classes[best], probs[best], out, contrib];
   }
+  calibrate(probs, temperature) {
+    const T = Number(temperature || 1) || 1;
+    if (T === 1) { const vals = Object.values(probs); return [probs, vals.length ? Math.max(...vals) : 0]; }
+    const z = {}; let m = -Infinity;
+    for (const k of Object.keys(probs)) { z[k] = Math.log(Math.max(probs[k], 1e-12)) / T; if (z[k] > m) m = z[k]; }
+    let s = 0; const e = {};
+    for (const k of Object.keys(z)) { e[k] = Math.exp(z[k] - m); s += e[k]; }
+    const out = {}; let mx = 0;
+    for (const k of Object.keys(e)) { out[k] = Math.round((e[k] / (s || 1)) * 1e4) / 1e4; if (out[k] > mx) mx = out[k]; }
+    return [out, mx];
+  }
   modelLabels(toks) {
     const sup = this.m.supervised || {};
     const models = sup.models || {};
     const out = {};
-    if (models.tone) { const [l, p, probs, top] = this.nbMulti(models.tone, toks); out.tone = { label: l, p: Math.round(p * 1e4) / 1e4, probs, top_words: top, confident: p >= 0.45, note: "below 0.45 the reading is a best guess, not a claim" }; }
-    if (models.tone_subword) { const [l, p, probs, top] = this.nbMulti(models.tone_subword, subwordTokens(toks)); out.tone_subword = { label: l, p: Math.round(p * 1e4) / 1e4, probs, top_words: top, confident: p >= 0.45, note: "same training rows read as character n-grams, so an unseen word form still contributes the parts it is built from" }; }
+    if (models.tone) { const [l, p, probs, top] = this.nbMulti(models.tone, toks); const [tcal, tpcal] = this.calibrate(probs, models.tone.temperature); out.tone = { label: l, p: Math.round(p * 1e4) / 1e4, probs, top_words: top, p_calibrated: tpcal, calibrated_probs: tcal, temperature: models.tone.temperature, asserts: tpcal >= 0.5, note: "p_calibrated is fitted on labelled rows and does NOT fix unfamiliar phrasing: measured on a 150-sentence idiom probe, a correct greeting calibrates to 0.24 while a wrong breakup sentence stays at 0.94. Treat the label as a reading, not a calibrated claim" }; }
+    if (models.tone_subword) { const [l, p, probs, top] = this.nbMulti(models.tone_subword, subwordTokens(toks)); const [scal, spcal] = this.calibrate(probs, models.tone_subword.temperature); out.tone_subword = { label: l, p: Math.round(p * 1e4) / 1e4, probs, top_words: top, p_calibrated: spcal, calibrated_probs: scal, temperature: models.tone_subword.temperature, asserts: spcal >= 0.5, confident: spcal >= 0.5, note: "same training rows read as character n-grams, so an unseen word form still contributes the parts it is built from" }; }
     if (models.topic) { const [l, p, probs, top] = this.nbMulti(models.topic, toks); out.topic = { label: l, p: Math.round(p * 1e4) / 1e4, probs, top_words: top }; }
     if (models.probe_tone) { const [l, p, probs, top] = this.nbMulti(models.probe_tone, toks); out.probe_tone = { label: l, p: Math.round(p * 1e4) / 1e4, probs, top_words: top, note: "learned from generated probe sentences, for words his chats never use" }; }
     if (models.tone_generated) { const [l, p, probs, top] = this.nbMulti(models.tone_generated, toks); out.generated_tone = { label: l, p: Math.round(p * 1e4) / 1e4, probs, top_words: top, note: "trained on generated sentences; use only for fine categories the corpus layers cannot score" }; }
@@ -387,6 +398,7 @@ export class Engine {
       if (models[f]) { const [, , probs] = this.nbMulti(models[f], toks); flags[f] = Math.round((probs.y || 0) * 1e4) / 1e4; }
     }
     if (Object.keys(flags).length) out.flags = flags;
+    if (out.tone && out.tone_subword) out.layer_agreement = { word_vs_subword: out.tone.label === out.tone_subword.label, note: "when the two corpus layers disagree the reading is less reliable: on the idiom probe that happens for 39% of the confidently-wrong rows against 21% of correct benchmark rows, so use it to soften the wording, not to hide the answer" };
     return Object.keys(out).length ? out : null;
   }
   classify(text) {
