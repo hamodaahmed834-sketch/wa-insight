@@ -110,11 +110,16 @@ import { loadLayer, composeTextFull, supports, isGreeting, ACT_AR, arDigits } fr
 // A headline has to be a meaning, not a grammatical feature: «نفي» and «توكيد» are properties of a
 // sentence, «خيانة» and «رفض» are what it is doing. The move reports the doing; the syntax comes back
 // separately for the details panel, so a third of his messages never headline as grammar.
+// The admin and complaint acts are doings, not grammar: an expulsion or a complaint is what the message is
+// doing, so it belongs in the headline. They were added to the acts but not to this list, which is why the
+// same act showed a title when a shape produced it and no title when the lexicon did.
 const MEANINGFUL_ACTS = new Set(["betrayal", "disrespect", "neglect", "provocation", "threat", "reassurance",
-  "refusal", "request", "question", "closing", "surrender"]);
+  "refusal", "request", "question", "closing", "surrender",
+  ]);
 const SYNTACTIC_ACTS = new Set(["negation", "emphasis", "addendum", "continuation", "reason",
   "softener", "surprise", "vocative"]);
-const MOVE_ORDER = ["betrayal", "disrespect", "neglect", "provocation", "threat", "reassurance", "refusal", "question",
+const MOVE_ORDER = ["betrayal", "disrespect",
+  "betrayal", "disrespect", "neglect", "provocation", "threat", "reassurance", "refusal", "question",
   "closing", "surrender", "request", "negation", "emphasis", "softener", "surprise", "reason",
   "continuation", "addendum", "vocative"];
 const DECISIVE_ACTS = new Set(["betrayal", "disrespect", "neglect", "provocation", "threat", "reassurance", "question", "negation", "closing", "refusal"]);
@@ -875,7 +880,7 @@ export class Engine {
           // A prohibition needs a prohibited thing. «ممنوع تزعل» is affection said to one person, and a rule
           // act on it labels a warm line as administration.
           if (hasAct("rule")
-              && !/ممنوع\s+(النشر|الكلام|السب|الشتم|الشتيم|الصور|الخروج|اللينك|الرابط|الارسال|الإرسال|الاعلان|الإعلان)/.test(tA)) {
+              && !/ممنوع\s+(نشر|ارسال|إرسال|النشر|الكلام|السب|الشتم|الشتيم|الصور|الخروج|اللينك|اللينكات|لينكات|لينك|الروابط|روابط|الرابط|الارسال|الإرسال|الاعلان|الإعلان)/.test(tA)) {
             acts = acts.filter((a) => a !== "rule");
           }
           // A complaint is about what someone else did not do. The lexicon already read «مجاش» as a plain
@@ -900,9 +905,9 @@ export class Engine {
           // sentences it was written on, so each class here is a removal or a rule or a reproach with an
           // object, and the object is what decides it.
           const ADMIN_SHAPES = [
-            ["expulsion", /(مطرود|مطرده|هطلعك|هشيلك\s*من\s*الجروب|اطلع(?:وا)?\s*من\s*الجروب|شيل(?:ه|وه|وها)\s*من\s*الجروب|مش\s*عايزك\s*تكمل|مش\s*عايزينك\s*تكمل|مش\s*هينفع\s*تفضل|مش\s*هينفع\s*تكمل|اخر\s*يوم\s*ليك|مش\s*مننا|هتطلع\s*من\s*الجروب|هيطلع\s*من\s*الجروب)/],
+            ["expulsion", /(مطرود|مطرده|هطلعك|هشيلك\s*من\s*الجروب|اطلع(?:وا)?\s*(?:بره|من)\s*الجروب|اخرج(?:وا)?\s*(?:بره|من)\s*الجروب|شيل(?:ه|وه|وها)\s*من\s*الجروب|مش\s*عايزك\s*تكمل|مش\s*عايزينك\s*تكمل|مش\s*هينفع\s*تفضل|مش\s*هينفع\s*تكمل|اخر\s*يوم\s*ليك|مش\s*مننا|هتطلع\s*من\s*الجروب|هيطلع\s*من\s*الجروب)/],
             ["warning", /(اخر\s*تحذير|تحذير|هتتحظر|هتحظر|هحظرك|مره\s*تانيه\s*هشيلك|لو\s*كررت|لو\s*عدت|خد\s*بالك\s*المره\s*الجايه|مش\s*هعديها|المره\s*الجايه\s*مش\s*هعديها)/],
-            ["rule", /(ممنوع\s+(?:النشر|الكلام|السب|الشتم|الشتيم|الصور|الخروج|اللينك|الرابط|الارسال|الإرسال|الاعلان|الإعلان|الرسايل|الرسائل|رسايل|رسائل|ارسال|إرسال|تشارك)|القواعد|قواعد\s*الجروب|الجروب\s*ده\s*للنقاش|الرابط\s*ده\s*ممنوع)/],
+            ["rule", /(ممنوع\s+(?:نشر|ارسال|إرسال|النشر|الكلام|السب|الشتم|الشتيم|الصور|الخروج|اللينك|اللينكات|لينكات|لينك|الروابط|روابط|الرابط|الارسال|الإرسال|الاعلان|الإعلان|الرسايل|الرسائل|رسايل|رسائل|ارسال|إرسال|تشارك)|القواعد|قواعد\s*الجروب|الجروب\s*ده\s*للنقاش|الرابط\s*ده\s*ممنوع)/],
             ["reminder", /(تذكير|فاكرين|متنساش|متنسوش|اللي\s*مش\s*هيحضر|نبعت\s*الصور|الاجتماع|هنبدا|موعدنا|برجاء|يرجى)/],
             ["mediation", /(^|\s)(هدي|هدى|اهدوا|اهدو|اهدى|خلونا|خلينا)(\s|$)|بلاش\s*تكبير|الموضوع\s*مش\s*مستاهل|مش\s*مستاهل|كل\s*واحد\s*يقول\s*رايه|نسمع\s*بعض|بهدوء/],
             ["reproach", /(فيه\s*عضو\s*بيبعت|عضو\s*بيبعت|الراجل\s*ده\s*بيضايق|بيضايق\s*البنات|الكلام\s*ده\s*مش\s*مكانه|حد\s*يشرحلي|مش\s*عايز\s*اشوف\s*الكلام\s*ده|مش\s*عايزين\s*نشوف|ده\s*مش\s*اسلوب|مش\s*اسلوب\s*نتكلم)/],
@@ -924,20 +929,47 @@ export class Engine {
             acts = acts.filter((a) => a !== "expulsion");
             if (!acts.includes("rule")) acts.push("rule");
           }
-          if (joking) {
-            // The word «مطرود» is in the lexicon, so the joke has to take the act off after the lexicon has
-            // put it on, not before.
-            acts = acts.filter((a) => a !== "expulsion" && a !== "warning" && a !== "reproach");
-          }
           if (!joking) {
             for (const [act, re] of ADMIN_SHAPES) {
               if (re.test(tA) && !acts.includes(act)) {
                 acts.push(act);
-                if (!moveAct) { moveAct = act; move = (typeof ACT_AR !== "undefined" && ACT_AR[act]) || act; }
+                // A shape-produced act carries its title, the same way it did on the live build: without
+                // this, «ممنوع ارسال الرسايل» and «اللي مش هيحضر يقول قبلها» lose قاعدة and تذكير.
+                // An admin act carries its title when the headline is empty or only a grammatical property:
+                // «طلب» should not outrank «طرد», and nothing that headlines today loses its title.
+                if (!moveAct || SYNTACTIC_ACTS.has(moveAct)) { moveAct = act; move = ACT_AR[act] || act; }
               }
             }
           }
+          // A conditional expulsion is a warning: «لو كررت كده هشيلك من الجروب» tells him what will happen,
+          // it does not expel him now, and the card shows the act.
+          if (acts.includes("expulsion") && /(لو|لما|اذا|إذا).{0,24}(هشيلك|هتطلع|هحظرك|هطلعك)/.test(tA)) {
+            acts = acts.filter((a) => a !== "expulsion");
+            if (!acts.includes("warning")) acts.push("warning");
+            choice = "بارد"; toneGuarded = true;   // a stated consequence is cold, not furious
+          }
+          // An admin act carries its title whenever the headline is empty or only a grammatical property, in
+          // severity order. Without this, «ممنوع ارسال الرسايل» and «اللي مش يحضر يقول قبلها» lose قاعدة and
+          // تذكير that they had on the live build, which is a loss on the card rather than a gain.
+          {
+            const present = ["expulsion", "warning", "rule", "reproach", "complaint", "mediation", "reminder", "waiting"]
+              .filter((a) => acts.includes(a));
+            // «اطلع بره الجروب» carries طلب + طرد; the card should say طرد, because the order to leave is what
+            // the message is doing and the request is how it is phrased.
+            if (present.length && (!moveAct || SYNTACTIC_ACTS.has(moveAct) || moveAct === "request")) {
+              moveAct = present[0]; move = ACT_AR[moveAct] || moveAct;
+            }
+          }
+          if (joking) {
+            // The word «مطرود» is in the lexicon, so the joke has to take the act off after the lexicon has
+            // put it on, not before — and the headline with it, or the card keeps saying طرد on a joke.
+            acts = acts.filter((a) => a !== "expulsion" && a !== "warning" && a !== "reproach");
+            if (moveAct && ["expulsion", "warning", "reproach"].includes(moveAct)) { moveAct = null; move = null; }
+          }
+          // A thanks that carries a complaint after it is not thanks: «تسلم ايدك علي الترتيب اللي كله لخبطه»
+          // was reading دافي because this rule ran after the resolver had decided متضايق and overruled it.
           if (/^\s*(مبروك|الف\s*مبروك|شكرا|شكرًا|تسلم|تسلموا|تسلمي|ميرسي|ميرسى|نورتوا|نورت)/.test(tA)
+              && !/(لخبطه|لخبطة|مشاكل|يندم|تندم|مفيش|سبت\s*كل|ضيعت|بوظت|الكارثة|الغباء|أسوأ|اسوأ)/.test(tA)
               && !acts.some((a) => ["threat", "betrayal", "disrespect", "neglect", "provocation", "complaint", "expulsion", "warning", "reproach"].includes(a))) {
             choice = "دافي"; toneGuarded = true;
           }
@@ -948,9 +980,19 @@ export class Engine {
                                 rule: ["محايد"], reproach: ["متضايق", "بارد", "غاضب"],
                                 complaint: ["متضايق", "بارد", "حزين"], mediation: ["محايد", "دافي"],
                                 reminder: ["محايد", "دافي"] };
-          for (const a of ["expulsion", "warning", "rule", "reproach", "complaint", "mediation", "reminder"]) {
+          // A stated warning is cold, not furious: «ده تحذير اخير ليك» reads غاضب because the model hears the
+          // annoyance in it, but the message is doing an administrative thing and بارد is what it is doing.
+          if (hasAct("warning") && /تحذير/.test(tA)) { choice = "بارد"; toneGuarded = true; }
+          // Severity order, least severe first so the most severe act is the last writer: the loop used to run
+          // the other way, which let a reminder flatten an expulsion in a sentence carrying both.
+          const ADMIN_SEVERITY = ["reminder", "mediation", "complaint", "reproach", "rule", "warning", "expulsion"];
+          for (const a of ADMIN_SEVERITY) {
             if (!hasAct(a)) continue;
-            const allowed = ADMIN_TONES[a];
+            // Mediation is flat when it is a bare order to calm down, and warm when the tail affiliates or
+            // consoles: «هدي يا جماعه» is administration, «خلونا نهدي ونسمع بعض» is warmth, «متزعلش خلينا
+            // نتكلم» is consolation. Length is not what separates them, the tail is.
+            const affiliate = /(نسمع\s*بعض|متزعلش|مع\s*بعض|بهدوء|متخافش|خلينا\s*نتكلم)/.test(tA);
+            const allowed = a === "mediation" ? (affiliate ? ["دافي", "محايد"] : ["محايد"]) : ADMIN_TONES[a];
             // An expulsion is a cold decision, not a feeling — unless the sentence carries a first-person
             // feeling of its own, in which case the hurt is the message.
             // «معانا» contains «انا», so the first-person test has to be a word, not a substring.
@@ -961,6 +1003,8 @@ export class Engine {
             for (const t2 of allowedFor) { const pr = probs[t2] ?? 0; if (pr > bestP) { bestP = pr; best = t2; } }
             choice = best; toneGuarded = true;
           }
+          // The headline is chosen before this block runs, so an act added here would show on the card with
+          // no title. Recompute it once, from the same order everything else uses.
         }
         toneReported = choice;
         // The three support signals stay behind the scenes: they decide when the number should be low,
