@@ -6150,16 +6150,16 @@ function verdictBlock(text) {
   const clauses = [];
   if (provocationButWarm) clauses.push('والفعل اللي في الجملة تهديد، فخد النبرة دي كاحتمال');
   if (disagree && !provocationButWarm) clauses.push('والطبقتين شايفينها غير بعض، فخدها كاحتمال');
-  const plain = clauses.length ? `${reason} — ${clauses.join('، ')}` : reason;
+  const plain = (clauses.length && !withheld) ? `${reason} — ${clauses.join('، ')}` : reason;
 
   return `<div class="card" style="background:var(--card2);border:1px solid var(--line)">
     <h2 style="font-size:15px;margin-bottom:8px">قراءة المحرك</h2>
     <div class="row" style="gap:8px;margin-bottom:8px">
       ${isQ === null ? '' : `<span class="tag" style="font-size:14px;padding:6px 12px">${isQ ? 'سؤال' : 'كلام عادي'}</span>`}
       <span class="tag" style="font-size:14px;padding:6px 12px">${esc(shownLabel)}</span>
-      ${clarityP === null ? '' : `<span class="tag" style="font-size:14px;padding:6px 12px">وضوح القراءة ${rawShare !== null && rawShare >= 0.40 && rawShare < 0.90 ? 'حوالي ' : ''}${Math.round(clarityP * 100)}٪</span>`}
+      ${(clarityP === null || withheld) ? '' : `<span class="tag" style="font-size:14px;padding:6px 12px">وضوح القراءة ${rawShare !== null && rawShare >= 0.40 && rawShare < 0.90 ? 'حوالي ' : ''}${Math.round(clarityP * 100)}٪</span>`}
     </div>
-    <p style="margin:0;font-size:15px">${plain}${unclear ? ' — والقراءة مش واضحة، فمش بنسمي مود.' : ''}</p>
+    <p style="margin:0;font-size:15px">${plain}${(unclear && !withheld) ? ' — والقراءة مش واضحة، فمش بنسمي مود.' : ''}</p>
     <details style="margin-top:10px"><summary class="note" style="cursor:pointer">تفاصيل</summary>
       <div class="note" style="margin-top:8px">
         ${disagree ? `الطبقة التانية شايفاها «${esc(ct.label === chosen.label ? sw.label : ct.label)}» — عشان كده القراءة دي احتمال.<br>` : ''}
