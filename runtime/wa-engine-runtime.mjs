@@ -601,16 +601,53 @@ export class Engine {
         if (lr) { lab2 = lr.label; probs2 = lr.probs; p2 = lr.probs[lab2] || 0; }
         else { [lab2, p2, probs2] = this.nbMulti(this.m.supervised.models.tone_subword, subwordTokens(toks2)); }
         toneProbs = probs2; toneRaw = Math.round(p2 * 1e4) / 1e4;
+        let toneWish = false;
         // A negated harm verb is not a threat: «مش هقتلك» said out loud is a promise. The act layer sees
         // the verb and fires; the negation in front of it is what the layer does not read.
         // «هكسر الدنيا» and «هضربها نومة» are idioms, not threats: the harm verb with a non-person
         // object is the language being playful about something else.
-        if (/ه(كسر|ضرب|حرق|طعن)(ها|ه|وها)?\s*(الدنيا|نومة|رقم)/.test(text || "")) {
+        // The object test: a harm verb is a threat when the object is a person, and a figure of speech
+        // when it is not. «هكسر الشوكولاته»، «هضرب مثال بسيط» و«هقتل الوقت» were all reading تهديد — غاضب
+        // because the class knew the verb and not what the verb was pointed at. The second person is the
+        // object that matters for a threat to him, so an attached ك, or a named person, is what keeps it.
+        // «هضربها نومه» was also a hole for a different reason: the stand-down listed one spelling of the
+        // object, so the other spelling read تهديد on the live build. Both spellings now stand down.
+        const HARM = "قتل|كسر|موت|خنق|ضرب|رتك|حرق|طعن|ذبح|فشخ|بهدل";
+        const HARM_TO_LISTENER_RE = new RegExp("ه(?:" + HARM + ")ك");
+        const PERSON_OBJ_RE = /(امك|ابوك|اهلك|نفسك|اخوك|اختك|امه|ابوه|امها|ابوها|ولادك|عيالك)/;
+        // The object is a person when it is attached to the verb («هضربك»), when the object noun carries
+        // his possessive («هكسر عضمك»), or when the object is a named person. Nothing else. Without the
+        // possessive check the rule killed a real threat while fixing «هكسر الشوكولاته», which is the
+        // failure mode of every blocklist: it knows the examples and not the shape.
+        const _words = (text || "").split(/\s+/);
+        const _hi = _words.findIndex((w) => new RegExp("ه(?:" + HARM + ")").test(w));
+        let _person = HARM_TO_LISTENER_RE.test(text || "") || PERSON_OBJ_RE.test(text || "");
+        if (_hi >= 0) {
+          if (/ك$/.test(_words[_hi])) _person = true;
+          const _next = _words[_hi + 1];
+          if (_next && /ك$/.test(_next)) _person = true;
+        }
+        let harmStoodDown = false;
+        if (new RegExp("ه(?:" + HARM + ")").test(text || "") && !_person) {
+          acts = acts.filter((a) => a !== "threat");
+          harmStoodDown = true;
+        }
+        if (new RegExp("ه(?:" + HARM + ")(?:ها|ه|وها)?\\s*(الدنيا|نوم[هة]|رقم)").test(text || "")) {
           acts = acts.filter((a) => a !== "threat");
         }
-        if (/(مش|ما|مب)\s*ه(قتل|كسر|موت|خنق|ضرب|رتك|حرق|طعن)/.test(text || "")
+        if (new RegExp("(?:مش|ما|مب)\\s*ه(?:" + HARM + ")").test(text || "")
             && !/(هسيبك|هوريك|هعلمك|هفضحك|هدمر)/.test(text || "")) {
           acts = acts.filter((a) => a !== "threat");
+        }
+        // A death wish is aimed at him rather than acted by the speaker, so the verb class cannot catch it
+        // and it was reading طلب — دافي at 38%: warmth on a wish that he die is the reading he would
+        // notice first. The act is left alone; the mood is not warm.
+        const DEATH_WISH_RE = /(?:ياريت|يا\s*ريت|اتمنى|اتمنّى)\s*(?:انك\s*)?(?:تموت|تموتي|تموتوا|يموت)/;
+        if (DEATH_WISH_RE.test(text || "")) { toneWish = true; }
+        // «ما» is not always a negation: in «لحد ما تيجي» it is a relative particle, and it was putting a
+        // negation flag on a sentence that has none — a four-word sentence carrying two wrong readings.
+        if (/(لحد|بعد|قبل|كل|وقت)\s*ما/.test(text || "")) {
+          acts = acts.filter((a) => a !== "negation");
         }
         const greeting = isGreeting(clean(text));
         const hostile = acts.some((a) => a === "threat" || a === "refusal" || a === "negation");
@@ -643,8 +680,8 @@ export class Engine {
         // A threat that names physical harm is anger, not annoyance: «هقتلك» read متضايق once the base
         // layer became discriminative. The softer threats keep the labelled set, which is why this keys on
         // the verb of harm rather than on the act alone.
-        if (decisive === "threat" && /(هقتل|هموت|هرتك|هكسر|هضرب|هخنق|هحرق|هطعن)/.test(text || "")
-            && !/(مش|ما|مب)\s*(هقتل|هموت|هرتك|هكسر|هضرب|هخنق|هحرق|هطعن)/.test(text || "")) {
+        if (decisive === "threat" && /(هقتل|هموت|هرتك|هكسر|هضرب|هخنق|هحرق|هطعن|هذبح|هفشخ|هبهدل)/.test(text || "")
+            && !/(مش|ما|مب)\s*(هقتل|هموت|هرتك|هكسر|هضرب|هخنق|هحرق|هطعن|هذبح|هفشخ|هبهدل)/.test(text || "")) {
           choice = "غاضب"; toneGuarded = choice !== lab2;
         }
         // مرح has to be evidenced. Measured on the short bench: 73 rows read مرح with no laughter marker
@@ -653,7 +690,11 @@ export class Engine {
         // (a corpus sentence), recorded as a trade rather than a straight improvement.
         if (choice === "مرح" && !HUMOUR_MARK_RE.test(text || "")) {
           // The next non-warm candidate: a refused joke must not become warmth either.
-          const ranked = Object.entries(probs2 || {}).filter(([k]) => k !== "مرح" && k !== "دافي")
+          // A refused joke must not become anger either: with no hostile act in the sentence, غاضب is not
+          // a candidate, or a kidnapping joke reads as rage because it was the largest of four tiny
+          // numbers. Measured on «هخطفك واروح بيك البلد»: مرح 0.88 refused, then غاضب 0.02 chosen.
+          const ranked = Object.entries(probs2 || {})
+            .filter(([k]) => k !== "مرح" && k !== "دافي" && !(k === "غاضب" && !hostile))
             .sort((a, b) => b[1] - a[1]);
           choice = ranked.length ? ranked[0][0] : "محايد";
           toneGuarded = true; humourRefused = true;
@@ -670,12 +711,30 @@ export class Engine {
         // defect this rule exists for, and a mood change is not a correctness fix. Measured against the
         // live page: forcing gave 17 of 20 on the regression set, warmth-only gives 20 of 20, threats
         // identical.
+        // Never warm, and only that. The 33 labelled family sentences (labels/withdrawal_batch_001) say the
+        // 23 where a withdrawal is actually being made read بارد 10 / متضايق 8 / حزين 3 / غاضب 2 — not one
+        // warm row — while the 4 partial ones include a warm row where the boundary is a kindness. So warmth
+        // is the claim with evidence and a mood is not: forcing the annoyed tone moved three of his own
+        // sentences and measured 17 of 20 against the live page, while removing warmth measures 20 of 20.
+        // Keying this on the ACT was tried and cannot work yet: the acts layer reads most of those sentences
+        // as negation or emphasis and gives no refusal or request on 20 of the 23, so an act-keyed rule
+        // would let the warm readings straight through. The act coverage is the next job, not this rule.
         if (WITHDRAWAL_FAMILY_RE.test(text || "") && (choice === "دافي" || choice === "مرح") && !(decisive && TONE_GUARD[decisive])) {
           const cold = Object.entries(probs2 || {})
             .filter(([k]) => ["متضايق", "بارد", "حزين", "محايد"].includes(k))
             .sort((a, b) => b[1] - a[1]);
           choice = cold.length ? cold[0][0] : "متضايق";
           toneGuarded = true; boundaryGuarded = true;
+        }
+        if (toneWish) { choice = "غاضب"; toneGuarded = true; }
+        // If the object test says this is not a threat, the anger is not supported either: a figure of
+        // speech about chocolate should not read غاضب just because the verb was violent. The act stood
+        // down for a reason, and the mood has to follow the act or the panel contradicts itself.
+        if (harmStoodDown && choice === "غاضب" && !acts.some((a) => a === "threat" || a === "disrespect" || a === "betrayal")) {
+          const calmer = Object.entries(probs2 || {}).filter(([k]) => k === "محايد" || k === "متضايق" || k === "مرح")
+            .sort((a, b) => b[1] - a[1]);
+          choice = calmer.length ? calmer[0][0] : "محايد";
+          toneGuarded = true;
         }
         if (greeting && !hostile) { choice = "دافي"; toneGuarded = true; }
         // Laughter forces the reading. Measured on the shipped build: the layer produced مرح on 2 of the
