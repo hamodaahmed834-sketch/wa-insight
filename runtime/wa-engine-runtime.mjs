@@ -363,6 +363,8 @@ export class Engine {
     if (models.tone) { const [l, p, probs, top] = this.nbMulti(models.tone, toks); out.tone = { label: l, p: Math.round(p * 1e4) / 1e4, probs, top_words: top }; }
     if (models.topic) { const [l, p, probs, top] = this.nbMulti(models.topic, toks); out.topic = { label: l, p: Math.round(p * 1e4) / 1e4, probs, top_words: top }; }
     if (models.probe_tone) { const [l, p, probs, top] = this.nbMulti(models.probe_tone, toks); out.probe_tone = { label: l, p: Math.round(p * 1e4) / 1e4, probs, top_words: top, note: "learned from generated probe sentences, for words his chats never use" }; }
+    if (models.tone_generated) { const [l, p, probs, top] = this.nbMulti(models.tone_generated, toks); out.generated_tone = { label: l, p: Math.round(p * 1e4) / 1e4, probs, top_words: top, note: "trained on generated sentences; use only for fine categories the corpus layers cannot score" }; }
+    if (models.probe_tone_fine) { const [l, p, probs, top] = this.nbMulti(models.probe_tone_fine, toks); out.probe_tone_fine = { label: l, p: Math.round(p * 1e4) / 1e4, probs, top_words: top, note: "same layer, the labeller's eight fine tones" }; }
     const flags = {};
     for (const f of ["complaint", "question", "purchase_signal", "problem"]) {
       if (models[f]) { const [, , probs] = this.nbMulti(models[f], toks); flags[f] = Math.round((probs.y || 0) * 1e4) / 1e4; }

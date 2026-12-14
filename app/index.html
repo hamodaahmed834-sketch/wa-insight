@@ -1263,6 +1263,14 @@ function engineBlock(text) {
   const ct = ml.tone, pt = ml.probe_tone;
   const layer = ct && pt && ct.p < 0.4 && pt.p >= 0.45 ? 'probe' : 'corpus';
   const chosen = layer === 'probe' ? pt : ct;
+  const gt = ml.generated_tone;
+  const genSorted = gt ? Object.entries(gt.probs || {}).sort((a, b) => b[1] - a[1]) : null;
+  const genClear = genSorted && genSorted.length > 1 ? genSorted[0][1] - genSorted[1][1] : 0;
+  const genLine = gt && gt.p >= 0.45 && genClear >= 0.1
+    ? `<div class="row" style="margin-top:6px"><span class="tag">${esc(gt.label)} ${(gt.p * 100).toFixed(0)}٪</span>
+        <span class="note">الطبقة اللي ردت للتصنيف الدقيق: موديل الجمل المولّدة</span></div>
+       <div class="note">كلماتها: ${(gt.top_words || []).slice(0, 4).map((w) => esc(w.word)).join('، ') || '—'}</div>`
+    : `<div class="note" style="margin-top:6px">التصنيف الدقيق: موديل الجمل المولّدة مش واثق كفاية، فبنعرض النبرة العامة بس.</div>`;
   const toneLine = chosen
     ? `<div class="row"><span class="tag">${esc(chosen.label)} ${(chosen.p * 100).toFixed(0)}٪</span>
         <span class="note">الطبقة اللي ردت: ${layer === 'probe' ? 'موديل الجمل الجديدة' : 'موديل محادثاتك'}</span></div>
@@ -1276,6 +1284,7 @@ function engineBlock(text) {
     <h3 style="margin-top:12px;font-size:13px">قوائم الكلمات اللي اشتغلت</h3>${flags}
     <h3 style="margin-top:12px;font-size:13px">النبرة من الموديل</h3>
     ${toneLine}
+    ${genLine}
     <details class="note"><summary>؟</summary>احتمال إيجابي ${tone.p_positive ?? '—'} — وده أضعف مخرج في الموديل: النبرة المتعلَّمة بتقرب من الصدفة، فالمحرك بيعتمد على قوائم الكلمات الأول. الرقم ده معروض للأمانة مش للحسم.</details>
   </div>`;
 }

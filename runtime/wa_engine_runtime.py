@@ -518,6 +518,17 @@ class Engine:
             lab, pr, probs, contrib = self.nb_multi(models["probe_tone"], toks)
             out["probe_tone"] = {"label": lab, "p": rnd(pr, 4), "probs": probs, "top_words": contrib,
                                  "note": "learned from generated probe sentences, for words his chats never use"}
+        if models.get("tone_generated"):
+            lab, pr, probs, contrib = self.nb_multi(models["tone_generated"], toks)
+            out["generated_tone"] = {"label": lab, "p": rnd(pr, 4), "probs": probs, "top_words": contrib,
+                                     "note": "trained on generated sentences, not on his chats: it reads its own "
+                                             "register well and real chat worse (corpus macro-F1 -0.107 when blended), "
+                                             "so use it only for fine categories the corpus layers cannot score"}
+        if models.get("probe_tone_fine"):
+            lab, pr, probs, contrib = self.nb_multi(models["probe_tone_fine"], toks)
+            out["probe_tone_fine"] = {"label": lab, "p": rnd(pr, 4), "probs": probs, "top_words": contrib,
+                                      "note": "same layer, the labeller's eight fine tones; score fine-grained "
+                                              "categories here, not on the three-way polarity"}
         flags = {}
         for flag in ("complaint", "question", "purchase_signal", "problem"):
             if models.get(flag):
