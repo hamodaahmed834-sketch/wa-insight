@@ -1274,6 +1274,8 @@ async function trainOnMatrix() {
 
 // ---- the trained model and the semantic layer, both loaded once
 let ENGINE = null;
+let QMODEL = null;
+let questionProb = null;
 let SEM = null;
 let SEM_STATE = 'لسه';
 (async () => {
@@ -1281,6 +1283,11 @@ let SEM_STATE = 'لسه';
     const mod = await import('./runtime/wa-engine-runtime.mjs');
     ENGINE = await mod.Engine.fromFile('./models/wa-engine-model.json');
   } catch (e) { ENGINE = null; }
+  try {
+    const qr = await import('./runtime/question_runtime.mjs');
+    const r = await fetch('./models/question_model.json');
+    if (r.ok) { QMODEL = await r.json(); questionProb = (t) => qr.questionProbability(QMODEL, t); }
+  } catch (e) { QMODEL = null; }
   try {
     const r = await fetch('./data/semantic.json');
     if (r.ok) { SEM = loadSemantic(await r.json()); SEM_STATE = 'جاهزة'; }
@@ -1371,7 +1378,8 @@ function verdictBlock(text) {
   const ct = ml.tone, sw = ml.tone_subword, gt = ml.generated_tone, qm = ml.question;
   const genOk = gt && gt.asserts !== false && (gt.label === 'حزين' || gt.label === 'قلق' || gt.label === 'بارد');
   const chosen = genOk ? gt : (sw || ct);
-  const isQ = qm ? !!qm.is_question : false;
+  const learnedP = questionProb ? questionProb(text) : null;
+  const isQ = learnedP !== null ? learnedP >= (QMODEL.threshold || 0.95) : (qm ? !!qm.is_question : false);
   const gloss = {
     'دافي': 'كلام دافي وحنين', 'مرح': 'هزار وضحك', 'متضايق': 'ضيق وملل', 'غاضب': 'غضب',
     'حزين': 'حزن', 'قلق': 'قلق وتوتر', 'بارد': 'برود', 'محايد': 'كلام عادي',
@@ -1393,6 +1401,7 @@ function verdictBlock(text) {
     </div>
     <p style="margin:0;font-size:15px">${plain}${weak ? ' — والقراءة دي ضعيفة، المحرك مش ماسك سبب واضح.' : ''}</p>
     ${disagree ? `<p class="note" style="margin:6px 0 0">فيه خلاف بين طبقتين في المحرك: واحدة شايفاها «${esc(ct.label)}» والتانية «${esc(sw.label)}»، فخد القراءة دي كاحتمال.</p>` : ''}
+    <p class="note" style="margin:6px 0 0">كاشف الأسئلة بيمسك أغلب أسئلتك، وممكن يحسب سؤال بلاغي سؤال. وبيفوته «انتي فينك من امبارح». الوسم ده مش حكم على الجملة.</p>
     <details style="margin-top:10px"><summary class="note" style="cursor:pointer">تفاصيل</summary>
       <div class="note" style="margin-top:8px">
         الطبقة اللي ردت: ${genOk ? 'موديل الجمل المولّدة' : 'موديل الكلمات الجزئية'}<br>
