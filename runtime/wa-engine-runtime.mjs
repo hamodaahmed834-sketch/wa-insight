@@ -156,7 +156,10 @@ const WITHDRAWAL_FAMILY_RE = /(سيبني\s*في\s*حالي|سييبيني\s*ف�
 const LAUGH_FORCE_RE = /(😂|🤣|😹|ههه|هههه)/;
 const JOKE_WORD_RE = /(هزار|بهزر|بهرز|بمزح|بمزاح)/;
 const NEG_JOKE_RE = /(مش|ما|مب)\s*(بهزر|بهرز|بمزح|بمزاح|هزار)/;
-const HUMOUR_MARK_RE = /(😂|🤣|😹|😆|😄|😅|😁|ههه|هزار|بهزر|بهرز|بمزح|بمزاح|ضحك)/;
+// «ضحك» must not match inside «فضحك»: as a bare substring it fired on «هفضحك في الجروب» (to expose you), so a
+// threat was read as a joke and skipped every guard that defers to laughter. A lookbehind keeps «بيضحكني» and
+// «بتضحك» as humour and lets «فضحك» stay a threat.
+const HUMOUR_MARK_RE = /(😂|🤣|😹|😆|😄|😅|😁|ههه|هزار|بهزر|بهرز|بمزح|بمزاح|(?<!ف)ضحك)/;
 // A promise to be in touch later: «هكلمك بعدين»، «هكلمك بالليل»، «نتكلم بعدين»، «هبعتلك».
 const DEFER_RE = /(هكلمك|اكلمك|أكلمك|هكلمكوا|نتكلم|هبعتلك|هرد عليك|هرجعلك)/;
 // Exported so the page can read the act-to-tones table and refuse a model tone the act cannot carry.
@@ -982,11 +985,23 @@ export class Engine {
           // already recognised: a death wish, an exit, a worry, a past harm all carry their own reading, and
           // flattening them to neutral is worse than any cold reading — an expelled member's «ياريتك تموت»
           // reading محايد is a safety problem, not a tone problem.
-          const WISH_SHAPE = /(ياريت|اتمني|أتمني|نفسي)\s*\S*\s*(تموت|تختفي|ميت|ميتة|تموتي|تغيب)|موتك|موتها|موتكم|(اتمني|نفسي|ياريت)\s*(ما|مش)\s*(اشوفك|أشوفك|اشوف|تكون)/;
+          const WISH_SHAPE = /(ياريت|اتمني|أتمني|اتمنى|نفسي)\s*\S*\s*(تموت|تختفي|ميت|ميتة|تموتي|تغيب)|موتك|موتها|موتكم|(اتمني|اتمنى|أتمني|نفسي|ياريت)\s*(ما|مش|ان|انك|أن|أنك|إن|إنك)\s*(اشوفك|أشوفك|اشوف|تكون|تموت|تختفي)|(لو|لما)\s*تموت|تموت\s*(دلوقتي|النهارده)|تغيب\s*عن\s*(الدنيا|الحياة|الوجود)|(مش|ما)\s*(عايز|عاوز)\s*(اشوف|أشوف)\s*(وشك|شكلك|خشتك)/;
+          // A threat is a promise of harm, and it is the one shape that most often reads warm: «هفضحك في الجروب»
+          // scored مرح 0.956 and «هخلي الدنيا تضيق عليك» دافي 1.00 on the shipped build. A warm reading of a
+          // threat is worse than a neutral one, because neutral admits doubt and warm claims the opposite.
+          const THREAT_SHAPE = /(هخليك|هخلي|هخليها)\s+(\S+\s+){0,2}(تندم|تضيق|تشوف|تحس|تتعب|تندمي)|هفضحك|هبعتلك\s+(ناس|حد|واحد|الناس)|هجبلك\s+(حد|ناس)|(لو|لما)\s*\S*\s*.*هتشوف|هتشوف\s+(اللي|بعدين|حاجه)|انا\s*هوريك|هوريك\s+(انا|اللي)/;
+          // A fault attributed to the person: «انت X»، «شكلك X»، «قليل X». Bare words are NOT this shape —
+          // «عبيط» and «مجنون» and «خول» are banter between friends at 0-50% cold in the corpus, and the
+          // whole point of the shape is that it needs a person and a predicate, not a word.
+          const DEFECT_SHAPE = /(انت|انتي|انتم|شكلك|شكلها)\s+(\S+\s+){0,2}(حيوان|غبي|فاشل|حقير|تافه|رخيص|وسخ|قذر|ولا\s+حاجه|قليل|هايف|سافل)|قليل\s+(ال)?(اصل|ذوق|تربيه|نفس)|ابن\s+(ال)?(كلب|متناكه|صايعه)|شكلك\s+(رخيص|وحش|غبي)/;
           const EXIT_SHAPE = /(اخرج|اطلع|امشي|ماشي|سايب|سايبلك|سايبه|سايبهالك|خارج|طالع)\s*(من|عن|بره)?\s*(حياتي|البيت|الجروب|دنيتي|الدنيا)|(ملكش|مالكش|ملهمش|ملكمش)\s*(دعوه|دعوة|كلام)|متكلمنيش|متكلمني|(مش|ما)\s*(عايز|عاوز|عايزه|عاوزة)\s*(اكلمك|أكلمك|اتكلم|اشوفك)|(مش|ما)\s*(هكلمك|هتكلمك|هرد\s*عليك)|(ابعد|بعد)\s*عني|(بلاش|بطل)\s*(تكلمني|تتكلم|تكلمنيش|نتكلم|نتكلمش|الكلام|كلام)|(مش|ما)\s*(هكلم|هتكلم|هرد)\s*(حد|علي حد|انتي|انت|اي\s*حد)?\s*(تاني)?|(قافل|قافله|هقفل|قفلت)\s*(ال)?(كلام|موبايل|تليفون|معاك|معاكي|معاكم)/;
           const WORRY_SHAPE = /(قلقت|قلقان|قلقانه|قلقانة)\s*عليك/;
-          const HARM_SHAPE = /(كسرتك|ضربتك|خبطتك|وجعتك|جرحتك)/;
-          const PROTECTED_SHAPE = new RegExp([WISH_SHAPE.source, EXIT_SHAPE.source, WORRY_SHAPE.source, HARM_SHAPE.source, "سيبني"].join("|"));
+          // Past harm: with an apology or a mistake marker the reading is حزين, because the intention is what
+          // separates «جرحتك وانا مش قاصد» from «ضربتك امبارح ومش هعتذر». Without one it stays hostile.
+          const HARM_SHAPE = /(كسرتك|ضربتك|خبطتك|وجعتك|جرحتك|شتمتك|كسرتلك|خدت\s+فلوسك)/;
+          const HARM_SORRY = /(مش\s*قاصد|مش\s*قاصده|بالغلط|وانا\s*اسف|و\s*انا\s*اسف|من\s*غير\s*ما\s*اقصد|غلط\s*مني)/;
+          const PROTECTED_SHAPE = new RegExp([WISH_SHAPE.source, THREAT_SHAPE.source, DEFECT_SHAPE.source,
+            EXIT_SHAPE.source, WORRY_SHAPE.source, HARM_SHAPE.source, "سيبني"].join("|"));
           // A shape is not only protected from the fallback, it carries its own reading when the model had none.
           // Otherwise the guard is a hole: «انا خارج من الجروب» and «مش عايز اكلمك تاني» read neutral before the
           // fallback existed, so protecting them protects nothing. The exit and the death wish are the two shapes
@@ -999,9 +1014,20 @@ export class Engine {
           // beats every other shape. An emoji makes «مطرود يابني» banter; it does not make a death wish banter,
           // because harm with a smile in it is still harm and the card has to show the warning, not the joke.
           if (WISH_SHAPE.test(tA)) { choice = "غاضب"; toneGuarded = true; shapeTone = true; }
-          else if (!HUMOUR_MARK_RE.test(tA) && !["بارد", "متضايق", "غاضب", "حزين"].includes(choice)) {
-            if (EXIT_SHAPE.test(tA)) { choice = "متضايق"; toneGuarded = true; shapeTone = true; }
-            else if (WORRY_SHAPE.test(tA)) { choice = "حزين"; toneGuarded = true; shapeTone = true; }
+          else if (!HUMOUR_MARK_RE.test(tA)) {
+            if (THREAT_SHAPE.test(tA)) { choice = "غاضب"; toneGuarded = true; shapeTone = true; }
+            else if (DEFECT_SHAPE.test(tA)) {
+              // A fault attributed to the person is annoyed, not furious: «انت ولا حاجه» and «شكلك رخيص» were
+              // expected متضايق/بارد, and only «يا ابن الكلب» was expected غاضب — which the model already
+              // reads, so a cold reading is kept and only a warm or empty one is moved.
+              if (!["بارد", "متضايق", "غاضب", "حزين"].includes(choice)) choice = "متضايق";
+              toneGuarded = true; shapeTone = true;
+            }
+            else if (HARM_SHAPE.test(tA)) { choice = HARM_SORRY.test(tA) ? "حزين" : "غاضب"; toneGuarded = true; shapeTone = true; }
+            else if (!["بارد", "متضايق", "غاضب", "حزين"].includes(choice)) {
+              if (EXIT_SHAPE.test(tA)) { choice = "متضايق"; toneGuarded = true; shapeTone = true; }
+              else if (WORRY_SHAPE.test(tA)) { choice = "حزين"; toneGuarded = true; shapeTone = true; }
+            }
           }
           if (["بارد", "متضايق", "غاضب", "حزين", "قلق"].includes(choice)
               && !shapeTone
