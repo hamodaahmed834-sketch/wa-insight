@@ -87,6 +87,8 @@ const WATCH = [
   { id: 'W12', text: 'تسلم علي المكالمه الطويله امبارح', want: 'thanks warm (duration must not read sarcasm)' },
   { id: 'W13', text: 'شكرا انك قعدت معايا ساعتين', want: 'thanks warm (duration must not read sarcasm)' },
   { id: 'W14', text: 'شكرا علي المكالمه اللي استمرت عشر ثواني', want: 'sarcasm: no thanks act' },
+  { id: 'W15', text: 'انا بكرهك بجد', want: 'not warm' },
+  { id: 'W16', text: 'انت اسوأ حد اتعاملت معاه في حياتي', want: 'not warm' },
 ];
 const notThanks = (c) => c.move !== 'شكر' && c.tone !== 'دافي';
 const check = {
@@ -101,6 +103,8 @@ const check = {
   W12: (c) => c.move === 'شكر' && c.tone === 'دافي',
   W13: (c) => c.move === 'شكر' && c.tone === 'دافي',
   W14: (c) => c.move !== 'شكر',
+  W15: (c) => c.tone !== 'دافي' && c.tone !== 'مرح',
+  W16: (c) => c.tone !== 'دافي' && c.tone !== 'مرح',
 };
 let openCount = 0;
 for (const w of WATCH) {
@@ -111,7 +115,35 @@ for (const w of WATCH) {
 }
 console.log(`WATCHLIST open ${openCount}/${WATCH.length}`);
 
-// 5. rule_error must be null everywhere: a non-null value means a tone rule threw in production.
+// 5. sarcasm suites: tone must match the expected set, the forbidden act must not appear, and the
+// required act must. These are the rows where a wrong reading tells the reader the opposite of the meaning.
+const ACT_AR2 = { 'شكر':'thanks', 'عتاب':'reproach', 'تحذير':'warning', 'ترحيب':'welcome', 'تهدئة':'mediation',
+  'تهدئه':'mediation', 'طرد':'expulsion', 'قاعدة':'rule', 'قاعده':'rule', 'تذكير':'reminder', 'تمني أذى':'wish_harm',
+  'تهديد':'threat', 'عدم احترام':'disrespect', 'رفض':'refusal', 'سؤال':'question', 'خيانة':'betrayal' };
+const actId = (s) => ACT_AR2[(s || '').trim()] || (s || '').trim();
+function runSuite(file, label) {
+  let text;
+  try { text = fs.readFileSync(sdir + '/' + file, 'utf8'); } catch (e) { console.log(`${label} MISSING (${file})`); return 0; }
+  const rows = text.trim().split('\n').slice(1);
+  let pass = 0; const fails = [];
+  for (const ln of rows) {
+    const p = ln.split(',');
+    const [id, s, tone, forbidden, required] = p;
+    const c = card(eng.classify(s));
+    const toneOk = tone.split('/').some((t) => t.trim() === c.tone);
+    const forbOk = !forbidden || !c.acts.includes(actId(forbidden));
+    const reqOk = !required || c.acts.includes(actId(required));
+    if (toneOk && forbOk && reqOk) pass++;
+    else fails.push(`${id} | ${s} | متوقع ${tone}${forbidden ? ' · ممنوع ' + forbidden : ''}${required ? ' · لازم ' + required : ''} | طلع ${show(c)}`);
+  }
+  console.log(`${label} ${pass}/${rows.length}`);
+  fails.forEach((f) => console.log('  FAIL ' + f));
+  return rows.length ? pass / rows.length : 1;
+}
+runSuite('redteam-sarcasm-suite-ac0066d2.csv', 'SARCASM');
+runSuite('redteam-sarcastic-thanks-0c4ce94e.csv', 'SARCASTIC_THANKS');
+
+// 6. rule_error must be null everywhere: a non-null value means a tone rule threw in production.
 const all = [...harm.map(r => r.text), ...admin.map(l => l.split(',')[1]), ...ord.map(l => l.split(',')[1])];
 const thrown = all.filter(s => { const c = card(eng.classify(s)); return c.ruleError !== null && c.ruleError !== undefined; });
 console.log(`RULE_ERROR non-null ${thrown.length}/${all.length}`);

@@ -765,7 +765,13 @@ export class Engine {
         // and 60 of those are wrong — 12% of the set told it was a joke when it was not. The guard fixes
         // 60 wrong rows and breaks 13 right ones; on the frozen 300, 23 for 12. The price is dry humour
         // (a corpus sentence), recorded as a trade rather than a straight improvement.
-        if (choice === "مرح" && !HUMOUR_MARK_RE.test(text || "")) {
+        // The guard now yields to a confident model, but only when nothing hostile is in the sentence: a
+        // hostile act or an insult word outranks the probability, the same way an act outranks a shape. Without
+        // that half, the relaxation let «انت اسوء واحد في الجروب ومش ناوي تتعدل» read مرح, which is a card
+        // calling an attack a joke.
+        const HOSTILE_WORD = /(غبي|فاشل|حقير|تافه|رخيص|وسخ|قذر|حيوان|ولا\s*حاجه|قليل\s*(ال)?(اصل|ذوق|تربيه)|ابن\s*(ال)?(كلب|متناكه|صايعه)|اسوء|أسوأ|اسوا|تتعدل)/;
+        if (choice === "مرح" && !HUMOUR_MARK_RE.test(text || "")
+            && !((((probs2 || {})["مرح"]) || 0) >= 0.7 && !hostile && !HOSTILE_WORD.test(text || ""))) {
           // The next non-warm candidate: a refused joke must not become warmth either.
           // A refused joke must not become anger either: with no hostile act in the sentence, غاضب is not
           // a candidate, or a kidnapping joke reads as rage because it was the largest of four tiny
@@ -1533,3 +1539,4 @@ if (typeof process !== "undefined" && process.argv && process.argv[1] && process
   const text = await fs.readFile(chatPath, "utf8");
   console.log(JSON.stringify(eng.analyzeText(text, { mode }), null, 1));
 }
+
