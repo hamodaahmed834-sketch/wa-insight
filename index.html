@@ -6094,8 +6094,10 @@ function verdictBlock(text) {
   const r = ENGINE.classify(text);
   const ml = r.model_labels || {};
   const ct = ml.tone, sw = ml.tone_subword, gt = ml.generated_tone;
-  const genOk = gt && gt.asserts !== false && (gt.label === 'حزين' || gt.label === 'قلق' || gt.label === 'بارد');
-  const chosen = genOk ? gt : (sw || ct);
+  // strongest layer wins; the generated-sentence layer may only take over when the corpus layers are unsure
+  const corpus = [sw, ct].filter((x) => x && x.label).sort((a, b) => b.p - a.p)[0] || null;
+  const genOk = gt && gt.asserts !== false && gt.label && gt.p >= 0.45 && (!corpus || gt.p > corpus.p);
+  const chosen = genOk ? gt : corpus;
   const learnedP = questionProb ? questionProb(text) : null;
   const isQ = learnedP !== null ? learnedP >= (QMODEL.threshold || 0.95) : null;
   const gloss = {
@@ -6107,6 +6109,9 @@ function verdictBlock(text) {
   const disagree = ct && sw && ct.label && sw.label && ct.label !== sw.label;
   const weak = chosen && chosen.asserts === false;
   const clarityP = chosen ? (Array.isArray(chosen.probs) && chosen.probs.length ? Math.max(...chosen.probs) : chosen.p) : null;
+  const UNCLEAR = 0.30;
+  const unclear = clarityP !== null && clarityP < UNCLEAR;
+  const shownLabel = unclear ? 'مش واضحة' : (chosen ? chosen.label : 'مفيش قراءة');
 
   const PHRASE_ROLE = [
     [/عل[ىي]\s*فكر[هة]/, '«على فكره» بتخفف الكلام مش بتزوده'],
@@ -6139,24 +6144,25 @@ function verdictBlock(text) {
 
   const plain = chosen
     ? (role
-        ? `${role}${gloss[chosen.label] ? ` — ${gloss[chosen.label]}` : ''}`
-        : `القراءة دي جاية من ${readable || 'الكلام نفسه'}${gloss[chosen.label] ? ` — ${gloss[chosen.label]}` : ''}`)
+        ? `${role}${!unclear && gloss[chosen.label] ? ` — ${gloss[chosen.label]}` : ''}`
+        : `القراءة دي جاية من ${readable || 'الكلام نفسه'}${!unclear && gloss[chosen.label] ? ` — ${gloss[chosen.label]}` : ''}`)
     : 'المحرك مش لاقي كلمة يبني عليها القراءة.';
 
   return `<div class="card" style="background:var(--card2);border:1px solid var(--line)">
     <h2 style="font-size:15px;margin-bottom:8px">قراءة المحرك</h2>
     <div class="row" style="gap:8px;margin-bottom:8px">
       ${isQ === null ? '' : `<span class="tag" style="font-size:14px;padding:6px 12px">${isQ ? 'سؤال' : 'كلام عادي'}</span>`}
-      <span class="tag" style="font-size:14px;padding:6px 12px">${chosen ? esc(chosen.label) : 'مفيش قراءة'}</span>
+      <span class="tag" style="font-size:14px;padding:6px 12px">${esc(shownLabel)}</span>
       ${clarityP === null ? '' : `<span class="tag" style="font-size:14px;padding:6px 12px">وضوح القراءة ${Math.round(clarityP * 100)}٪</span>`}
     </div>
-    <p style="margin:0;font-size:15px">${plain}${weak ? ' — والقراءة دي ضعيفة، المحرك مش ماسك سبب واضح.' : ''}</p>
+    <p style="margin:0;font-size:15px">${plain}${unclear ? ' — والقراءة مش واضحة، فمش بنسمي مود.' : (weak ? ' — والقراءة دي ضعيفة، المحرك مش ماسك سبب واضح.' : '')}</p>
     ${disagree ? `<p class="note" style="margin:6px 0 0">فيه خلاف بين طبقتين، فخدها كاحتمال.</p>` : ''}
     <p class="note" style="margin:6px 0 0">كاشف الأسئلة ممكن يحسب سؤال بلاغي سؤال، والوسم مش حكم.</p>
     <details style="margin-top:10px"><summary class="note" style="cursor:pointer">تفاصيل</summary>
       <div class="note" style="margin-top:8px">
-        الطبقة اللي ردت: ${genOk ? 'موديل الجمل المولّدة' : 'موديل الكلمات الجزئية'}<br>
-        وضوح القراءة ${clarityP === null ? '—' : Math.round(clarityP * 100) + '٪'} — دي نسبة النبرة الأعلى بين التمانية، مش احتمال معاير.<br>
+        الطبقة اللي ردت: ${genOk ? 'موديل الجمل المولّدة' : (corpus === sw ? 'موديل الكلمات الجزئية' : 'موديل الكلمات الكاملة')}<br>
+        وضوح القراءة ${clarityP === null ? '—' : Math.round(clarityP * 100) + '٪'} — دي نسبة النبرة الأعلى بين التمانية، مش احتمال معاير. تحت ${Math.round(UNCLEAR * 100)}٪ مش بنسمي مود.<br>
+        أقرب نبرة (مخبية تحت الحد): ${chosen ? esc(chosen.label) : '—'}<br>
         ثقة السؤال: ${learnedP !== null ? learnedP.toFixed(2) + ' (حد ' + (QMODEL.threshold || 0.95) + ')' : '—'}<br>
         ثقة النبرة: ${chosen ? chosen.p.toFixed(2) : '—'}<br>
         أوزان الكلمات: ${(chosen && chosen.top_words || []).slice(0, 5).map((w) => `${esc(w.word)} ${Number(w.contribution).toFixed(2)}`).join('، ') || '—'}<br>
