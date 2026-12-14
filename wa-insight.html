@@ -5825,7 +5825,7 @@ function renderDeep(chat) {
 
   const reply = sec('الرد',
     `وسيط رد ${A}: ${ar((rp[A] || {}).medianMinutes)} دقيقة، و${B}: ${ar((rp[B] || {}).medianMinutes)} دقيقة.`,
-    [[`${A} تحت دقيقة`, pctf((rp[A] || {}).under1m)], [`${A} فوق ساعة`, pctf((rp[A] || {}).over60m)], [`${B} تحت دقيقة`, pctf((rp[B] || {}).under1m)], [`${B} فوق ساعة`, pctf((rp[B] || {}).over60m)], [`${A} أعلى ١٠٪`, `${ar((rp[A] || {}).p90Minutes)} د`], [`${B} أعلى ١٠٪`, `${ar((rp[B] || {}).p90Minutes)} د`]],
+    [[`${A} تحت دقيقة`, pctf((rp[A] || {}).under1m)], [`${A} فوق ساعة`, pctf((rp[A] || {}).over60m)], [`${B} تحت دقيقة`, pctf((rp[B] || {}).under1m)], [`${B} فوق ساعة`, pctf((rp[B] || {}).over60m)], [`${A} أطول ١٠٪ (بحد أقصى مقاس)`, `${ar((rp[A] || {}).p90Minutes)} د`], [`${B} أطول ١٠٪ (بحد أقصى مقاس)`, `${ar((rp[B] || {}).p90Minutes)} د`]],
     `عدد الردود المقاسة: ${A} ${ar((rp[A] || {}).n)} · ${B} ${ar((rp[B] || {}).n)}.`);
 
   const conflict = sec('الخلاف والإصلاح',
@@ -5841,7 +5841,7 @@ function renderDeep(chat) {
   const drift = sec('التغيّر',
     `${(dr[0] || {}).side} اتغيّر أطول شهر ${(dr[0] || {}).month} بمقدار ${ar((dr[0] || {}).delta)} كلمة عن متوسطه.`,
     dr.map((x) => [x.side, `متوسط ${ar(x.baselineAvgWords)} كلمة · ${x.month}: ${ar(x.monthAvgWords)}`]),
-    '');
+    `مقارنة شهر واحد لكل طرف (أطول شهر عنده)، مش اتجاه على كل الشهور. عدد الشهور اللي فيها كلام لكل طرف مش معروض هنا.`);
 
   $('deepBody').innerHTML = [timeline, drivers, reply, conflict, topics, drift].join('');
 }
