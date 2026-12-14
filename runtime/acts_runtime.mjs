@@ -239,8 +239,20 @@ export function composeActs(tokens, L, splitter = null) {
 // when there is no request in a denial. Applied in the composer so the trainer and the package agree.
 const DENIAL_ONLY_RE = /(^|\s)(مش|ما|مب)\s+\S+/;
 const REQUEST_CONTEXT_RE = /(عايز|عاوز|هقدر|هينفع|ممكن|هسمح|مش عارف|مش فاضي)/;
+// A withdrawal is not a flat denial: «مش هكلمك تاني» is a threat of silence and must keep its headline.
+const WITHDRAWAL_RE = /(هكلمك|هتكلم|هرد\s*عليك|هرجع|هسيب|هبعتلك|همشي|هختفي|هغيب)/;
+// A hedged need inside a request is not a refusal: «مش محتاج» in a polite loan request is the request
+// being softened, and «محتاج» alone marks the sentence as a request.
+const NEED_CONTEXT_RE = /(محتاج|محتاجه|محتاجة|ممكن|لو\s*سمحت|ياريت)/;
 function dropRefusalOnDenial(acts, text) {
-  if (DENIAL_ONLY_RE.test(text || "") && !REQUEST_CONTEXT_RE.test(text || "")) {
+  const t = text || "";
+  if (WITHDRAWAL_RE.test(t)) {
+    // A negated withdrawal is a threat of silence and keeps (or gains) the refusal headline.
+    if (/(^|\s)(مش|ما|مب)\s/.test(t) && !acts.includes("refusal")) acts = acts.concat(["refusal"]);
+    return acts;
+  }
+  if (NEED_CONTEXT_RE.test(t)) return acts.filter((a) => a !== "refusal");
+  if (DENIAL_ONLY_RE.test(t) && !REQUEST_CONTEXT_RE.test(t)) {
     return acts.filter((a) => a !== "refusal");
   }
   return acts;
@@ -315,7 +327,7 @@ const NEG_BEFORE_RE = /(مش|ما|مب|عمري|عمرى)\s*(عجبتني|عاج
 
 // «عدم احترام» — he named it separately from betrayal: «خيانة وعدم احترام». A draft to be corrected by
 // labels; it should fire a little wide on the obvious cases rather than miss «بتتكلم معايا كده».
-const DISRESPECT_RE = /(قلة\s*أدب|قلة\s*ادب|قليل\s*الأدب|قليل\s*الادب|مش\s*محترم|مش\s*محترمة|بتتكلم\s*معايا\s*كده|بتتكلمي\s*معايا\s*كده|قدام\s*الناس|مش\s*هسمحلك|تتهزق|اتكلم\s*عدل|اتكلمي\s*عدل)/;
+const DISRESPECT_RE = /(قلة\s*أدب|قلة\s*ادب|قليل\s*الأدب|قليل\s*الادب|مش\s*محترم|مش\s*محترمة|بتتكلم\s*معايا\s*كده|بتتكلمي\s*معايا\s*كده|قدام\s*الناس|مش\s*هسمحلك|تتهزق|اتكلم\s*عدل|اتكلمي\s*عدل|مش\s*متربي|مش\s*متربى|قليل\s*التربية|مش\s*متعلم\s*أصول|مش\s*متعلم\s*اصول|مش\s*اسلوب|مش\s*أسلوب|بالطريقة\s*دي|بالطريقة\s*دى|متتكلمش\s*معايا|متتكلميش\s*معايا)/;
 const JOKE_RE = /(من الضحك|هزار|بهزر|بهرز|بمزح|بمزاح|هضحك|😂|🤣|😹|😆)/;
 
 export function detectProvocation(text) {

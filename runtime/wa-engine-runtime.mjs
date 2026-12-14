@@ -62,6 +62,9 @@ const DISRESPECT_TONES = ["متضايق", "غاضب", "بارد"];
 const WARM_TONES = ["دافي", "مرح", "محايد"];
 // A promise to be in touch later: «هكلمك بعدين»، «هكلمك بالليل»، «نتكلم بعدين»، «هبعتلك».
 const DEFER_RE = /(هكلمك|هكلمك|هكلمكوا|نتكلم|هبعتلك|هرد عليك|هرجعلك)/;
+// Exported so the page can read the act-to-tones table and refuse a model tone the act cannot carry.
+// It lives in the source rather than being added at deploy time: a file edited on the way to the page
+// is a file whose hash nobody can verify.
 export const TONE_GUARD = { provocation: THREAT_TONES, betrayal: NOT_WARM, threat: THREAT_TONES, disrespect: DISRESPECT_TONES,
                      neglect: NOT_WARM, reassurance: WARM_TONES, refusal: REFUSAL_TONES };
 
@@ -535,12 +538,6 @@ export class Engine {
         // A flat denial is not a refusal. Measured on the labelled pool: of 60 rows where a denial
         // headlines رفض, 47% are flat or warm and only 14 of 60 are hostile, and رفض claims a request
         // was turned down when there is no request in a denial. It stands down there.
-        const DENIAL_ONLY = /(^|\s)(مش|ما|مب)\s+\S+/;
-        const REQUESTS = /(عايز|عاوز|هقدر|هينفع|ممكن|هسمح|مش عارف|مش فاضي)/;
-        if (DENIAL_ONLY.test(text || "") && !REQUESTS.test(text || "")) {
-          acts = acts.filter((a) => a !== "refusal");
-          if (moveAct === "refusal") { moveAct = null; move = null; }
-        }
         if (/(مش\s*ممكن|مش\s*هقدر|مستحيل|مش\s*اقدر)\s+(اقول|أقول)/.test(text || "")
             && /(مش\s*بحبك)/.test(text || "")) {
           acts = acts.filter((a) => a !== "refusal");
