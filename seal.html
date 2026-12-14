@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>تشفير المحادثات</title>
+<style>
+body{background:#0d1117;color:#e6edf3;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;margin:0;padding:18px;line-height:1.7}
+h1{font-size:18px;margin:0 0 6px}p{color:#9aa7b2;font-size:13px;margin:6px 0}
+input,button,textarea{font:inherit;font-size:14px}
+input[type=file],input[type=password]{width:100%;padding:10px;background:#161b22;border:1px solid #30363d;color:#e6edf3;border-radius:8px;margin:4px 0 10px}
+button{background:#2ea043;color:#fff;border:0;border-radius:8px;padding:10px 18px;font-weight:600}
+textarea{width:100%;height:120px;background:#161b22;color:#9aa7b2;border:1px solid #30363d;border-radius:8px;font-size:11px}
+#status{font-size:13px;color:#7ee787;min-height:20px}
+</style></head><body>
+<h1>تشفير المحادثات</h1>
+<p>الصفحة دي بتاخد ملف المحادثات وتطلع نسخة مشفّرة (AES-256-GCM، مفتاح من كلمة السر بـPBKDF2 ٦٠٠ ألف دورة). كل حاجة بتحصل في المتصفح: الملف وكلمة السر مش بيتبعتوا لأي سيرفر.</p>
+<p>١. اختار ملف المحادثات (JSON) &nbsp; ٢. اكتب كلمة السر &nbsp; ٣. دوس تشفير</p>
+<input type="file" id="file" accept="application/json,.json">
+<input type="password" id="pass" placeholder="كلمة السر" autocomplete="new-password">
+<button id="seal">شفّر</button>
+<p id="status"></p>
+<textarea id="out" readonly placeholder="النسخة المشفّرة هتظهر هنا"></textarea>
+<script>
+const ITER = 600000;
+const b64 = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf)));
+const chunkB64 = (buf) => { const bytes = new Uint8Array(buf); let s = ''; for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000)); return btoa(s); };
+async function gzip(bytes) {
+  const s = new Blob([bytes]).stream().pipeThrough(new CompressionStream('gzip'));
+  return new Uint8Array(await new Response(s).arrayBuffer());
+}
+document.getElementById('seal').onclick = async () => {
+  const st = document.getElementById('status');
+  try {
+    const f = document.getElementById('file').files[0];
+    const pass = document.getElementById('pass').value;
+    if (!f) return st.textContent = 'اختار الملف الأول.';
+    if (pass.length < 8) return st.textContent = 'كلمة السر قصيرة — ٨ حروف على الأقل.';
+    st.textContent = 'بقرأ الملف…';
+    const plain = new Uint8Array(await f.arrayBuffer());
+    st.textContent = 'بضغط…';
+    const gz = await gzip(plain);
+    st.textContent = 'بشتق المفتاح (PBKDF2 ٦٠٠ ألف)…';
+    const salt = crypto.getRandomValues(new Uint8Array(16));
+    const iv = crypto.getRandomValues(new Uint8Array(12));
+    const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(pass), 'PBKDF2', false, ['deriveKey']);
+    const key = await crypto.subtle.deriveKey({ name: 'PBKDF2', salt, iterations: ITER, hash: 'SHA-256' }, base, { name: 'AES-GCM', length: 256 }, false, ['encrypt']);
+    st.textContent = 'بشفّر…';
+    const ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv, tagLength: 128 }, key, gz));
+    const body = ct.slice(0, ct.length - 16);
+    const tag = ct.slice(ct.length - 16);
+    const out = { format: 'wa-insight/sealed/1', kdf: { name: 'PBKDF2-SHA256', iterations: ITER, salt: chunkB64(salt) }, cipher: 'AES-256-GCM', iv: chunkB64(iv), tag: chunkB64(tag), compression: 'gzip', payload: chunkB64(body) };
+    const json = JSON.stringify(out);
+    document.getElementById('out').value = json;
+    st.textContent = `خلصت: ${(gz.length / 1048576).toFixed(2)}MB مضغوطة → ${(json.length / 1048576).toFixed(2)}MB ملف مشفّر.`;
+    window.__sealed = json;
+  } catch (e) {
+    st.textContent = 'فشل: ' + e.message;
+  }
+};
+</script></body></html>
