@@ -64,6 +64,13 @@ const WARM_TONES = ["دافي", "مرح", "محايد"];
 // The withdrawal and boundary family: these are never warm. Kept separate from the humour guard so the
 // two can be measured apart.
 const WITHDRAWAL_FAMILY_RE = /(سيبني\s*في\s*حالي|سييبيني\s*في\s*حالي|سيبني\s*لوحدي|ابعد\s*عني|ابعدني\s*عنك|متكلمنيش|متكلمني|ملكش\s*دعوة\s*بيا|ملكش\s*دعوه\s*بيا|اخرج\s*من\s*حياتي|خلصت\s*الكلام\s*معاك|مش\s*عايز\s*اتكلم)/;
+// The other half of the humour guard. The layer never produces مرح from laughter: «😂😂» alone came back
+// محايد 23% and «ههههههه» alone is not a joke it recognises. So a marker has to force the reading, not
+// merely be allowed to keep it. Narrow on purpose: only laughter that cannot be a complaint, only when no
+// act says the message is hostile, and never on a negated joke word («مش بهزر» is a serious statement).
+const LAUGH_FORCE_RE = /(😂|🤣|😹|ههه|هههه)/;
+const JOKE_WORD_RE = /(هزار|بهزر|بهرز|بمزح|بمزاح)/;
+const NEG_JOKE_RE = /(مش|ما|مب)\s*(بهزر|بهرز|بمزح|بمزاح|هزار)/;
 const HUMOUR_MARK_RE = /(😂|🤣|😹|😆|😄|😅|😁|ههه|هزار|بهزر|بهرز|بمزح|بمزاح|ضحك)/;
 // A promise to be in touch later: «هكلمك بعدين»، «هكلمك بالليل»، «نتكلم بعدين»، «هبعتلك».
 const DEFER_RE = /(هكلمك|هكلمك|هكلمكوا|نتكلم|هبعتلك|هرد عليك|هرجعلك)/;
@@ -503,7 +510,7 @@ export class Engine {
     // reads as having given up. So: the move first (the act the composer actually knows), the tone
     // under it, always present, with its measured accuracy from the clarity map.
     let toneReported = null, toneRaw = null, toneProbs = null;
-    let unresolvedReason = null, unresolved = null, move = null, moveAct = null, moveSyntactic = null, toneGuarded = false, humourRefused = false, boundaryGuarded = false;
+    let unresolvedReason = null, unresolved = null, move = null, moveAct = null, moveSyntactic = null, toneGuarded = false, humourRefused = false, boundaryGuarded = false, humourForced = false;
     if (this.actsLayer && this.m.supervised && this.m.supervised.models
         && this.m.supervised.models.tone_subword) {
       try {
@@ -554,6 +561,17 @@ export class Engine {
           toneGuarded = true; boundaryGuarded = true;
         }
         if (greeting && !hostile) { choice = "دافي"; toneGuarded = true; }
+        // Laughter forces the reading. Measured on the shipped build: the layer produced مرح on 2 of the
+        // frozen 300 and 7 of the short bench, which is the guard doing its job on false jokes and then
+        // leaving real ones flat. This half only fires on evidence the guard would already accept.
+        {
+          const marker = LAUGH_FORCE_RE.test(text || "") || (JOKE_WORD_RE.test(text || "") && !NEG_JOKE_RE.test(text || ""));
+          const strong = /(مش\s*ممكن|مش\s*هقدر|مستحيل|مش\s*اقدر)\s+(اقول|أقول)/.test(text || "")
+            && /(مش\s*بحبك)/.test(text || "");
+          if (marker && !hostile && !strong && !WITHDRAWAL_FAMILY_RE.test(text || "") && choice !== "مرح") {
+            choice = "مرح"; toneGuarded = true; humourForced = true;
+          }
+        }
         // A promise to reply later is not a feeling. «انا مشغول شويه هكلمك بالليل» came back حزين from the
         // tone layer with nothing in the acts to correct it; the deferral is the whole message.
         if (!moveAct && DEFER_RE.test(text || "")) { choice = "محايد"; toneGuarded = true; }
@@ -597,7 +615,7 @@ export class Engine {
       } catch (exc) { /* nothing to add */ }
     }
     return { label, acts, trace, move, move_act: moveAct, move_syntactic: moveSyntactic, tone_reported: toneReported,
-      humour_refused: humourRefused, boundary_guarded: boundaryGuarded,
+      humour_refused: humourRefused, humour_forced: humourForced, boundary_guarded: boundaryGuarded,
       humour_note: humourRefused ? "القراءة كانت هتكون هزار، بس مفيش في الكلام حاجة تقول هزار — فمفيش مرح" : null,
       tone_raw: toneRaw, tone_probs: toneProbs, tone_guarded: toneGuarded,
       unresolved_reason: unresolvedReason, unresolved, polarity_score: score, polarity_words: hits, lexicon_flags: flags, flag_words: flagWords,
