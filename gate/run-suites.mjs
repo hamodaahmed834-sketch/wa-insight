@@ -117,30 +117,57 @@ console.log(`WATCHLIST open ${openCount}/${WATCH.length}`);
 
 // 5. sarcasm suites: tone must match the expected set, the forbidden act must not appear, and the
 // required act must. These are the rows where a wrong reading tells the reader the opposite of the meaning.
+const NEW18 = (process.env.NEW18_IDS || '').split(',').filter(Boolean);
 const ACT_AR2 = { 'شكر':'thanks', 'عتاب':'reproach', 'تحذير':'warning', 'ترحيب':'welcome', 'تهدئة':'mediation',
   'تهدئه':'mediation', 'طرد':'expulsion', 'قاعدة':'rule', 'قاعده':'rule', 'تذكير':'reminder', 'تمني أذى':'wish_harm',
   'تهديد':'threat', 'عدم احترام':'disrespect', 'رفض':'refusal', 'سؤال':'question', 'خيانة':'betrayal' };
 const actId = (s) => ACT_AR2[(s || '').trim()] || (s || '').trim();
-function runSuite(file, label) {
+// A CSV field can carry commas inside quotes (the sarcasm suite has a notes column that does), so the
+// split is a real parser rather than a comma split.
+function parseCsvLine(line) {
+  const out = [];
+  let cur = '', inQ = false;
+  for (let i = 0; i < line.length; i++) {
+    const ch = line[i];
+    if (inQ) {
+      if (ch === '"' && line[i + 1] === '"') { cur += '"'; i++; }
+      else if (ch === '"') inQ = false;
+      else cur += ch;
+    } else if (ch === '"') inQ = true;
+    else if (ch === ',') { out.push(cur); cur = ''; }
+    else cur += ch;
+  }
+  out.push(cur);
+  return out;
+}
+function runSuite(file, label, onlyIds) {
   let text;
   try { text = fs.readFileSync(sdir + '/' + file, 'utf8'); } catch (e) { console.log(`${label} MISSING (${file})`); return 0; }
-  const rows = text.trim().split('\n').slice(1);
-  let pass = 0; const fails = [];
-  for (const ln of rows) {
-    const p = ln.split(',');
-    const [id, s, tone, forbidden, required] = p;
-    const c = card(eng.classify(s));
+  const raw = text.trim().split('\n');
+  const head = parseCsvLine(raw[0]).map((h) => h.trim());
+  const col = (name) => head.indexOf(name);
+  const iId = col('id'), iS = col('sentence'), iT = col('expected_tone');
+  const iF = col('forbidden_act'), iR = col('required_act');
+  let pass = 0, total = 0; const fails = [];
+  for (const ln of raw.slice(1)) {
+    if (!ln.trim()) continue;
+    const p = parseCsvLine(ln);
+    const id = p[iId], sent = p[iS], tone = p[iT] || '', forbidden = p[iF] || '', required = p[iR] || '';
+    if (onlyIds && !onlyIds.includes(id)) continue;
+    total++;
+    const c = card(eng.classify(sent));
     const toneOk = tone.split('/').some((t) => t.trim() === c.tone);
     const forbOk = !forbidden || !c.acts.includes(actId(forbidden));
     const reqOk = !required || c.acts.includes(actId(required));
     if (toneOk && forbOk && reqOk) pass++;
-    else fails.push(`${id} | ${s} | متوقع ${tone}${forbidden ? ' · ممنوع ' + forbidden : ''}${required ? ' · لازم ' + required : ''} | طلع ${show(c)}`);
+    else fails.push(`${id} | ${sent} | متوقع ${tone}${forbidden ? ' · ممنوع ' + forbidden : ''}${required ? ' · لازم ' + required : ''} | طلع ${show(c)}`);
   }
-  console.log(`${label} ${pass}/${rows.length}`);
+  console.log(`${label} ${pass}/${total}`);
   fails.forEach((f) => console.log('  FAIL ' + f));
-  return rows.length ? pass / rows.length : 1;
+  return total ? pass / total : 1;
 }
-runSuite('redteam-sarcasm-suite-ac0066d2.csv', 'SARCASM');
+runSuite('redteam-sarcasm-suite-08eef6bb.csv', 'SARCASM');
+runSuite('redteam-sarcasm-suite-08eef6bb.csv', 'SARCASM_NEW18', NEW18);
 runSuite('redteam-sarcastic-thanks-0c4ce94e.csv', 'SARCASTIC_THANKS');
 
 // 6. rule_error must be null everywhere: a non-null value means a tone rule threw in production.
