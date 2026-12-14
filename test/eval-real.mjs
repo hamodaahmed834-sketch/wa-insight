@@ -11,7 +11,7 @@ const CATS = ['دافي', 'مرح', 'متضايق', 'غاضب', 'حزين', 'ق�
 // measured routing: the corpus layer decides the classes it actually predicts;
 // the generated layer only speaks for the three the corpus never gets right, and
 // its answer is marked low confidence
-const GEN_ONLY = new Set(['حزين', 'قلق', 'بارد']); // sad now routes with anxious and cold, measured on the chat-spread set
+const GEN_ONLY = new Set(['حزين', 'قلق', 'بارد']); // measured on the spread set; subword layer handles the rest
 
 const stats = { corpus: {}, gen: {}, routed: {} };
 let ok = { corpus: 0, gen: 0, routed: 0 };
@@ -21,7 +21,7 @@ const conf = { corpus: {}, gen: {}, routed: {} }; // label -> {tp, fp, fn} for m
 for (const r of rows) {
   const c = eng.classify(r.text);
   const ml = c.model_labels || {};
-  const tone = ml.tone, gen = ml.generated_tone;
+  const tone = ml.tone_subword || ml.tone, gen = ml.generated_tone;
   const corpusLabel = tone ? tone.label : null;
   const genLabel = gen ? gen.label : null;
 

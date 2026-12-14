@@ -87,6 +87,26 @@ def tokenize(text):
     return raw, match, EMOJI_RE.findall(t)
 
 
+SUB_MIN_N, SUB_MAX_N = 3, 6
+
+
+def subword_ngrams(word):
+    """Character n-grams of one word, boundary markers included. Mirrors wa_engine/subword_model.py."""
+    w = "<" + word + ">"
+    out = set()
+    for n in range(SUB_MIN_N, SUB_MAX_N + 1):
+        for i in range(len(w) - n + 1):
+            out.add(w[i:i + n])
+    return out
+
+
+def subword_tokens(tokens):
+    out = []
+    for t in tokens:
+        out.extend(sorted(subword_ngrams(t)))
+    return out
+
+
 def laughter(t):
     t = clean(t).lower()
     return ("ههه" in t) or ("هاها" in t) or any(k in t for k in ("lol", "lmao", "😂", "🤣", "hahaha", "hehe"))
@@ -510,7 +530,15 @@ class Engine:
         out = {}
         if models.get("tone"):
             lab, p, probs, contrib = self.nb_multi(models["tone"], toks)
-            out["tone"] = {"label": lab, "p": rnd(p, 4), "probs": probs, "top_words": contrib}
+            out["tone"] = {"label": lab, "p": rnd(p, 4), "probs": probs, "top_words": contrib,
+                           "confident": p >= 0.45,
+                           "note": "below 0.45 the reading is a best guess, not a claim"}
+        if models.get("tone_subword"):
+            lab, p, probs, contrib = self.nb_multi(models["tone_subword"], subword_tokens(toks))
+            out["tone_subword"] = {"label": lab, "p": rnd(p, 4), "probs": probs, "top_words": contrib,
+                                   "confident": p >= 0.45,
+                                   "note": "same training rows read as character n-grams, so an unseen word "
+                                           "form still contributes the parts it is built from"}
         if models.get("topic"):
             lab, p, probs, contrib = self.nb_multi(models["topic"], toks)
             out["topic"] = {"label": lab, "p": rnd(p, 4), "probs": probs, "top_words": contrib}
@@ -529,6 +557,13 @@ class Engine:
             out["probe_tone_fine"] = {"label": lab, "p": rnd(pr, 4), "probs": probs, "top_words": contrib,
                                       "note": "same layer, the labeller's eight fine tones; score fine-grained "
                                               "categories here, not on the three-way polarity"}
+        if models.get("question"):
+            lab, p, probs, contrib = self.nb_multi(models["question"], toks)
+            q = probs.get("y", 0.0)
+            out["question"] = {"p": rnd(q, 4), "is_question": q >= 0.35, "threshold": 0.35,
+                               "top_words": contrib,
+                               "note": "learned question detector, not a word list: threshold 0.35 measured on the "
+                                       "labelled rows at precision 0.91 and recall 0.70"}
         flags = {}
         for flag in ("complaint", "question", "purchase_signal", "problem"):
             if models.get(flag):

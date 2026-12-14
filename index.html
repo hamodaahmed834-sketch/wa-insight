@@ -6047,25 +6047,29 @@ function verdictBlock(text) {
   const useGen = gt && gt.p >= 0.45 && genClear >= 0.1;
   const chosen = useGen ? gt : base;
   const polAr = r.label === 'positive' ? 'إيجابي' : r.label === 'negative' ? 'سلبي' : 'محايد';
-  // 1) is it a question? the strongest signal we have, so it is asked first
-  const QW = ['ليه', 'ليش', 'فين', 'امتى', 'ايمتى', 'ازاي', 'إزاي', 'كام', 'ايه', 'إيه', 'مين', 'هل', 'بتعمل', 'هتعمل', 'هتيجي', 'عايز', 'ممكن'];
-  const toks = tokenize(text);
-  const qWords = toks.filter((t) => QW.includes(t) || (r.flag_words && (r.flag_words.question_words || []).includes(t)));
-  const hasMark = /[؟?]/.test(text);
-  const isQ = qWords.length > 0 || hasMark;
-  const qEvidence = [hasMark ? 'علامة استفهام' : null, ...new Set(qWords)].filter(Boolean).join(' · ') || 'مفيش';
+  // 1) question first, from the learned detector the artifact ships (not a word list)
+  const qm = ml.question;
+  const isQ = qm ? !!qm.is_question : false;
+  const qEvidence = qm ? `p ${qm.p.toFixed(2)} · حد ${qm.threshold}` : '—';
+  const qWords = qm && qm.top_words ? qm.top_words.slice(0, 3).map((w) => `${esc(w.word)} ${Number(w.contribution).toFixed(2)}`).join('، ') : '—';
   const qBlock = `<div class="hit" style="border-inline-start:3px solid ${isQ ? 'var(--green)' : 'var(--line)'}">
       <b>${isQ ? 'سؤال' : 'مش سؤال'}</b>
-      <div class="note">الدليل: ${esc(qEvidence)}</div>
+      <div class="note">${esc(qEvidence)} · الكلمات: ${qWords}</div>
     </div>`;
-  // 2) the tone verdict only when a layer is actually confident
-  const CONF = 0.45;
-  const sure = chosen && chosen.p >= CONF;
-  const bestGuess = chosen && chosen.p < CONF ? `<div class="note" style="margin-top:4px">أقرب احتمال: ${esc(chosen.label)} ${(chosen.p * 100).toFixed(0)}٪ — احتمال مش إجابة</div>` : '';
+  // 2) tone: the subword layer is the default; the generated layer speaks only for
+  //    the classes the chat layer cannot see, and each layer carries its own
+  //    `confident` flag so the page never hard-codes a threshold
+  const sw = ml.tone_subword;
+  const genOk = gt && gt.confident !== false && (gt.label === 'حزين' || gt.label === 'قلق' || gt.label === 'بارد');
+  const chosen = genOk ? gt : (sw || base);
+  const sure = chosen ? chosen.confident !== false : false;
+  const layerLabel = genOk ? 'موديل الجمل المولّدة' : 'موديل الكلمات الجزئية';
+  const polAr = r.label === 'positive' ? 'إيجابي' : r.label === 'negative' ? 'سلبي' : 'محايد';
+  const bestGuess = chosen && !sure ? `<div class="note" style="margin-top:4px">أقرب احتمال: ${esc(chosen.label)} ${(chosen.p * 100).toFixed(0)}٪ — احتمال مش إجابة</div>` : '';
   const head = chosen && sure
     ? `<div style="font-size:26px;font-weight:700;letter-spacing:-.02em">${esc(chosen.label)} <span class="note" style="font-size:15px">${(chosen.p * 100).toFixed(0)}٪</span></div>
-       <div class="note" style="margin-top:2px">${useGen ? 'الطبقة اللي ردت: موديل الجمل المولّدة' : `الطبقة اللي ردت: ${layerName}`} · النبرة العامة: ${polAr} ${r.polarity_score ? `(${r.polarity_score.toFixed(2)})` : ''}</div>`
-    : `<div style="font-size:22px;font-weight:700">مش واثق</div><div class="note">مفيش طبقة عدّت ${(CONF * 100).toFixed(0)}٪ · النبرة العامة: ${polAr}</div>${bestGuess}`;
+       <div class="note" style="margin-top:2px">الطبقة اللي ردت: ${layerLabel} · النبرة العامة: ${polAr} ${r.polarity_score ? `(${r.polarity_score.toFixed(2)})` : ''}</div>`
+    : `<div style="font-size:22px;font-weight:700">مش واثق</div><div class="note">الطبقة مش واثقة · النبرة العامة: ${polAr}</div>${bestGuess}`;
   const words = (chosen && chosen.top_words || []).slice(0, 4).map((w) => `${esc(w.word)} ${w.contribution > 0 ? '+' : ''}${Number(w.contribution).toFixed(2)}`).join('، ');
   return `<div class="card" style="background:var(--card2);border:1px solid var(--line)">
     <h2 style="font-size:15px;margin-bottom:6px">قراءة الموديل</h2>

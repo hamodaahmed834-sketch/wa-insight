@@ -60,6 +60,21 @@ export function tokenize(text) {
   }
   return { raw, match, emoji: t.match(EMOJI_RE) || [] };
 }
+const SUB_MIN_N = 3, SUB_MAX_N = 6;
+export function subwordNgrams(word) {
+  const w = "<" + word + ">";
+  const out = new Set();
+  for (let n = SUB_MIN_N; n <= SUB_MAX_N; n++) {
+    for (let i = 0; i + n <= w.length; i++) out.add(w.slice(i, i + n));
+  }
+  return out;
+}
+export function subwordTokens(tokens) {
+  const out = [];
+  for (const t of tokens) out.push(...Array.from(subwordNgrams(t)).sort());
+  return out;
+}
+
 function laughter(t) {
   const s = clean(t).toLowerCase();
   return s.includes("ههه") || s.includes("هاها") || ["lol", "lmao", "😂", "🤣", "hahaha", "hehe"].some((k) => s.includes(k));
@@ -360,11 +375,13 @@ export class Engine {
     const sup = this.m.supervised || {};
     const models = sup.models || {};
     const out = {};
-    if (models.tone) { const [l, p, probs, top] = this.nbMulti(models.tone, toks); out.tone = { label: l, p: Math.round(p * 1e4) / 1e4, probs, top_words: top }; }
+    if (models.tone) { const [l, p, probs, top] = this.nbMulti(models.tone, toks); out.tone = { label: l, p: Math.round(p * 1e4) / 1e4, probs, top_words: top, confident: p >= 0.45, note: "below 0.45 the reading is a best guess, not a claim" }; }
+    if (models.tone_subword) { const [l, p, probs, top] = this.nbMulti(models.tone_subword, subwordTokens(toks)); out.tone_subword = { label: l, p: Math.round(p * 1e4) / 1e4, probs, top_words: top, confident: p >= 0.45, note: "same training rows read as character n-grams, so an unseen word form still contributes the parts it is built from" }; }
     if (models.topic) { const [l, p, probs, top] = this.nbMulti(models.topic, toks); out.topic = { label: l, p: Math.round(p * 1e4) / 1e4, probs, top_words: top }; }
     if (models.probe_tone) { const [l, p, probs, top] = this.nbMulti(models.probe_tone, toks); out.probe_tone = { label: l, p: Math.round(p * 1e4) / 1e4, probs, top_words: top, note: "learned from generated probe sentences, for words his chats never use" }; }
     if (models.tone_generated) { const [l, p, probs, top] = this.nbMulti(models.tone_generated, toks); out.generated_tone = { label: l, p: Math.round(p * 1e4) / 1e4, probs, top_words: top, note: "trained on generated sentences; use only for fine categories the corpus layers cannot score" }; }
     if (models.probe_tone_fine) { const [l, p, probs, top] = this.nbMulti(models.probe_tone_fine, toks); out.probe_tone_fine = { label: l, p: Math.round(p * 1e4) / 1e4, probs, top_words: top, note: "same layer, the labeller's eight fine tones" }; }
+    if (models.question) { const [, , probs, top] = this.nbMulti(models.question, toks); const q = probs.y || 0; out.question = { p: Math.round(q * 1e4) / 1e4, is_question: q >= 0.35, threshold: 0.35, top_words: top, note: "learned question detector, not a word list: threshold 0.35 measured on the labelled rows at precision 0.91 and recall 0.70" }; }
     const flags = {};
     for (const f of ["complaint", "question", "purchase_signal", "problem"]) {
       if (models[f]) { const [, , probs] = this.nbMulti(models[f], toks); flags[f] = Math.round((probs.y || 0) * 1e4) / 1e4; }
