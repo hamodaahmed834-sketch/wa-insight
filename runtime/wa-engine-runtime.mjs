@@ -594,8 +594,16 @@ function messageType(text, acts, moveAct, banterLabel) {
   if (/^(و\s*)?(ابعت|ابعتلي|قول|قولي|قوللي|صور|نزل|خد|سيب|اعمل|اعملي|روح|تعالى|تعال|كلم|كلمني|شوف|بص|استنى|احجز|اشغل|ركز|خلي|خلى|اقعد|واعد)(\s|$)/.test(t)) return "طلب";
   // A request can be phrased as a question: «ينفع تسمعني دقيقه» and «ممكن تجيبلي» are asks, not questions.
   // Only an ask that names an action: «ممكن تجيبلي» yes, «ممكن علشان الشخص متعود» is not a request.
+  // A named state with a time or place outranks a request act: «بصصص مخنوق من الصبح» is someone saying they
+  // are fed up, and the opener «بص» was raising a request act that took the type.
+  if (/(مخنوق|زهقت|تعبان|مضايق)\s*(من\s*)?(الصبح|امبارح|النهارده|النهاردة|الشغل|الشغل ده)/.test(t)) return "شكوى";
   if (n <= 8 && /(^|\s)(ينفع|ممكن|تقدر|تقدري)\s+(تجيب|تقول|تبعت|تيجي|تعمل|تساعد|تسمع|تستنى|ترد|تشوف|تاخد|تجيبلي|توصلي)/.test(t)) return "طلب";
-  if (moveAct === "request" || has("request")) return n <= 10 ? "طلب" : "كلام عادي";
+  // A request act alone is weak evidence: the act layer raises طلب on many statements. It needs a short line
+  // and an addressee («لي» · «لك» · «انت») to be typed as a request.
+  // An ask can be phrased as a need: «عايزك تجيب» · «محتاجك تسمعني» · «عاوزك تيجي».
+  if (n <= 9 && /(عايزك|عاوزك|محتاجك|محتاجك|عايز\s+منك|محتاج\s+منك)\s+\S+/.test(t)) return "طلب";
+  if ((moveAct === "request" || has("request")) && n <= 7 && /(لي|لك|انت|انتي|لنا|معايا)/.test(t)) return "طلب";
+  if ((moveAct === "request" || has("request")) && n <= 4) return "طلب";
   if (moveAct === "question" || has("question") || /[؟?]/.test(t)) return "سؤال";
   // A question word anywhere in a short line makes it a question: «بتروحي فين بقى» and «عندك كام سنة» carry
   // their question in the middle, not at the start, and six of eleven questions were lost on that.
@@ -2784,6 +2792,14 @@ export class Engine {
         trace.unshift({ word: null, function: null, is_act: false, polarity: -1, gloss: "",
           effect: "مدح بعد جرح: الكلام الحلو بعد اللي حصل بيتقرا برود مش دفء" });
       }
+    }
+    // A request act that came from a discourse opener is not a request: «بصصص مخنوق من الصبح» carries «بص» and
+    // the card named طلب while the line is someone saying they are fed up. An order needs an order verb.
+    if (Array.isArray(acts) && acts.includes("request")
+        && /(مخنوق|زهقت|تعبان|مضايق|مضايقاني)/.test(String(text || ""))
+        && !/(ابعت|قول|صور|نزل|خد|سيب|اعمل|روح|تعالى|كلم|استنى|احجز|هات|جيب|فتح|قفل|امسح)/.test(String(text || ""))) {
+      acts = acts.filter((a) => a !== "request");
+      if (moveAct === "request") { moveAct = null; move = null; }
     }
     const _banter = classifyBanter(text);
     const _type = messageType(text, acts, moveAct, _banter && _banter.label);
