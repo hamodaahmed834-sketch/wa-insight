@@ -2477,6 +2477,26 @@ export class Engine {
           effect: "جملة قصيرة بتقفل الكلام: ده انسحاب وبرود مش حياد" });
       }
     }
+    // ---- a praise formula plus the act it is praising is sarcasm -------------------------------------
+    // «الله ينور عليك جيت في الوقت المناسب» · «برافو عليك عرفت تخبي الموضوع» · «تسلم ايدك علي المفاجأه
+    // الحلوه دي» · «ما شاء الله عليك انت مش بتتغير» · «شكرا علي الاهتمام الزايد ده». The formula alone is
+    // warm; the clause that names what he actually did is the wound, and the two together are sarcasm.
+    // The formula on its own stays warm, and a heart or a laugh keeps the line warm.
+    {
+      const _sf = String(text || "");
+      const FORMULA = /(الله ينور عليك|برافو عليك|تسلم ايدك|تسلم ايديك|تسلم|ما شاء الله عليك|شكرا علي|شكرا على|شكرا لك|جامد يا|عاش يا)/;
+      const NAMED_ACT = /(انت|انتي|عليك|عرفت|جيت|عملت|خبيت|نسيت|اتأخرت|مردتش|سبتني|قعدت|سكت|مش بتتغير|الزايد|في الوقت المناسب|محدش توقعه|بعد ما|من غير ما|لوحدي)/;
+      const WOUND2 = /(نسيت|خبيت|اتأخرت|مردتش|سبتني|مش بتتغير|الزايد|في الوقت المناسب|محدش توقعه|بعد ما|من غير ما|لوحدي|قعدت|سكت)/;
+      const SEXUAL2 = /(كس|طيز|زب|بزاز|نيك|لحس|مص|خرم|شفايف|كلوت)/;
+      if (FORMULA.test(_sf) && NAMED_ACT.test(_sf) && WOUND2.test(_sf) && !SEXUAL2.test(_sf)
+          && !/(❤️|🥰|😍|🫂|💗|🌹)/.test(_sf) && !/😂|🤣/.test(_sf)
+          && ["دافي", "محايد", "مرح", "حزين"].includes(toneReported)) {
+        toneReported = "متضايق";
+        _rule = "sarcasm_formula";
+        trace.unshift({ word: null, function: null, is_act: false, polarity: -1, gloss: "",
+          effect: "صيغة مدح + الفعل اللي بيمدحه: المدح هنا سخرية" });
+      }
+    }
     // ---- praise that carries its own contradiction is sarcasm ---------------------------------------
     // The compliment and the wound sit in the same line: «عظيم انك قلت لحد غيري الاول»، «حلو اوي انك وعدت
     // ومجتش»، «انت مهتم اوي لدرجه انك مردتش». The praise word is real, so the engine read it دافي; the
