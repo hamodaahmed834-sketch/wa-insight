@@ -118,6 +118,11 @@ a.ghost{background:var(--card2);color:var(--text);border:1px solid var(--line);p
   .composer{border-top:1px solid var(--line);padding:10px 0 12px;padding-bottom:calc(12px + env(safe-area-inset-bottom,0px));background:var(--bg);flex:none}
   .crow{display:flex;gap:8px;align-items:center}
   .crow input{flex:1;min-width:0;font-size:16px}
+  /* الخانة div قابل للتحرير: المتصفح مش بيعتبرها حقل إدخال، فشريط الملء التلقائي مش بيظهر */
+  #chatInput{flex:1;min-width:0;font-size:16px;line-height:1.55;padding:11px 14px;background:var(--card2);border:1px solid var(--line);border-radius:var(--r-sm);color:var(--text);font-family:var(--f);max-height:132px;overflow-y:auto;white-space:pre-wrap;word-break:break-word;outline:none;-webkit-user-select:text;user-select:text}
+  #chatInput:focus{border-color:var(--tint)}
+  #chatInput:empty:before{content:attr(data-placeholder);color:var(--muted);pointer-events:none}
+  #chatInput:empty{color:var(--muted)}
   input[type=text],input[type=password],textarea{font-size:16px}
   .crow .go{flex:none;padding:12px 18px}
   .typing-label{color:var(--muted);font-size:13px;margin-inline-end:8px}
@@ -208,7 +213,7 @@ a.ghost{background:var(--card2);color:var(--text);border:1px solid var(--line);p
       </div>
       <div class="composer">
         <div class="crow">
-          <input type="text" id="chatIn" placeholder="اكتب رسالتك…" autocomplete="new-password" autocorrect="off" autocapitalize="sentences" spellcheck="false" inputmode="text" enterkeyhint="send" data-form-type="other" data-lpignore="true" data-1p-ignore="true">
+          <div id="chatInput" contenteditable="true" role="textbox" aria-multiline="false" dir="rtl" style="unicode-bidi:plaintext" data-placeholder="اكتب رسالتك…" autocorrect="off" autocapitalize="off" spellcheck="false" data-form-type="other" data-lpignore="true" data-1p-ignore="true"></div>
           <button class="go" id="chatSend">ابعت</button>
         </div>
         <div class="note" id="chatState">الموديل بيحمّل…</div>
@@ -6779,8 +6784,8 @@ async function chatSay(raw) {
   const text = String(raw == null ? '' : raw).trim();
   if (!text) return;
   // الإرسال ما ياخدش التركيز من الخانة: الكيبورد يفضل مفتوح
-  const hadFocus = document.activeElement === $('chatIn');
-  $('chatIn').value = '';
+  const hadFocus = document.activeElement === $('chatInput');
+  chatClear();
   chatBubble('me', text);
   const bot = chatBubble('bot', '');
   bot.classList.add('typing');
@@ -6831,8 +6836,11 @@ async function chatSay(raw) {
   bot.appendChild(meta);
   $('chatLog').scrollTop = $('chatLog').scrollHeight;
   $('chatState').textContent = 'الموديل جاهز — بيشتغل على جهازك.';
-  if (hadFocus) { try { $('chatIn').focus({ preventScroll: true }); } catch (e) { $('chatIn').focus(); } }
+  if (hadFocus) { try { $('chatInput').focus({ preventScroll: true }); } catch (e) { $('chatInput').focus(); } }
 }
+
+function chatText(){ const el = document.getElementById('chatInput'); return el ? (el.innerText || '').replace(/\u00a0/g,' ').trim() : ''; }
+function chatClear(){ const el = document.getElementById('chatInput'); if (el) el.innerHTML = ''; }
 
 function chatBoot() {
   if (chatBooted) return;
@@ -6856,11 +6864,18 @@ function chatBoot() {
 
 document.addEventListener('click', (ev) => {
   const b = ev.target;
-  if (b && b.id === 'chatSend') chatSay($('chatIn').value);
+  if (b && b.id === 'chatSend') { const t = chatText(); if (t) chatSay(t); }
   if (b && b.dataset && b.dataset.ex) chatSay(b.dataset.ex);
 });
+// أي دوسة في الكومبوزر تركّز الخانة (الخانة div، مش input)
+document.addEventListener('click', (ev) => {
+  const c = ev.target && ev.target.closest && ev.target.closest('.composer');
+  if (c && !(ev.target.id === 'chatSend')) { const el = document.getElementById('chatInput'); if (el) el.focus(); }
+});
 document.addEventListener('keydown', (ev) => {
-  if (ev.target && ev.target.id === 'chatIn' && ev.key === 'Enter') { ev.preventDefault(); chatSay($('chatIn').value); }
+  if (ev.target && ev.target.id === 'chatInput') {
+    if (ev.key === 'Enter' && !ev.shiftKey) { ev.preventDefault(); const t = chatText(); if (t) chatSay(t); }
+  }
 });
 
 // زر التحميل الكامل في تاب الشات بيشغّل نفس مسار تاب السيناريوهات، والتقدم بيتنسخ هنا
