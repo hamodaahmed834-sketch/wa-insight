@@ -287,7 +287,7 @@ const SECOND_PERSON = new Set(["منك", "عليك", "عليكي", "ليك", "ل
 const COMPARATIVE = new Set(["احسن", "أحسن", "افضل", "أفضل", "اجمل", "أجمل", "ارخص", "اكتر", "أكتر"]);
 const REPLACE_NOUN = new Set(["واحده", "واحدة", "واحد", "حد", "بنت", "ست", "جوز", "عريس", "شخص", "ناس", "غير"]);
 const ALTERNATIVE = new Set(["غير", "غيرك", "بدالك", "بدال", "جديد", "جديدة"]);
-// «تاني» on its own means "again" («لو كلمتيه تاني هسيبك» is a threat, not a betrayal); it is an
+// «تاني» on its own means "again" («…» is a threat, not a betrayal); it is an
 // alternative only when it qualifies a person noun: «واحدة تانية»، «حد تاني».
 const PERSON_NOUNS = new Set(["واحده", "واحدة", "واحد", "حد", "بنت", "ست", "جوز", "عريس", "شخص"]);
 const RIVAL_WORDS = new Set(["غيرك", "بدالك", "بدال"]);
@@ -362,7 +362,7 @@ export function detectProvocation(text) {
       gloss: "فعل إعجاب أو تواصل في الماضي أو الحاضر ومعاه بديل صريح" }];
   }
   // The same guard on the present-tense accusation path: «بتكلم حد تاني؟» is a question, and
-  // «مش بتكلم حد تاني» is a denial — neither is a betrayal.
+  // «…» is a denial — neither is a betrayal.
   const DENIED_RE = /(مش|ما|مب|عمري|عمرى)\s*(بتكلم|بكلم|بتخون|بخون|كلمت|بتشوف|بشوف|شوفت|شفت)/;
   const acc = (INTERROGATIVE_RE.test(text || "") || DENIED_RE.test(text || ""))
     ? null : (text || "").match(ACCUSE_RE);
@@ -382,8 +382,8 @@ export function detectProvocation(text) {
     .concat(altPerson ? ["تانية"] : []);
 
   // A betrayal with no future verb at all: a comparison plus a replacement, aimed at him.
-  // «فيه حد أحسن منك»، «…». Guarded against the compliment form
-  // «انت أحسن من غيرك», where he is the subject of the comparison rather than the one it is
+  // «…»، «…». Guarded against the compliment form
+  // «…», where he is the subject of the comparison rather than the one it is
   // being made against.
   if (!futures.length) {
     const compliment = toks.some((t, i) => (t === "انت" || t === "انتي") && comparison.includes(toks[i + 1]));
@@ -401,7 +401,7 @@ export function detectProvocation(text) {
   const objectSuffix = futures.filter(([, t]) => t.length > 4 && OBJECT_SUFFIX.some((s) => t.endsWith(s)));
   const leaving = futures.filter(([, t]) => LEAVING.some((lv) => t.includes(lv)));
   const bareNeg = (t) => { let x = t; while (x.length > 2 && "وفب".includes(x[0]) && "مالب".includes(x[1])) x = x.slice(1); return x; };
-  // Only the first leaving verb decides: «هسيبك وامشي ومش هرجع» is a threat whose second clause is
+  // Only the first leaving verb decides: «…» is a threat whose second clause is
   // negated, not a promise. The negation has to sit on the leaving verb the sentence leads with.
   let negatedLeaving = false;
   if (leaving.length) {
