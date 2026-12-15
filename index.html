@@ -5866,31 +5866,114 @@ async function openGate() {
   });
 }
 
-// ---- scenarios: a separate sealed file, so a new batch is a new file, not a new build -----------
-let SCENARIOS = [];
+// ---- scenarios: sealed, and fetched one part at a time so the page stays small as the set grows --
+// data/scen/index.json is plaintext and carries counts only — the same numbers the counter shows.
+// Every part is its own sealed file and is fetched and opened the first time a pick lands in it.
+// The single sealed data/scenarios.enc.json stays as the fallback: if the index is missing or a part
+// will not open, the tab loads the whole set instead of going blank.
+let SCEN_META = { count: 0, lines: 0 };
+let SCEN_PARTS = [];
+let SCEN_SINGLE = [];
+let scenPass = '';
 const seenScen = new Set();
+
+const scenCounter = () => {
+  $('scenCount').textContent = SCEN_META.count
+    ? `${ar(SCEN_META.count)} سيناريو · ${ar(SCEN_META.lines)} سطر`
+    : 'لسه مفيش سيناريوهات';
+};
+
 async function loadScenarios(pass) {
+  scenPass = pass;
+  try {
+    const r = await fetch('./data/scen/index.json', { cache: 'no-store' });
+    if (r.ok) {
+      const idx = await r.json();
+      if (idx && Array.isArray(idx.parts) && idx.parts.length) {
+        let at = 0;
+        SCEN_PARTS = idx.parts.map((p) => {
+          const part = { file: String(p.file || ''), count: Number(p.count) || 0, lines: Number(p.lines) || 0, start: at, data: null, loading: null };
+          at += part.count;
+          return part;
+        });
+        SCEN_META = { count: at, lines: Number(idx.lines) || SCEN_PARTS.reduce((n, p) => n + p.lines, 0) };
+        scenCounter();
+        return;
+      }
+    }
+  } catch (e) { /* the index is optional: fall through to the whole set */ }
+  await loadScenariosWhole(pass);
+}
+
+async function loadScenariosWhole(pass) {
   try {
     const r = await fetch('./data/scenarios.enc.json', { cache: 'no-store' });
     if (!r.ok) return;
-    const sealed = await r.json();
-    const data = await openSealed(sealed, pass);
-    SCENARIOS = Array.isArray(data) ? data : (data.scenarios || []);
-    $('scenCount').textContent = SCENARIOS.length ? `${ar(SCENARIOS.length)} سيناريو · ${ar(SCENARIOS.reduce((n, x) => n + ((x.lines || []).length || 1), 0))} سطر` : 'لسه مفيش سيناريوهات';
-  } catch (e) { SCENARIOS = []; }
+    const data = await openSealed(await r.json(), pass);
+    SCEN_SINGLE = Array.isArray(data) ? data : (data.scenarios || []);
+    SCEN_META = { count: SCEN_SINGLE.length, lines: SCEN_SINGLE.reduce((n, x) => n + ((x.lines || []).length || 1), 0) };
+    scenCounter();
+  } catch (e) { SCEN_SINGLE = []; }
 }
 
-function showScenario() {
-  if (!SCENARIOS.length) { $('scenOut').innerHTML = '<p class="note">لسه مفيش سيناريوهات محمّلة.</p>'; return; }
-  const key = (x) => x.id || x.text;
-  let pool = SCENARIOS.filter((x) => !seenScen.has(key(x)));
-  if (!pool.length) { seenScen.clear(); pool = SCENARIOS.slice(); }
-  const pick = pool[Math.floor(Math.random() * pool.length)];
-  seenScen.add(key(pick));
+async function loadScenPart(i) {
+  const part = SCEN_PARTS[i];
+  if (!part) return null;
+  if (part.data) return part.data;
+  if (!part.loading) {
+    part.loading = (async () => {
+      try {
+        const url = './' + part.file.replace(/^\.?\//, '');
+        const r = await fetch(url, { cache: 'no-store' });
+        if (!r.ok) throw new Error('part ' + r.status);
+        const data = await openSealed(await r.json(), scenPass);
+        part.data = Array.isArray(data) ? data : (data.scenarios || []);
+        return part.data;
+      } catch (e) {
+        // a part that will not open hands the tab the whole set, so nothing is ever lost
+        await loadScenariosWhole(scenPass);
+        return null;
+      } finally { part.loading = null; }
+    })();
+  }
+  return part.loading;
+}
+
+function scenPick() {
+  const total = SCEN_META.count;
+  if (!total) return -1;
+  let g = Math.floor(Math.random() * total);
+  for (let i = 0; i < total && seenScen.has(g); i++) g = (g + 1) % total;
+  if (seenScen.has(g)) seenScen.clear();
+  return g;
+}
+
+async function showScenario() {
+  if (!SCEN_META.count) {
+    $('scenOut').innerHTML = '<p class="note">لسه مفيش سيناريوهات محمّلة.</p>';
+    return;
+  }
+  const g = scenPick();
+  let pick = null;
+  if (SCEN_SINGLE.length) {
+    pick = SCEN_SINGLE[g] || null;
+  } else {
+    const i = SCEN_PARTS.findIndex((p) => g >= p.start && g < p.start + p.count);
+    if (i >= 0) {
+      const data = await loadScenPart(i);
+      if (data) pick = data[g - SCEN_PARTS[i].start] || null;
+      // one part ahead in the background, so the next pick is usually instant
+      if (data && i + 1 < SCEN_PARTS.length && !SCEN_PARTS[i + 1].data) loadScenPart(i + 1);
+    }
+  }
+  if (!pick) { $('scenOut').innerHTML = '<p class="note">تعذّر تحميل السيناريو، جرّب تاني.</p>'; return; }
+  seenScen.add(g);
   // the lines are one continuous scene: the order is the meaning, so it is never shuffled
   const lines = Array.isArray(pick.lines) && pick.lines.length ? pick.lines : (pick.text ? [pick.text] : []);
   const tags = (pick.tags || []).map((t) => `<span class="tag" style="font-size:13px">${esc(t)}</span>`).join(' ');
   const head = [pick.place, pick.position, pick.level ? pick.level : '', pick.intensity ? `شدّة ${pick.intensity}` : ''].filter(Boolean).join(' · ');
+  // A long scene is never cut and never gets a scroller of its own: the card grows with the text and
+  // the page scrolls, so a 30-line scenario reads exactly like an 8-line one.
   $('scenOut').innerHTML = `<div class="card" style="background:var(--card2);border:1px solid var(--line)">
     ${head ? `<div class="note" style="margin-bottom:10px">${esc(head)}</div>` : ''}
     ${lines.map((l, i) => `<p style="margin:0 0 ${i === lines.length - 1 ? '12px' : (lines.length > 10 ? '12px' : '7px')};font-size:16px;line-height:1.9;max-height:none;overflow:visible">${esc(l)}</p>`).join('')}
