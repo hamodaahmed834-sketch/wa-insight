@@ -1070,7 +1070,17 @@ export class Engine {
           }
         }
         if (resolved) { _rule = "resolver"; choice = resolved; toneGuarded = true; shapeTone = true; }
-        if (greeting && !hostile) { choice = "دافي"; _rule = "greeting_warm"; toneGuarded = true; }
+        // A greeting inside a long text is not a greeting: a paste of Android code, a museum blurb and a
+        // logistics note all read warm because they carried «اهلا» or «صباح» somewhere. The greeting keeps
+        // its warmth when the message is short, when it opens with the greeting, or when it carries a real
+        // endearment — otherwise the sentence is about something else.
+        {
+          const _gt = String(text || "");
+          const _gtoks = _gt.trim().split(/[\s،.:؛!؟\n]+/).filter(Boolean).length;
+          const GREET_OPEN = /^\s*(?:اهلا|أهلا|هلا|هاي|سلام|صباح|صباحو|مساء|ازيك|إزيك|ازيكم|عامل|عامله|عاملة|عاملين|وحشني|وحشتيني|يسعد)/;
+          const WARM_MARK = /(وحشتني|وحشني|وحشتيني|حبيبي|حبيبتي|بحبك|تحبك|بيحبك|عايزك|عايزاك|قلبي|روحي|🥹|❤️|🥰|😍|🌹)/;
+          if (greeting && !hostile && (_gtoks <= 6 || GREET_OPEN.test(_gt) || WARM_MARK.test(_gt))) { choice = "دافي"; _rule = "greeting_warm"; toneGuarded = true; }
+        }
         // Laughter forces the reading. Measured on the shipped build: the layer produced مرح on 2 of the
         // frozen 300 and 7 of the short bench, which is the guard doing its job on false jokes and then
         // leaving real ones flat. This half only fires on evidence the guard would already accept.
@@ -1081,7 +1091,11 @@ export class Engine {
           // A laughing emoji softens a hurt clause, it does not erase it: «متضحكش انا لسه متضايق منك 😂» is
           // annoyed with a joke on the end, and forcing مرح there discards the half he meant.
           const hurtClause = HURT_PERSON.test(text || "");
-          if (marker && !hostile && !strong && !hurtClause && !WITHDRAWAL_FAMILY_RE.test(text || "") && choice !== "مرح") {
+          // A laugh next to a sincere word is a nervous laugh, not a joke: «حاضرررر يا روحي آسفه ♥️😂» and
+          // «بتديني ثقة والله💗😂» are warmth with a laugh on the end.
+          const SINCERE_RE = /(آسف|آسفه|أسفه|اسفه|محترم|ثقة|شكرا|شكرًا|يا\s+روحي|ربنا\s+يخليك)/;
+          if (marker && !hostile && SINCERE_RE.test(text || "")) { choice = "دافي"; _rule = "sincere_laugh"; toneGuarded = true; }
+          else if (marker && !hostile && !strong && !hurtClause && !WITHDRAWAL_FAMILY_RE.test(text || "") && choice !== "مرح") {
             choice = "مرح"; _rule = "humour_forced"; toneGuarded = true; humourForced = true;
           }
         }
