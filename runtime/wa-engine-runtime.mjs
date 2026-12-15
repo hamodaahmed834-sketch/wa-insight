@@ -2464,7 +2464,10 @@ export class Engine {
       // والله مفيش حاجه» are both something he means, not a door being shut. The dismissal has to be the
       // whole line, or the line has to be a closing phrase with nothing added to it.
       const _bare = _wt.replace(/[\s،.:؛!؟]+/g, ' ').trim();
-      const CLOSING_BARE = /^(مفيش حاجه|مش مهتم|زي ما تحب|زي ما انت شايف|براحتك|بعدين نتكلم|تمام كده|خلصنا|مش هشرح|مش دلوقتي)$/;
+      // «ابعتلي وانا اشوف» · «هشوف واقولك» · «انت حر» · «معنديش حاجه اقولها» · «مش هدخل في نقاش» ·
+      // «مش فارقه معايا» · «تمام يا فندم»: a deferral with no commitment, or a politeness that carries no
+      // interest. Both are withdrawal, and both were reading مرح or دافي.
+      const CLOSING_BARE = /^(مفيش حاجه|مش مهتم|زي ما تحب|زي ما انت شايف|براحتك|بعدين نتكلم|تمام كده|خلصنا|مش هشرح|مش دلوقتي|انت حر|معنديش حاجه اقولها|مش هدخل في نقاش|مش فارقه معايا|تمام يا فندم|ابعتلي وانا اشوف|هشوف واقولك|هشوف وابقى اقولك|هبعتلك)$/;
       // The dismissal has to be the whole line. A closing word inside a sentence that also carries
       // content is that content, not a door being shut.
       const closingShape = CLOSING_BARE.test(_bare) || /^(?:تمام|ماشي|خلاص|طيب)\s+(?:كده|كدا|خلاص|تمام)$/.test(_bare);
@@ -2486,7 +2489,9 @@ export class Engine {
       const _sf = String(text || "");
       const FORMULA = /(الله ينور عليك|برافو عليك|تسلم ايدك|تسلم ايديك|تسلم|ما شاء الله عليك|شكرا علي|شكرا على|شكرا لك|جامد يا|عاش يا)/;
       const NAMED_ACT = /(انت|انتي|عليك|عرفت|جيت|عملت|خبيت|نسيت|اتأخرت|مردتش|سبتني|قعدت|سكت|مش بتتغير|الزايد|في الوقت المناسب|محدش توقعه|بعد ما|من غير ما|لوحدي)/;
-      const WOUND2 = /(نسيت|خبيت|اتأخرت|مردتش|سبتني|مش بتتغير|الزايد|في الوقت المناسب|محدش توقعه|بعد ما|من غير ما|لوحدي|قعدت|سكت)/;
+      // A wound does not need a failure verb: «اللف والدوران» · «النصيحه اللي مطلبتشها» · «انت مش بتتغير»
+      // · «لما بتحكي عن نفسك» · «بجد كده؟» all say «you did me wrong» without naming a failed act.
+      const WOUND2 = /(نسيت|خبيت|اتأخرت|مردتش|سبتني|مش بتتغير|الزايد|في الوقت المناسب|محدش توقعه|بعد ما|من غير ما|لوحدي|قعدت|سكت|اللف والدوران|مطلبتشها|مطلبتوش|لما بتحكي عن نفسك|بجد كده|في المجره|في المجره كلها|يا شيخ)/;
       const SEXUAL2 = /(كس|طيز|زب|بزاز|نيك|لحس|مص|خرم|شفايف|كلوت)/;
       if (FORMULA.test(_sf) && NAMED_ACT.test(_sf) && WOUND2.test(_sf) && !SEXUAL2.test(_sf)
           && !/(❤️|🥰|😍|🫂|💗|🌹)/.test(_sf) && !/😂|🤣/.test(_sf)
