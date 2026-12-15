@@ -2523,6 +2523,29 @@ export class Engine {
           effect: "مدح في نفس السطر مع حقيقة بتناقضه: ده سخرية مش مدح" });
       }
     }
+    // ---- a threat reads by the room it is said in ----------------------------------------------------
+    // The same words are a joke between friends and a real threat after a fight: «هبهدلك في الشكل لما تيجي»
+    // is مرح when it lands after «اتأخرت عليا ساعه في القعده وانا بهزر» and غاضب when it lands after «خناقه
+    // حقيقيه بينا». The words carry no signal at all — the line before them does. So when a previous line
+    // is passed and this line is a threat shape, the room decides, and a real fight always wins over a joke.
+    if (prev) {
+      const _tp = String(text || "");
+      const _pp2 = String(prev || "");
+      const THREAT_LINE = /(هبهدلك|هبيعك|هخنقك|هذبحك|هفشخك|هضربك|هكسر|هقتل|هسيبك|هحرقلك|هجيبه|هعملك محضر|هفشخ|هولع فيك)/;
+      const PLAY_ROOM = /(بهزر|هزار|بمزح|مقلب|رهان|قعده|بنضحك|ضحك|اتأخرت عليا ساعه|صحاب)/;
+      const FIGHT_ROOM = /(خناق|مشاكل|زعيق|اتكلم وحش|خد فلوسي|مش راضي|مش هسامح|غلط كبيره|بينا مشكله|زعلان منك|ضرب|سب بعض)/;
+      if (THREAT_LINE.test(_tp)) {
+        if (FIGHT_ROOM.test(_pp2)) {
+          toneReported = "غاضب"; _rule = "threat_fight_room";
+          trace.unshift({ word: null, function: null, is_act: false, polarity: -1, gloss: "",
+            effect: "تهديد بعد خناق حقيقي: الكلام هنا مش هزار" });
+        } else if (PLAY_ROOM.test(_pp2)) {
+          toneReported = "مرح"; _rule = "threat_play_room";
+          trace.unshift({ word: null, function: null, is_act: false, polarity: -1, gloss: "",
+            effect: "تهديد في قعده هزار: الكلام هنا مش تهديد حقيقي" });
+        }
+      }
+    }
     // ---- praise that follows a hurt is sarcasm, not warmth -------------------------------------------
     // The words of a compliment are the same either way; what separates them is the line before it. When
     // the other side just apologised for the same fault, refused to make time, took a decision over him,
