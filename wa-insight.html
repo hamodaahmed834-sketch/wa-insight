@@ -99,9 +99,9 @@ a.ghost{background:var(--card2);color:var(--text);border:1px solid var(--line);p
   /* ---- تاب الشات واخد الصفحة: عمود واحد، الرسايل بتتمرّر، ومربع الكتابة ثابت تحت ---- */
   body.chat-mode main{padding:0}
   body.chat-mode #activity{display:none}
-  #tab-chat{display:flex;flex-direction:column;height:calc(100vh - var(--hdr,140px));height:calc(100dvh - var(--hdr,140px))}
+  #panel-chat{display:flex;flex-direction:column;height:calc(100vh - var(--hdr,140px));height:calc(100dvh - var(--hdr,140px))}
   /* التاب المخفي لازم يختفي فعلًا: قاعدة الـid بتغلب .hidden لو سيبتها كده */
-  #tab-chat.hidden{display:none}
+  #panel-chat.hidden{display:none}
   .chat-wrap{display:flex;flex-direction:column;flex:1;min-height:0;width:100%;max-width:780px;margin:0 auto;padding:0 12px}
   .chat-stats{background:var(--card);border:1px solid var(--line);border-radius:var(--r-sm);margin:10px 0 0;padding:10px 13px;font-size:13px}
   .chat-stats summary{cursor:pointer;display:flex;gap:10px;align-items:baseline;flex-wrap:wrap;list-style:none}
@@ -163,7 +163,7 @@ a.ghost{background:var(--card2);color:var(--text);border:1px solid var(--line);p
 </header>
 <main>
 
-  <section id="tab-chat">
+  <section id="panel-chat">
     <div class="chat-wrap">
       <details class="chat-stats" id="statsCard">
         <summary><span class="lbl">تفاصيل التدريب</span><span class="sum" id="statsSummary">بيحمّل…</span></summary>
@@ -205,7 +205,7 @@ a.ghost{background:var(--card2);color:var(--text);border:1px solid var(--line);p
     <p class="note" id="lockMsg"></p>
   </section>
 
-  <section id="tab-scen" class="hidden">
+  <section id="panel-scen" class="hidden">
     <div class="card">
       <div class="row" style="gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px">
         <button class="go" id="newScen">سيناريو جديد</button><button class="go" id="dlAll" style="background:var(--card2);color:var(--ink);border:1px solid var(--line)">تحميل كل السيناريوهات</button><span class="note" id="dlProg"></span>
@@ -214,7 +214,7 @@ a.ghost{background:var(--card2);color:var(--text);border:1px solid var(--line);p
       <div id="scenOut"></div>
     </div>
   </section>
-  <section id="tab-report" class="hidden">
+  <section id="panel-report" class="hidden">
   <section id="queueCard" class="card">
     <div class="row" style="justify-content:space-between;align-items:baseline">
       <h2 style="margin:0">طابور الوسوم</h2>
@@ -341,7 +341,7 @@ a.ghost{background:var(--card2);color:var(--text);border:1px solid var(--line);p
     <p class="note" id="footnote"></p>
   </section>
 
-  <section id="tab-log" class="hidden">
+  <section id="panel-log" class="hidden">
     <div class="card">
       <h2>السجل — كل دورة بتسيب أثر</h2>
       <details class="note"><summary>؟</summary>كل تحسين بيتسجل هنا: إيه اللي اتوسم، بأنهي موديل، الأرقام اللي طلعت، وإيه اللي اتغيّر بعده. الأرقام دي محسوبة مش مكتوبة باليد.</details>
@@ -353,12 +353,12 @@ a.ghost{background:var(--card2);color:var(--text);border:1px solid var(--line);p
     </div>
   </section>
 
-  <section id="tab-sem" class="hidden"></section>
+  <section id="panel-sem" class="hidden"></section>
   <!-- The download button serves downloads/latest.json: one standalone package that must come back
        zero on the sentence sweep (check_clean.py) before it replaces latest.json. This package has
        carried the user's own sentences three times, so trigger lists and WhatsApp system lines are
        fine; a sentence of his is not. -->
-  <section id="tab-tester" class="hidden">
+  <section id="panel-pick" class="hidden">
     <div class="card">
       <h2>اختبر أي جملة</h2>
       <details class="note"><summary>؟</summary>اكتب جملة بالمصري وشوف المحرك بيقرأها إزاي: الكلمات بعد التطبيع، والتصنيفات بدرجاتها، والمؤشرات اللي اشتغلت، والكلمات اللي طابقت.</details>
@@ -5111,19 +5111,19 @@ const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&':
 for (const tab of document.querySelectorAll('.tab')) {
   tab.onclick = () => {
     for (const t of document.querySelectorAll('.tab')) t.classList.toggle('on', t === tab);
-    $('tab-report').classList.toggle('hidden', tab.dataset.tab !== 'report');
-    $('tab-tester').classList.toggle('hidden', tab.dataset.tab !== 'tester');
+    $('panel-report').classList.toggle('hidden', tab.dataset.tab !== 'report');
+    $('panel-pick').classList.toggle('hidden', tab.dataset.tab !== 'tester');
     const modelTab = $('tab-model');
     if (modelTab) modelTab.classList.toggle('hidden', tab.dataset.tab !== 'model');
-    $('tab-log').classList.toggle('hidden', tab.dataset.tab !== 'log');
-    const chatTab = $('tab-chat');
+    $('panel-log').classList.toggle('hidden', tab.dataset.tab !== 'log');
+    const chatTab = $('panel-chat');
     if (chatTab) {
       const onChat = tab.dataset.tab === 'chat';
       chatTab.classList.toggle('hidden', !onChat);
       setChatMode(onChat);
       if (onChat) chatBoot();
     }
-    const scenTab = $('tab-scen');
+    const scenTab = $('panel-scen');
     if (scenTab) {
       const on = tab.dataset.tab === 'scen';
       scenTab.classList.toggle('hidden', !on);
