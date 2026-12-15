@@ -1657,12 +1657,22 @@ export class Engine {
           const _n = String(text || "");
           const _toks = _n.split(/[\s،.:؛!؟\n]+/).filter(Boolean);
           const NEGSET = new Set(["مش","ما","مب","مبت","لا","ولا","mesh","m4","msh","mish","ms","ma","la"]);
-          const FEELSET = new Set(["زعلان","زعلانه","حزين","حزينه","متضايق","متضايقه","تعبان","تعبانه","مبسوط","مبسوطه","مرتاح","مكسور","مكسوره","مقهور","مقهوره","حلو","حلوه","وحش","كويس","تمام","زهقان","زهقانه","طفشان","طفشانه","محبط","محبطه","فرحان","فرحانه","مخنوق","قلقان","قلقانه","خايف","خايفه"]);
+          // A negated NEGATIVE feeling is neutral («مش زعلان»), but a negated POSITIVE one is the opposite
+          // mood, not neutrality: «مش مبسوط» and «مش مرتاح» are complaints. «مش بخير» is its own case.
+          const NEG_FEEL = new Set(["زعلان","زعلانه","حزين","حزينه","متضايق","متضايقه","تعبان","تعبانه","مكسور","مكسوره","مقهور","مقهوره","وحش","زهقان","زهقانه","طفشان","طفشانه","محبط","محبطه","مخنوق","قلقان","قلقانه","خايف","خايفه","حلو","حلوه"]);
+          const POS_FEEL = new Set(["مبسوط","مبسوطه","كويس","تمام","فرحان","فرحانه"]);
+          // «مش مرتاح» is unease, not irritation: hesitation reads قلق, and that is what the dev suite accepts.
+          const UNEASE_FEEL = new Set(["مرتاح","مرتاحه"]);
           let _negFeel = false;
+          let _negPos = false;
+          let _negUnease = false;
           for (let i = 0; i < _toks.length - 1; i++) {
             const w = _toks[i];
             const isNeg = NEGSET.has(w) || /^mt[a-z0-9]+$/i.test(w);
-            if (isNeg && FEELSET.has(_toks[i + 1])) { _negFeel = true; break; }
+            if (!isNeg) continue;
+            if (NEG_FEEL.has(_toks[i + 1])) { _negFeel = true; break; }
+            if (POS_FEEL.has(_toks[i + 1])) { _negPos = true; break; }
+            if (UNEASE_FEEL.has(_toks[i + 1])) { _negUnease = true; break; }
           }
           const HURT_AFTER = /(وجعتني|وجعتنى|وجعني|زعلتني|جرحتني|كسرتني|ضايقني|تعبتني|هتعبني|كسرت\s+قلبي)/;
           // A negated feeling aimed at the listener is reassurance, not neutrality: «مش زعلان منك» tells
@@ -1670,7 +1680,19 @@ export class Engine {
           // stays محايد.
           const REASSURE = /(?:مش|ما|مب|مبت)\s+(?:زعلان|زعلانه|زعلانة|متضايق|متضايقه|متضايقة|مضايق|مضايقه|مضايقة|مخنوق|مخنوقه|مخنوقة|زهقان|زهقانه|زهقانة)\s+(?:منك|منكم|منكو|منكوا)(?![\u0621-\u064A])/;
           const REASSURE_WARM = /(?:يا\s+(?:عيوني|حبيبي|حبيبتي|قلبي|روحي|صاحبي)|😊|🥰|❤️|♥️|🙂)/;
-          if ((REASSURE.test(_n) || (_negFeel && REASSURE_WARM.test(_n))) && _toks.length <= 8) { choice = "دافي"; _rule = "reassurance_negated_feeling"; toneGuarded = true; shapeTone = true; }
+          // A contrast or a hurt after the negation is not reassurance: «مش زعلان منك بس وجعتني» still hurts.
+          const REASSURE_BLOCK = /(?:بس|لكن|بس\s+انا|بس\s+انتي|وجعتني|وجعتنى|وجعني|زعلتني|جرحتني|كسرتني|ضايقني|تعبتني|هتعبني|كسرت\s+قلبي)/;
+          // A negation followed by «بس/لكن» and a real mood is not a negation of that mood: the second half
+          // carries the sentence («مش زعلان بس تعبان»).
+          const CONTRAST_MOOD = /(?:بس|لكن)\s+(?:انا\s+|انتي\s+|انت\s+|أنا\s+)?(?:تعبان|تعبانه|تعبانة|زهقت|زهقانه|مخنوق|مخنوقه|مش\s+قادر|وجعان|وجعاني|حزين|حزينه|مضايق|متضايق)/;
+          const _cm = _n.match(CONTRAST_MOOD);
+          if (_negUnease) { choice = "قلق"; _rule = "negated_unease"; toneGuarded = true; shapeTone = true; }
+          else if (_negPos) { choice = "متضايق"; _rule = "negated_positive_feeling"; toneGuarded = true; shapeTone = true; }
+          else if (_cm && _negFeel && _toks.length <= 8) {
+            choice = /(?:تعبان|تعبانه|حزين|حزينه|مخنوق|وجعان|وجعاني)/.test(_cm[0]) ? "حزين" : "متضايق";
+            _rule = "contrast_mood"; toneGuarded = true; shapeTone = true;
+          }
+          else if ((REASSURE.test(_n) || (_negFeel && REASSURE_WARM.test(_n))) && _toks.length <= 8 && !REASSURE_BLOCK.test(_n)) { choice = "دافي"; _rule = "reassurance_negated_feeling"; toneGuarded = true; shapeTone = true; }
           else if (_negFeel && _toks.length <= 6 && !HURT_AFTER.test(_n)) { choice = "محايد"; _rule = "negated_feeling_1640"; toneGuarded = true; shapeTone = true; }
         }
         // ---- the dialect's own complaint words, and an emoji that is the whole message ------------------
@@ -1683,8 +1705,15 @@ export class Engine {
             [/(?:^|[\s،.:؛!؟\n])(?:و|ف)?(?:كرهتك|كرهتكم|كرهتكو|كرهتك\s+اوي)(?![\u0621-\u064A])/, "غاضب"],
             [/(?:^|[\s،.:؛!؟\n])(?:و|ف)?(?:مخنوق|مخنوقه|مخنوقة|مقموط|مقموطه|مقموطة|مش\s+طايق|مش\s+طايقة|مش\s+طايقه)(?![\u0621-\u064A])/, "متضايق"],
             [/(?:^|[\s،.:؛!؟\n])(?:و|ف)?(?:تعبت\s+(?:اوي|قوي|خالص|جدا|كتير)|تعبان\s+اوي|تعبانه\s+اوي)(?![\u0621-\u064A])/, "متضايق"],
+            [/(?:^|[\s،.:؛!؟\n])(?:و|ف)?(?:تعبت|تعبان|تعبانه|تعبانة|مخنوق|مخنوقه|مخنوقة)(?![\u0621-\u064A])/, "متضايق"],
+            [/(?:^|[\s،.:؛!؟\n])(?:و|ف)?مش\s+قادر(?:ه|ة)?\s+ابطل\s+ع(?:ياط|ياط|يّاط)(?![\u0621-\u064A])/, "حزين"],
+            [/(?:^|[\s،.:؛!؟\n])(?:و|ف)?مش\s+قادر(?:ه|ة)?\s+(?:اكلم|أكلم|اتكلم|أتكلم|اكلمه|اكلمها|ارد|أرد)(?:\s+حد)?(?![\u0621-\u064A])/, "متضايق"],
+            [/(?:^|[\s،.:؛!؟\n])(?:و|ف)?مش\s+(?:عارف|عارفه|قادر|قادره)\s+(?:انام|أنام|انم)(?![\u0621-\u064A])/, "قلق"],
+            [/(?:^|[\s،.:؛!؟\n])(?:و|ف)?(?:مش\s+هكمل|مش\s+هكمّل|مش\s+هكمل\s+خلاص)(?![\u0621-\u064A])/, "حزين"],
+            [/(?:^|[\s،.:؛!؟\n])(?:و|ف)?(?:مش\s+بخير|مش\s+بخير\s+خالص)(?![\u0621-\u064A])/, "حزين"],
+            [/(?:^|[\s،.:؛!؟\n])(?:و|ف)?(?:مش\s+(?:قادر|قادره|قادرة|قادرين|قادره\s+على|قادر\s+على))(?![\u0621-\u064A])/, "متضايق"],
           ];
-          const MOOD_FILLER = new Set(["انا","أنا","احنا","هو","هي","هم","و","ف","بجد","فعلا","جدا","اوي","خالص","قوي","والله","كده","دلوقتي","من","الشغل","الدنيا","نفسي","نفسى"]);
+          const MOOD_FILLER = new Set(["انا","أنا","احنا","هو","هي","هم","و","ف","بجد","فعلا","جدا","اوي","خالص","قوي","والله","كده","دلوقتي","من","الشغل","الدنيا","نفسي","نفسى","كمان","برضو","برضه","حاسس","حاسه","حاسة","اني","إني","انّي","فيك","فيكي","خلاص","الصبح","بليل"]);
           const NEG_BEFORE_MOOD = /(?:^|[\s،.:؛!؟\n])(?:و|ف)?(?:مش|ما|لا|مب|مبت)\s+(?:مخنوق|مخنوقه|مخنوقة|مقموط|مقموطه|مقموطة)(?![\u0621-\u064A])/;
           if (!NEG_BEFORE_MOOD.test(_mw)) {
             for (const [re, t] of MOOD_ABSENT_MAP) {
@@ -1721,6 +1750,28 @@ export class Engine {
             const _negBefore = _m ? NEG_MOOD.test(_i.slice(0, _m.index)) : false;
             if (_hit && !_negBefore) { _rule = "intensifier_family"; choice = _hit[1]; toneGuarded = true; shapeTone = true; }
             }
+          }
+        }
+        // ---- «مش عارف انام» with a reason after it is still a complaint --------------------------------
+        {
+          const _sl = String(text || "");
+          const _stoks = _sl.split(/[\s،.:؛!؟\n]+/).filter(Boolean);
+          if (_stoks.length <= 6 && /(?:^|[\s،.:؛!؟\n])(?:و|ف)?مش\s+(?:عارف|عارفه|قادر)(?:ه|ة)?\s+(?:انام|أنام|انم)(?![\u0621-\u064A])/.test(_sl)) {
+            choice = "قلق"; _rule = "cant_sleep"; toneGuarded = true; shapeTone = true;
+          }
+        }
+        // ---- a mood word with «خلاص» keeps its feeling ------------------------------------------------
+        // «زهقت خلاص» read بارد because the closing act took the sentence, while «زهقت» alone is متضايق:
+        // the ending is how he said it, not what he feels.
+        {
+          const _mc = String(text || "");
+          const MOOD_CLOSE = [
+            [/(?:زهقت|زهقان|زهقانه|مخنوق|مخنوقه|مضايق|متضايق|متضايقه|تعبت|تعبان|تعبانه)\s+خلاص|خلاص\s+(?:زهقت|زهقان|زهقانه|مخنوق|مخنوقه|مضايق|متضايق|تعبت|تعبان|تعبانه)/, "متضايق"],
+            [/(?:تعبان|تعبانه|حزين|حزينه|مكسور|مقهور)\s+خلاص|خلاص\s+(?:تعبان|تعبانه|حزين|حزينه)/, "حزين"],
+          ];
+          const _ctoks = _mc.split(/[\s،.:؛!؟\n]+/).filter(Boolean);
+          if (_ctoks.length <= 4) {
+            for (const [re, t] of MOOD_CLOSE) { if (re.test(_mc)) { choice = t; _rule = "mood_over_closing"; toneGuarded = true; shapeTone = true; break; } }
           }
         }
         // ---- «مش قادر» on its own is not a mood ---------------------------------------------------------
@@ -2063,7 +2114,10 @@ export class Engine {
     // it fixes 32 neutral rows that read as a feeling and breaks none.
     {
       const _ack = String(text || "").trim().replace(/[.،!؟?]+$/g, "").trim();
-      if (ACK_SET.has(_ack) && toneReported && toneReported !== "محايد") { toneReported = "محايد"; toneGuarded = true; }
+      // «خلاص» alone is a dismissal, not agreement: the acknowledgement rule swallowed the cold reading
+      // the closing act had already earned.
+      if (/^خلاص$/.test(_ack)) { toneReported = "بارد"; toneGuarded = true; }
+      else if (ACK_SET.has(_ack) && toneReported && toneReported !== "محايد") { toneReported = "محايد"; toneGuarded = true; }
     }
     return { label, acts, trace, move, move_act: moveAct, move_syntactic: moveSyntactic, tone_reported: toneReported,
       phrase: pm ? pm.phrase : null, phrase_guarded: phraseGuarded,
