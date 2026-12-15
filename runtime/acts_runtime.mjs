@@ -441,17 +441,23 @@ export function detectProvocation(text) {
   if (comparison.length) parts.push(`مقارنة «${comparison[0]}»`);
   if (replace.length) parts.push(`بديل «${replace[0]}»`);
   if (leaving.length) parts.push(`فعل ترك «${leaving[0][1]}»`);
+  // The card prints this line under the act, so a farewell must not describe itself as a threat:
+  // «هسيبك وامشي ومش هرجع تاني» read إقفال while the trace still said «تهديد: نية ترك».
   const effect = act === "reassurance"
     ? "طمأنة: نفي الترك — " + parts.join(" + ") + " (مش تهديد)"
     : (act === "betrayal"
       ? "خيانة: بديل أو مقارنة — " + parts.join(" + ")
-      : "تهديد: نية ترك — " + parts.join(" + "));
+      : (act === "closing"
+        ? "إقفال: ترك مع نفي الرجوع — " + parts.join(" + ")
+        : "تهديد: نية ترك — " + parts.join(" + ")));
   const gloss = act === "reassurance"
     ? "نية مستقبلية منفية عن الترك: تطمين إنه مش هيسيب، مش تهديد"
     : (act === "betrayal"
       ? "نية مستقبلية موجّهة للمخاطب ومعاها بديل أو مقارنة بحد تاني"
-      : "نية مستقبلية موجّهة للمخاطب بترك، من غير بديل ولا مقارنة");
-  return [act, { word: futures[0][1], function: "تهديد", is_act: true, effect, gloss }];
+      : (act === "closing"
+        ? "نية ترك مع نفي الرجوع في نفس الجملة: وداع، مش تهديد"
+        : "نية مستقبلية موجّهة للمخاطب بترك، من غير بديل ولا مقارنة"));
+  return [act, { word: futures[0][1], function: act === "closing" ? "إقفال" : "تهديد", is_act: true, effect, gloss }];
 }
 
 // A laughing marker removes the threat family wherever the act came from — the future detector or the
