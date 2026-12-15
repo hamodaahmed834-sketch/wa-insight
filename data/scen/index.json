@@ -1,7 +1,7 @@
 {
  "format": "wa-scen-index-1",
- "count": 331718,
- "lines": 17746333,
+ "count": 333516,
+ "lines": 17844563,
  "part_size": 300,
  "parts": [
   {
@@ -5531,8 +5531,38 @@
   },
   {
    "file": "data/scen/part-1106.enc.json",
-   "count": 218,
-   "lines": 12426
+   "count": 300,
+   "lines": 16341
+  },
+  {
+   "file": "data/scen/part-1107.enc.json",
+   "count": 300,
+   "lines": 15019
+  },
+  {
+   "file": "data/scen/part-1108.enc.json",
+   "count": 300,
+   "lines": 16800
+  },
+  {
+   "file": "data/scen/part-1109.enc.json",
+   "count": 300,
+   "lines": 16800
+  },
+  {
+   "file": "data/scen/part-1110.enc.json",
+   "count": 300,
+   "lines": 16800
+  },
+  {
+   "file": "data/scen/part-1111.enc.json",
+   "count": 300,
+   "lines": 16800
+  },
+  {
+   "file": "data/scen/part-1112.enc.json",
+   "count": 216,
+   "lines": 12096
   }
  ]
 }
