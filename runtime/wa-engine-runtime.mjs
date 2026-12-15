@@ -107,8 +107,8 @@ const WS_RE = /[ \t]+/g;
 import { loadLayer, composeTextFull, supports, isGreeting, ACT_AR, arDigits } from "./acts_runtime.mjs";
 // The acts that make the headline: what the message is doing, which the composer knows structurally.
 // The order the headline is chosen in: the specific doing first, the sentence properties last.
-// A headline has to be a meaning, not a grammatical feature: «جملة محايد · بلا فعل» and «جملة محايد · بلا فعل» are properties of a
-// sentence, «جملة محايد · بلا فعل» and «جملة محايد · بلا فعل» are what it is doing. The move reports the doing; the syntax comes back
+// A headline has to be a meaning, not a grammatical feature: «نفي» and «توكيد» are properties of a
+// sentence, «خيانة» and «رفض» are what it is doing. The move reports the doing; the syntax comes back
 // separately for the details panel, so a third of his messages never headline as grammar.
 // The admin and complaint acts are doings, not grammar: an expulsion or a complaint is what the message is
 // doing, so it belongs in the headline. They were added to the acts but not to this list, which is why the
@@ -128,7 +128,7 @@ const DECISIVE_ACTS = new Set(["betrayal", "disrespect", "neglect", "provocation
 // half of the betrayal accusations are flat or hurt rather than angry — so the guard excludes the warm
 // tones only, and a laughter marker removes the act before the guard is ever consulted.
 // بارد is in the batch (7 of 120) but it describes the accused going flat, not what the sentence is
-// doing, and it won the ranking on «جملة متضايق · خيانة» — a betrayal reading as cold rather
+// doing, and it won the ranking on «هروح أرتبط بواحدة أحسن منك» — a betrayal reading as cold rather
 // than hurt. Left out of the set so an accusation lands on a feeling; re-fit when the rows are split
 // by who is speaking.
 const NOT_WARM = ["محايد", "متضايق", "قلق", "غاضب", "حزين"];
@@ -140,7 +140,7 @@ const NOT_WARM = ["محايد", "متضايق", "قلق", "غاضب", "حزين"
 //     than right, the opposite of what a keyword rule would produce.
 const THREAT_TONES = ["متضايق", "حزين", "قلق", "غاضب"];
 const REFUSAL_TONES = ["محايد", "متضايق"];
-// عدم احترام is a draft, but a flat reading on «جملة متضايق · عدم احترام» is the worst single outcome in the set, so its
+// عدم احترام is a draft, but a flat reading on «قلة أدب» is the worst single outcome in the set, so its
 // tones are the ones disrespect actually carries and محايد is out until the labels say otherwise.
 const BETRAYAL_TONES = ["غاضب", "متضايق", "حزين", "بارد"];  // his own reading of the rival sentence: anger first
 const DISRESPECT_TONES = ["متضايق", "بارد"];  // the eight disrespect rows read متضايق; غاضب let a discriminative base drift
@@ -151,34 +151,34 @@ const WARM_TONES = ["دافي", "مرح", "محايد"];
 const ACK_SET = new Set(["ماشي","ماشى","تمام","اوك","أوك","اوكي","أوكي","حاضر","طيب","طب","ايوه","أيوه","ايوة","اه","آه","لا","لأ","نعم","اكيد","أكيد","بس","يعني"]);
 const WITHDRAWAL_FAMILY_RE = /(سيبني\s*في\s*حالي|سييبيني\s*في\s*حالي|سيبني\s*لوحدي|ابعد\s*عني|ابعدني\s*عنك|متكلمنيش|متكلمني|ملكش\s*دعوة\s*بيا|ملكش\s*دعوه\s*بيا|اخرج\s*من\s*حياتي|خلصت\s*الكلام\s*معاك|مش\s*عايز\s*اتكلم)/;
 // The other half of the humour guard. The layer never produces مرح from laughter: «😂😂» alone came back
-// محايد 23% and «جملة مرح · بلا فعل» alone is not a joke it recognises. So a marker has to force the reading, not
+// محايد 23% and «ههههههه» alone is not a joke it recognises. So a marker has to force the reading, not
 // merely be allowed to keep it. Narrow on purpose: only laughter that cannot be a complaint, only when no
-// act says the message is hostile, and never on a negated joke word («جملة حزين · بلا فعل (نفي)» is a serious statement).
+// act says the message is hostile, and never on a negated joke word («مش بهزر» is a serious statement).
 const LAUGH_FORCE_RE = /(😂|🤣|😹|ههه|هههه)/;
 const JOKE_WORD_RE = /(هزار|بهزر|بهرز|بمزح|بمزاح)/;
 const NEG_JOKE_RE = /(مش|ما|مب)\s*(بهزر|بهرز|بمزح|بمزاح|هزار)/;
-// «جملة مرح · بلا فعل» must not match inside «جملة مرح · بلا فعل»: as a bare substring it fired on «جملة غاضب · تهديد» (to expose you), so a
-// threat was read as a joke and skipped every guard that defers to laughter. A lookbehind keeps «جملة محايد · بلا فعل» and
-// «جملة مرح · بلا فعل» as humour and lets «جملة مرح · بلا فعل» stay a threat.
-// A thank-you that is not a thank-you. «جملة بارد · بلا فعل»، «جملة متضايق · عتاب»، «جملة متضايق · عتاب» — the words
+// «ضحك» must not match inside «فضحك»: as a bare substring it fired on «هفضحك في الجروب» (to expose you), so a
+// threat was read as a joke and skipped every guard that defers to laughter. A lookbehind keeps «بيضحكني» and
+// «بتضحك» as humour and lets «فضحك» stay a threat.
+// A thank-you that is not a thank-you. «شكرا علي الواجب»، «تسلم علي الخذلان»، «شكرا انك سبتني» — the words
 // thank and the sentence accuses. Giving those a شكر headline is worse than giving them none: the card would
 // tell the reader the sender is grateful when he is being bitter.
 // The rule is deliberately narrow, because a real thank-you lost is worse than a sarcasm missed: the thanks is
 // one of the commonest things said in a WhatsApp group and the sarcasm is not.
-// «جملة محايد · بلا فعل» counts as sarcasm in two cases only: it ENDS the thanks («جملة بارد · بلا فعل»، «جملة بارد · بلا فعل»، «جملة بارد · بلا فعل (إيموجي)»),
-// or what follows it is an accusation. It does not count at the start of the sentence («جملة دافي · شكر»)
-// and it does not count when the words after it finish the thanks («جملة متضايق · عتاب (نفي)»).
-// «جملة دافي · شكر» is excluded by name: it is the embarrassed thank-you, and the difference is the word, not يعني.
+// «يعني» counts as sarcasm in two cases only: it ENDS the thanks («شكرا يعني»، «شكرا يعني.»، «شكرا يعني 😂»),
+// or what follows it is an accusation. It does not count at the start of the sentence («يعني شكرا على كل حال»)
+// and it does not count when the words after it finish the thanks («شكرا يعني مش عارف اقولك ايه»).
+// «تسلم يعني» is excluded by name: it is the embarrassed thank-you, and the difference is the word, not يعني.
 const THANKS_EGYPT = /^(شكرا|شكرًا|شكراً|متشكر|مشكور)$/;
 const THANKS_ACCUSATION = /(علي\s+(الواجب|الخذلان|الخذلآن|اللي\s+عملته|اللي\s+عملتوه|الزحمه|الزحمة|القرف|الخره|الطريقه)|انك\s+(سبتني|سيبتني|سبتنى|خربتها|كسرتني))/;
 const STRIP_END = /[.,،؛:!?؟…\u200f\u200e]+$/g;
 // A thank-you that carries a negative description is not a thank-you either: «تسلم ايدك اللي خربت اللي كنا
-// بنعمله»، «جملة متضايق · عتاب»، «جملة متضايق · عتاب». The
+// بنعمله»، «ربنا يكرمك علي المكالمه اللي استمرت عشر ثواني»، «متشكر جدا علي الاهتمام اللي ملمستهوش». The
 // gratitude words are a frame and the sentence inside it is a complaint, so the frame is what has to give.
 // The markers are descriptions of a bad outcome, not opinions: a thanks that mentions a broken thing, a
 // missing effort or a waste of time is the sarcastic form, and a thanks that mentions effort is not.
-// «جملة محايد · بلا فعل (نداء)» on its own, and only that exact form. «جملة مش واضح · بلا فعل» is the most respectful address in Egyptian and
-// «جملة دافي · شكر (نداء)» is the most courteous thank-you there is — a marker that appears in both the sincere and the
+// «شكرا يا فندم» on its own, and only that exact form. «فندم» is the most respectful address in Egyptian and
+// «متشكر يا فندم» is the most courteous thank-you there is — a marker that appears in both the sincere and the
 // sarcastic usage is not a marker. So the rule is the whole message: شكرا + يا فندم + nothing else. Even then it
 // is not called sarcasm — it reads محايد, because "I do not know" is truer than guessing at a mood.
 const BARE_FORMAL_THANKS = /^\s*شكرا\s+يا\s+فندم[\s.!،؛؟…\u200f\u200e\u{1F300}-\u{1FAFF}]*$/u;
@@ -210,8 +210,8 @@ function isThanksSarcasm(t) {
 }
 // ---- normalisation before any rule: the engine has to see the word before it can read it --------
 // Two things the dialect writes that the lexicon does not: Arabic in Latin letters (franco), and a
-// letter stretched for emphasis («جملة محايد · بلا فعل», «جملة محايد · بلا فعل»). Both are spelling, not meaning, so both are
-// undone once here, before any act or tone rule runs. Laughter runs of «ه» are left alone — «جملة مرح · بلا فعل»
+// letter stretched for emphasis («نااااار», «تعباااان»). Both are spelling, not meaning, so both are
+// undone once here, before any act or tone rule runs. Laughter runs of «ه» are left alone — «هههههه»
 // is a word, and collapsing it would delete the humour signal.
 const FRANCO_WORDS = {
  "el": "ال",
@@ -344,7 +344,7 @@ function francoToArabic(word) {
   let out = "";
   for (const ch of s) out += (FRANCO_LETTERS[ch] !== undefined ? FRANCO_LETTERS[ch] : ch);
   // A letter-by-letter guess that lands on no word the engine knows is worse than leaving the token as it
-  // was written: «za7lan» guessed as «جملة دافي · بلا فعل» feeds the model a word that does not exist, which is a false
+  // was written: «za7lan» guessed as «زاحلان» feeds the model a word that does not exist, which is a false
   // signal, while the Latin token is at least honestly unknown.
   if (KNOWN_AR.size && /[\u0621-\u064A]/.test(out) && !KNOWN_AR.has(out)) return word;
   return out;
@@ -360,7 +360,7 @@ function normalizeForReading(text) {
 }
 
 const HUMOUR_MARK_RE = /(😂|🤣|😹|😆|😄|😅|😁|ههه|هزار|بهزر|بهرز|بمزح|بمزاح|(?<!ف)ضحك)/;
-// A promise to be in touch later: «جملة محايد · بلا فعل»، «جملة محايد · بلا فعل»، «جملة محايد · بلا فعل»، «جملة محايد · طلب».
+// A promise to be in touch later: «هكلمك بعدين»، «هكلمك بالليل»، «نتكلم بعدين»، «هبعتلك».
 const DEFER_RE = /(هكلمك|اكلمك|أكلمك|هكلمكوا|نتكلم|هبعتلك|هرد عليك|هرجعلك)/;
 // Exported so the page can read the act-to-tones table and refuse a model tone the act cannot carry.
 // It lives in the source rather than being added at deploy time: a file edited on the way to the page
@@ -799,7 +799,7 @@ export class Engine {
     const flags = ["conflict", "repair", "affection", "greeting", "goodbye", "gratitude", "refusal", "question_words"].filter((k) => lex[k].length);
     const flagWords = {}; for (const k of flags) flagWords[k] = lex[k].slice(0, 6);
     // The reading the panel shows is the subword layer's, so the withholding test runs on that one.
-    // The reading has two lines now, and the tone is never missing. He rejected «جملة محايد · بلا فعل (نفي)» as a
+    // The reading has two lines now, and the tone is never missing. He rejected «مش واضحة» as a
     // displayed outcome: a panel that says it does not know on a sentence whose meaning is obvious
     // reads as having given up. So: the move first (the act the composer actually knows), the tone
     // under it, always present, with its measured accuracy from the clarity map.
@@ -809,8 +809,8 @@ export class Engine {
     // rule above itself: the list of shapes grows, and a fallback that has to be told each one by name is
     // the same bug with a new list every round.
     let shapeTone = false;
-      // «جملة متضايق · بلا فعل (نفي)» is a mood, not a request: here «جملة حزين · طلب» is the self, not "I want". The act comes from
-      // the lexicon reading «جملة حزين · طلب» as طلب, so it is dropped where the frame is a complaint about the self.
+      // «مش طايق نفسي» is a mood, not a request: here «نفسي» is the self, not "I want". The act comes from
+      // the lexicon reading «نفسي» as طلب, so it is dropped where the frame is a complaint about the self.
       if (/(?:مش|مب|مبت|ما)\s+(?:طايق|طايقه|طايقة|قادر|قادرة|قادره)\s+نفسي/.test(text || "")) {
         acts = acts.filter((a) => a !== "request");
         if (moveAct === "request") { moveAct = null; move = null; }
@@ -825,23 +825,23 @@ export class Engine {
         else { [lab2, p2, probs2] = this.nbMulti(this.m.supervised.models.tone_subword, subwordTokens(toks2)); }
         toneProbs = probs2; toneRaw = Math.round(p2 * 1e4) / 1e4;
         let toneWish = false;
-        // A negated harm verb is not a threat: «جملة متضايق · تهديد (نفي)» said out loud is a promise. The act layer sees
+        // A negated harm verb is not a threat: «مش هقتلك» said out loud is a promise. The act layer sees
         // the verb and fires; the negation in front of it is what the layer does not read.
-        // «جملة محايد · بلا فعل» and «جملة محايد · بلا فعل» are idioms, not threats: the harm verb with a non-person
+        // «هكسر الدنيا» and «هضربها نومة» are idioms, not threats: the harm verb with a non-person
         // object is the language being playful about something else.
         // The object test: a harm verb is a threat when the object is a person, and a figure of speech
-        // when it is not. «جملة محايد · بلا فعل»، «جملة محايد · بلا فعل» و«جملة محايد · بلا فعل» were all reading تهديد — غاضب
+        // when it is not. «هكسر الشوكولاته»، «هضرب مثال بسيط» و«هقتل الوقت» were all reading تهديد — غاضب
         // because the class knew the verb and not what the verb was pointed at. The second person is the
         // object that matters for a threat to him, so an attached ك, or a named person, is what keeps it.
-        // «جملة محايد · بلا فعل» was also a hole for a different reason: the stand-down listed one spelling of the
+        // «هضربها نومه» was also a hole for a different reason: the stand-down listed one spelling of the
         // object, so the other spelling read تهديد on the live build. Both spellings now stand down.
         const NEUTRAL_MARGIN = 0;
         const HARM = "قتل|كسر|موت|خنق|ضرب|رتك|حرق|طعن|ذبح|فشخ|بهدل";
         const HARM_TO_LISTENER_RE = new RegExp("ه(?:" + HARM + ")ك");
         const PERSON_OBJ_RE = /(امك|ابوك|اهلك|نفسك|اخوك|اختك|امه|ابوه|امها|ابوها|ولادك|عيالك)/;
-        // The object is a person when it is attached to the verb («جملة متضايق · تهديد»), when the object noun carries
-        // his possessive («جملة غاضب · تهديد»), or when the object is a named person. Nothing else. Without the
-        // possessive check the rule killed a real threat while fixing «جملة محايد · بلا فعل», which is the
+        // The object is a person when it is attached to the verb («هضربك»), when the object noun carries
+        // his possessive («هكسر عضمك»), or when the object is a named person. Nothing else. Without the
+        // possessive check the rule killed a real threat while fixing «هكسر الشوكولاته», which is the
         // failure mode of every blocklist: it knows the examples and not the shape.
         const _words = (text || "").split(/\s+/);
         const _hi = _words.findIndex((w) => new RegExp("ه(?:" + HARM + ")").test(w));
@@ -871,22 +871,22 @@ export class Engine {
         const DEATH_WISH_RE = /(?:ياريتك|ياريت|يا\s*ريت|اتمن[يى]|اتمنّى|نفسي)\s+(?:\S+\s+){0,2}(?:تموت|تموتي|تموتوا|يموت|تختفي|تختفى|تغيب|ميت|ميتة|ميّت)/;
         if (DEATH_WISH_RE.test(text || "")) {
           toneWish = true;
-          // A wish that he die is not a request: «جملة دافي · طلب (تمني)» carries طلب in the layer and a death wish
+          // A wish that he die is not a request: «ياريت» carries طلب in the layer and a death wish
           // headlined as a request reads as asking him for something.
           acts = acts.filter((a) => a !== "request");
         }
-        // «جملة محايد · بلا فعل» is not always a negation: in «جملة محايد · بلا فعل» it is a relative particle, and it was putting a
+        // «ما» is not always a negation: in «لحد ما تيجي» it is a relative particle, and it was putting a
         // negation flag on a sentence that has none — a four-word sentence carrying two wrong readings.
-        // «جملة محايد · بلا فعل» and its siblings are relative particles too: «جملة دافي · بلا فعل» carried a
-        // negation act from «جملة محايد · بلا فعل» and read بارد — a love sentence turning cold.
+        // «كتر ما» and its siblings are relative particles too: «قلبي وجعني من كتر ما بحبك» carried a
+        // negation act from «ما» and read بارد — a love sentence turning cold.
         if (/(لحد|بعد|قبل|كل|وقت|كتر)\s*ما/.test(text || "")) {
           acts = acts.filter((a) => a !== "negation");
         }
-        // «جملة محايد · بلا فعل» is the conjunction "or", not a negation: «جملة محايد · إقفال (نفي + سؤال)» was carrying a negation act from it,
+        // «ولا» is the conjunction "or", not a negation: «خلصت ولا لسه؟» was carrying a negation act from it,
         // which marked the sentence hostile and blocked the greeting rule, so a plain question read as anger.
         // Only removed when no real negator is in the sentence.
-        // The -ش circumfix is a real negator too. «جملة محايد · بلا فعل» carries the negation act on its own, and with
-        // «جملة محايد · بلا فعل» next to it this guard was cancelling the act the layer had just added — two of our own rules
+        // The -ش circumfix is a real negator too. «مجبتش العيش» carries the negation act on its own, and with
+        // «ولا» next to it this guard was cancelling the act the layer had just added — two of our own rules
         // fighting, with the older one winning. Found by the deploy agent, not by me.
         if (/(^|\s)ولا(\s|$)/.test(text || "")
             && !/(^|\s)(مش|ما|مب|مبت|مفيش)(\s|$)/.test(text || "")
@@ -900,12 +900,12 @@ export class Engine {
         moveAct = MOVE_ORDER.find((a) => MEANINGFUL_ACTS.has(a) && acts.includes(a)) || null;
         const synAct = MOVE_ORDER.find((a) => SYNTACTIC_ACTS.has(a) && acts.includes(a)) || null;
         moveSyntactic = synAct ? (ACT_AR[synAct] || synAct) : null;
-        // The guard follows the headline, not the first act in the list: «جملة دافي · طمأنة (نفي)» carries reason,
+        // The guard follows the headline, not the first act in the list: «ومش هسيبك» carries reason,
         // negation and reassurance, and the reading must be constrained by طمأنة, not by نفي.
         let decisive = (moveAct && DECISIVE_ACTS.has(moveAct)) ? moveAct : acts.find((a) => DECISIVE_ACTS.has(a));
         move = moveAct ? (ACT_AR[moveAct] || moveAct) : null;
         let choice = lab2;
-        // ---- «جملة محايد · بلا فعل» must be a decision, not the default ------------------------------------------------
+        // ---- «محايد» must be a decision, not the default ------------------------------------------------
         // The trainer labelled 300 random rows the engine called محايد, blind to the prediction: 68 of 251
         // were wrong, 29 of them متضايق. Across all 66,570 محايد rows that is roughly 18,034 wrong readings
         // — the engine does not break on the clear sentences, it flattens. So محايد stays only when it leads
@@ -937,7 +937,7 @@ export class Engine {
           _rule = "tone_guard_368";
           toneGuarded = choice !== lab2;
         }
-        // A threat that names physical harm is anger, not annoyance: «جملة غاضب · تهديد» read متضايق once the base
+        // A threat that names physical harm is anger, not annoyance: «هقتلك» read متضايق once the base
         // layer became discriminative. The softer threats keep the labelled set, which is why this keys on
         // the verb of harm rather than on the act alone.
         if (decisive === "threat" && /(هقتل|هموت|هرتك|هكسر|هضرب|هخنق|هحرق|هطعن|هذبح|هفشخ|هبهدل)/.test(text || "")
@@ -950,7 +950,7 @@ export class Engine {
         // (a corpus sentence), recorded as a trade rather than a straight improvement.
         // The guard now yields to a confident model, but only when nothing hostile is in the sentence: a
         // hostile act or an insult word outranks the probability, the same way an act outranks a shape. Without
-        // that half, the relaxation let «جملة متضايق · عدم احترام (نفي + مخاطبة)» read مرح, which is a card
+        // that half, the relaxation let «انت اسوء واحد في الجروب ومش ناوي تتعدل» read مرح, which is a card
         // calling an attack a joke.
         const HOSTILE_WORD = /(غبي|فاشل|حقير|تافه|رخيص|وسخ|قذر|حيوان|ولا\s*حاجه|قليل\s*(ال)?(اصل|ذوق|تربيه)|ابن\s*(ال)?(كلب|متناكه|صايعه)|اسوء|أسوأ|اسوا|تتعدل)/;
         if (choice === "مرح" && !HUMOUR_MARK_RE.test(text || "")
@@ -958,12 +958,12 @@ export class Engine {
           // The next non-warm candidate: a refused joke must not become warmth either.
           // A refused joke must not become anger either: with no hostile act in the sentence, غاضب is not
           // a candidate, or a kidnapping joke reads as rage because it was the largest of four tiny
-          // numbers. Measured on «جملة مرح · بلا فعل»: مرح 0.88 refused, then غاضب 0.02 chosen.
+          // numbers. Measured on «هخطفك واروح بيك البلد»: مرح 0.88 refused, then غاضب 0.02 chosen.
           const ranked = Object.entries(probs2 || {})
             .filter(([k]) => k !== "مرح" && k !== "دافي" && !(k === "غاضب" && !hostile))
             .sort((a, b) => b[1] - a[1]);
-          // The guard refuses «جملة محايد · بلا فعل»; it must not hand the row to the runner-up, which is usually a negative
-          // label on a short line that carried no feeling at all: «جملة محايد · سؤال» became قلق and «جملة محايد · طلب (نفي)» became
+          // The guard refuses «مرح»; it must not hand the row to the runner-up, which is usually a negative
+          // label on a short line that carried no feeling at all: «ازاي» became قلق and «يلا حصل خير» became
           // متضايق. A short line with no explicit negative signal goes to محايد instead.
           const _gt = (text || "").split(/[\s،.:؛!؟\n]+/).filter(Boolean);
           const NEG_SIGNAL = /(😡|😠|😤|😒|🙄|😢|💔|زعل|متضايق|مضايق|غاضب|كره|قرف|زهق|تعب|مش\s+طايق|مش\s+قادر|وحش|سيء|سيبني|سيبوني|سبني|بطلي|بطل|كفايه|كفاية|مش\s+عايز|بلاش)/;
@@ -971,7 +971,7 @@ export class Engine {
           _rule = "humour_guard_946";
           toneGuarded = true; humourRefused = true;
         }
-        // The withdrawal and boundary family cannot be warm. «جملة حزين · بلا فعل» read دافي 59% on the build
+        // The withdrawal and boundary family cannot be warm. «اخرج من حياتي» read دافي 59% on the build
         // before this, which is a worse failure than a joke on an insult: warmth there is the reading
         // that makes him stop trusting the page. Narrow on purpose — دافي is the commonest positive
         // tone and a general warm guard would break more than it fixes.
@@ -1002,12 +1002,12 @@ export class Engine {
         // If the object test says this is not a threat, the anger is not supported either: a figure of
         // speech about chocolate should not read غاضب just because the verb was violent. The act stood
         // down for a reason, and the mood has to follow the act or the panel contradicts itself.
-        // «جملة محايد · بلا فعل» was landing in مرح after the object test: the false threat went and the joke guard
+        // «هكسر البيضه» was landing in مرح after the object test: the false threat went and the joke guard
         // then invented a joke. A harm verb pointed at a thing is a figure of speech about that thing, so
         // it reads neutral and the mood stops there.
-        // An explicit humour cue wins over the object path. «جملة مرح · بلا فعل» was reading محايد
+        // An explicit humour cue wins over the object path. «هكسر البيضه من الضحك» was reading محايد
         // after the object test: the false threat went, and with it the joke that was actually there.
-        // «جملة مرح · بلا فعل» never moved because the marker path fired before the object path could
+        // «هقتلك من الضحك» never moved because the marker path fired before the object path could
         // decide, so this only restores the tie the object rule broke. Narrow on purpose: the cue has
         // to be in the sentence, and the harm has to have stood down for an object, not a person.
         if (harmStoodDown) {
@@ -1028,7 +1028,7 @@ export class Engine {
           _rule = "temporal_frame_joke";
           toneGuarded = true;
         }
-        // A request on a temporal frame carries no mood. «جملة محايد · طلب» and «جملة محايد · طلب»
+        // A request on a temporal frame carries no mood. «بعد ما تخلص كلمني» and «قبل ما تنام قولي»
         // were طلب — محايد on the build before the frame became a prior, and came back sad and annoyed
         // once the content got its vote: scheduling a request has no feeling in it, so where the act is
         // a request the frame still wins. This is the one place the prior is not overridden, and it is
@@ -1071,7 +1071,7 @@ export class Engine {
         }
         if (resolved) { _rule = "resolver"; choice = resolved; toneGuarded = true; shapeTone = true; }
         // A greeting inside a long text is not a greeting: a paste of Android code, a museum blurb and a
-        // logistics note all read warm because they carried «جملة دافي · بلا فعل» or «جملة مرح · بلا فعل» somewhere. The greeting keeps
+        // logistics note all read warm because they carried «اهلا» or «صباح» somewhere. The greeting keeps
         // its warmth when the message is short, when it opens with the greeting, or when it carries a real
         // endearment — otherwise the sentence is about something else.
         {
@@ -1088,28 +1088,28 @@ export class Engine {
           const marker = LAUGH_FORCE_RE.test(text || "") || (JOKE_WORD_RE.test(text || "") && !NEG_JOKE_RE.test(text || ""));
           const strong = /(مش\s*ممكن|مش\s*هقدر|مستحيل|مش\s*اقدر)\s+(اقول|أقول)/.test(text || "")
             && /(مش\s*بحبك)/.test(text || "");
-          // A laughing emoji softens a hurt clause, it does not erase it: «جملة متضايق · بلا فعل (إيموجي)» is
+          // A laughing emoji softens a hurt clause, it does not erase it: «متضحكش انا لسه متضايق منك 😂» is
           // annoyed with a joke on the end, and forcing مرح there discards the half he meant.
           const hurtClause = HURT_PERSON.test(text || "");
-          // A laugh next to a sincere word is a nervous laugh, not a joke: جملة اعتذار: موافقة ممدودة + نداء دلع + أسف + قلب وضحك and
-          // «جملة دافي · بلا فعل (إيموجي)» are warmth with a laugh on the end.
+          // A laugh next to a sincere word is a nervous laugh, not a joke: «حاضرررر يا روحي آسفه ♥️😂» and
+          // «بتديني ثقة والله💗😂» are warmth with a laugh on the end.
           const SINCERE_RE = /(آسف|آسفه|أسفه|اسفه|محترم|ثقة|شكرا|شكرًا|يا\s+روحي|ربنا\s+يخليك)/;
           if (marker && !hostile && SINCERE_RE.test(text || "")) { choice = "دافي"; _rule = "sincere_laugh"; toneGuarded = true; }
           else if (marker && !hostile && !strong && !hurtClause && !WITHDRAWAL_FAMILY_RE.test(text || "") && choice !== "مرح") {
             choice = "مرح"; _rule = "humour_forced"; toneGuarded = true; humourForced = true;
           }
         }
-        // A promise to reply later is not a feeling. «جملة حزين · بلا فعل (نفي)» came back حزين from the
+        // A promise to reply later is not a feeling. «انا مشغول شويه هكلمك بالليل» came back حزين from the
         // tone layer with nothing in the acts to correct it; the deferral is the whole message.
-        // A promise to reply later is not a feeling, and it is not cold either: «جملة محايد · بلا فعل» came back
+        // A promise to reply later is not a feeling, and it is not cold either: «هنام واكلمك بكره» came back
         // بارد because the continuation act kept the reading, which is the owner's named control.
         if (DEFER_RE.test(text || "") && !/(مش|ما|لن)\s*(هرد|هكلم|اكلمك|هبعتلك)/.test(text || "")
             && !acts.some((a) => ["threat", "betrayal", "disrespect", "provocation"].includes(a))
             && ["بارد", "متضايق", "غاضب"].includes(choice)) { choice = "محايد"; _rule = "deferral_1064"; toneGuarded = true; }
-        // «جملة دافي · بلا فعل (نفي)» is a declaration of love with two negations in front of it. The
+        // «مش ممكن اقول اني مش بحبك» is a declaration of love with two negations in front of it. The
         // refusal act read it as a refusal, which is the opposite of what it says.
         // Two negations in front of a declaration affirm it, so the refusal act has no clause to fire
-        // on and stands down: the headline is the line he reads first, and «جملة محايد · بلا فعل» on «مش ممكن اقول اني مش
+        // on and stands down: the headline is the line he reads first, and «رفض» on «مش ممكن اقول اني مش
         // بحبك» agrees with the words and disagrees with the meaning.
         // A flat denial is not a refusal. Measured on the labelled pool: of 60 rows where a denial
         // headlines رفض, 47% are flat or warm and only 14 of 60 are hostile, and رفض claims a request
@@ -1121,7 +1121,7 @@ export class Engine {
         }
         if (/(مش\s*ممكن|مش\s*هقدر|مستحيل|مش\s*اقدر)\s+(اقول|أقول)/.test(text || "")
             && /(مش\s*بحبك|مش\s*بحبك)/.test(text || "")) { choice = "دافي"; _rule = "love_affirm_negation"; toneGuarded = true; }
-        // A reproach after the reassurance keeps the reproach: «جملة سند: معية + نفي الترك … بس لما بتحتاجك مش
+        // A reproach after the reassurance keeps the reproach: «انا معاك ومش هسيبك … بس لما بتحتاجك مش
         // بتلاقيني وده اللي مضايقني». The act wins and the turn must not disappear with it.
         if (decisive === "reassurance" && /(^|\s)بس(\s|$)/.test(text || "")
             && /(مضايقني|بتضايقني|زعلان|زعلانة|وجعني|مش بتلاقيني|مش بترد)/.test(text || "")) {
@@ -1142,13 +1142,13 @@ export class Engine {
         {
           const tA = text || "";
           const hasAct = (a) => acts.includes(a);
-          // A prohibition needs a prohibited thing. «جملة دافي · بلا فعل» is affection said to one person, and a rule
+          // A prohibition needs a prohibited thing. «ممنوع تزعل» is affection said to one person, and a rule
           // act on it labels a warm line as administration.
           if (hasAct("rule")
               && !/ممنوع\s+(نشر|ارسال|إرسال|النشر|الكلام|السب|الشتم|الشتيم|الصور|الخروج|اللينك|اللينكات|لينكات|لينك|الروابط|روابط|الرابط|الارسال|الإرسال|الاعلان|الإعلان)/.test(tA)) {
             acts = acts.filter((a) => a !== "rule");
           }
-          // A complaint is about what someone else did not do. The lexicon already read «جملة متضايق · شكوى» as a plain
+          // A complaint is about what someone else did not do. The lexicon already read «مجاش» as a plain
           // negation, so a broken promise read دافي: nothing marked it as a complaint about a person.
           if (!hasAct("complaint") && !/(لو|لما|اذا|إذا)\s+(?:و?مجاش|و?مجوش|اتأخر)/.test(tA)
               && /(^|\s)و?(مجاش|مجوش|مجيتش|مجيتوش|ماردش|مردش|مردتيش|مكتبتيش|مبعتلوش|اتأخرت|اتأخروا|اتأخر)(\s|$)/.test(tA)) {
@@ -1156,12 +1156,12 @@ export class Engine {
           }
           // Egyptian negation is a circumfix, not a word: م…ش wraps the verb. The dictionary had a dozen of
           // these and the corpus has 348 rows with the shape, so this is the shape rather than the list.
-          // Two exclusions, both measured: the negative imperative «جملة دافي · بلا فعل»، «جملة محايد · بلا فعل» is consolation and
-          // reads warm, and «جملة محايد · بلا فعل»/«جملة محايد · بلا فعل (نفي)» are words of their own that the lexicon already handles.
+          // Two exclusions, both measured: the negative imperative «متزعلش»، «متقلقيش» is consolation and
+          // reads warm, and «معلش»/«مفيش» are words of their own that the lexicon already handles.
           // The negative imperative is a shape, not a word list: «متـ…ش» opening the sentence is an order not
-          // to do something («جملة مرح · بلا فعل»، «جملة دافي · بلا فعل»), while a past stem ending in ت is the speaker reporting
-          // («جملة محايد · بلا فعل» = I did not talk). The list stays as a fallback for the imperative forms that appear
-          // mid-sentence («جملة محايد · بلا فعل»).
+          // to do something («متضحكش»، «متزعلش»), while a past stem ending in ت is the speaker reporting
+          // («متكلمتش» = I did not talk). The list stays as a fallback for the imperative forms that appear
+          // mid-sentence («بس متقلقيش»).
           const shHit = tA.match(/(^|\s)(م[\u0621-\u064A]{2,}ش)(\s|$)/);
           const shWord = shHit ? shHit[2] : null;
           const imperative = !!shWord && /^مت/.test(shWord) && !/ت$/.test(shWord.slice(2, -1))
@@ -1184,9 +1184,9 @@ export class Engine {
             ["mediation", /(^|\s)(هدي|هدى|اهدوا|اهدو|اهدى|خلونا|خلينا)(\s|$)|بلاش\s*تكبير|الموضوع\s*مش\s*مستاهل|مش\s*مستاهل|كل\s*واحد\s*يقول\s*رايه|نسمع\s*بعض|بهدوء/],
             ["reproach", /(فيه\s*عضو\s*بيبعت|عضو\s*بيبعت|الراجل\s*ده\s*بيضايق|بيضايق\s*البنات|الكلام\s*ده\s*مش\s*مكانه|حد\s*يشرحلي|مش\s*عايز\s*اشوف\s*الكلام\s*ده|مش\s*عايزين\s*نشوف|ده\s*مش\s*اسلوب|مش\s*اسلوب\s*نتكلم)/],
           ];
-          // «جملة دافي · تحذير» was already in the lexicon as a warning word, and it means «don't». In an affectionate line
+          // «اوعي» was already in the lexicon as a warning word, and it means «don't». In an affectionate line
           // it is a plea, not a warning, so a warning needs a stated consequence in the same sentence.
-          // The lexicon carries danger words («جملة دافي · تحذير»، «جملة محايد · تحذير»، «جملة محايد · تحذير») as warning words. In an ordinary sentence
+          // The lexicon carries danger words («اوعي»، «خطر»، «بان») as warning words. In an ordinary sentence
           // they are not warnings to anybody: a phone call where the sound will be on speaker, or a remark
           // about something risky, are descriptions. A warning has to carry a consequence, or be the word
           // تحذير itself.
@@ -1195,7 +1195,7 @@ export class Engine {
             acts = acts.filter((a) => a !== "warning");
           }
           const joking = /(😂|🤣|😹|ههه|يابني|يا\s*عم|يا\s*صاحبي)/.test(tA);
-          // A rule stated about anyone is a rule, not a removal: «جملة بارد · طرد» tells the
+          // A rule stated about anyone is a rule, not a removal: «اي حد ينشر لينك هيطلع من الجروب» tells the
           // group what happens, it does not expel the person in front of you.
           if (/(?:اي|أي)\s*حد\s+(?:ينشر|يبعت|يعمل|يكتب|يشارك)/.test(tA)) {
             acts = acts.filter((a) => a !== "expulsion");
@@ -1206,30 +1206,30 @@ export class Engine {
               if (re.test(tA) && !acts.includes(act)) {
                 acts.push(act);
                 // A shape-produced act carries its title, the same way it did on the live build: without
-                // this, «جملة محايد · قاعدة» and «جملة محايد · تذكير (نفي)» lose قاعدة and تذكير.
+                // this, «ممنوع ارسال الرسايل» and «اللي مش هيحضر يقول قبلها» lose قاعدة and تذكير.
                 // An admin act carries its title when the headline is empty or only a grammatical property:
-                // «جملة محايد · بلا فعل» should not outrank «جملة محايد · بلا فعل», and nothing that headlines today loses its title.
+                // «طلب» should not outrank «طرد», and nothing that headlines today loses its title.
                 if (!moveAct || SYNTACTIC_ACTS.has(moveAct)) { moveAct = act; move = ACT_AR[act] || act; }
               }
             }
           }
-          // A conditional expulsion is a warning: «جملة بارد · تحذير» tells him what will happen,
+          // A conditional expulsion is a warning: «لو كررت كده هشيلك من الجروب» tells him what will happen,
           // it does not expel him now, and the card shows the act.
           if (acts.includes("expulsion") && /(لو|لما|اذا|إذا).{0,24}(هشيلك|هتطلع|هحظرك|هطلعك)/.test(tA)) {
             acts = acts.filter((a) => a !== "expulsion");
             if (!acts.includes("warning")) acts.push("warning");
-            // The shapes loop already wrote «جملة محايد · بلا فعل» onto the card; the title has to come off with the act, or the
+            // The shapes loop already wrote «طرد» onto the card; the title has to come off with the act, or the
             // card keeps saying expulsion on a sentence whose act is now a warning.
             if (moveAct === "expulsion") { moveAct = null; move = null; }
             choice = "بارد"; _rule = "warning_cold"; toneGuarded = true;   // a stated consequence is cold, not furious
           }
           // An admin act carries its title whenever the headline is empty or only a grammatical property, in
-          // severity order. Without this, «جملة محايد · قاعدة» and «جملة محايد · تذكير (نفي)» lose قاعدة and
+          // severity order. Without this, «ممنوع ارسال الرسايل» and «اللي مش يحضر يقول قبلها» lose قاعدة and
           // تذكير that they had on the live build, which is a loss on the card rather than a gain.
           {
             const present = ["threat", "expulsion", "warning", "rule", "reproach", "complaint", "mediation", "reminder", "waiting"]
               .filter((a) => acts.includes(a));
-            // «جملة بارد · طرد» carries طلب + طرد; the card should say طرد, because the order to leave is what
+            // «اطلع بره الجروب» carries طلب + طرد; the card should say طرد, because the order to leave is what
             // the message is doing and the request is how it is phrased.
             if (present.length && (!moveAct || SYNTACTIC_ACTS.has(moveAct) || moveAct === "request")) {
               moveAct = present[0]; move = ACT_AR[moveAct] || moveAct;
@@ -1237,7 +1237,7 @@ export class Engine {
           }
           // No signal is not a feeling. A short message with nothing in it to read — no act, no feeling word, no
           // laughter, no question — was landing on a cold number because the model has nothing positive or
-          // negative to hold: «جملة محايد · بلا فعل» and «جملة محايد · بلا فعل (مخاطبة)» read متضايق. The fallback is محايد, capped at 20
+          // negative to hold: «انا في الطريق» and «انت اكلت» read متضايق. The fallback is محايد, capped at 20
           // characters because that is where the measured cold rows cluster (6 of 12 at <=12, 14 of 35 at 13-20,
           // 1 of 13 at 21-30); longer act-free sentences already read neutral.
           // A known shape keeps its feeling. The default is the LAST thing, not a rewrite of what the engine
@@ -1249,43 +1249,43 @@ export class Engine {
           // two of them scored مرح 0.956 and دافي 1.00. A warm reading of a threat is worse than a neutral one,
           // because neutral admits doubt and warm claims the opposite.
           const THREAT_SHAPE = /(هخليك|هخلي|هخليها)\s+(\S+\s+){0,2}(تندم|تضيق|تشوف|تحس|تتعب|تندمي)|هفضحك|هفضحكم|هتفضحك|هيفضحك|هيفضحكم|هبعتلك\s+(ناس|حد|واحد|الناس)|هجبلك\s+(حد|ناس)|(لو|لما)\s*\S*\s*.*هتشوف|هتشوف\s+(اللي|بعدين|حاجه)|انا\s*هوريك|هوريك\s+(انا|اللي)/;
-          // A fault attributed to the person: «جملة محايد · بلا فعل (مخاطبة)»، «جملة مرح · بلا فعل»، «جملة محايد · بلا فعل». Bare words are NOT this shape —
-          // «جملة محايد · بلا فعل» and «جملة محايد · بلا فعل» and «جملة محايد · بلا فعل» are banter between friends at 0-50% cold in the corpus, and the
+          // A fault attributed to the person: «انت X»، «شكلك X»، «قليل X». Bare words are NOT this shape —
+          // «عبيط» and «مجنون» and «خول» are banter between friends at 0-50% cold in the corpus, and the
           // whole point of the shape is that it needs a person and a predicate, not a word.
-          // Four acts the engine was reading correctly and not naming. A group admin writes «جملة دافي · شكر (نداء)»
-          // and «جملة دافي · ترحيب» all day, and the card came back with a feeling and no doing — the most common
+          // Four acts the engine was reading correctly and not naming. A group admin writes «شكرا يا شباب»
+          // and «نورت الجروب» all day, and the card came back with a feeling and no doing — the most common
           // thing in a WhatsApp group carried no act at all. The words are unambiguous, so the shape is the
           // word: no model needed, and no risk of the model's mood being replaced.
           const THANKS_SHAPE = /(شكرا|شكرًا|شكراً|متشكر|مشكور|تسلم|تسلمي|تسلموا|يسلمو|ربنا يكرمك|ربنا يكرمكم|جزاك الله|جزاكم الله)/;
           const WELCOME_SHAPE = /(اهلا بيك|أهلا بيك|اهلا بيكم|أهلا وسهلا|اهلا وسهلا|نورت|نورتوا|منور|منورين|يا هلا|حمدلله علي السلامه|حمد لله علي السلامة)/;
-          // A group notice is a reminder, not a request: «جملة محايد · تذكير» was landing with no act because
+          // A group notice is a reminder, not a request: «الجروب هيتقفل شويه» was landing with no act because
           // nothing in the lexicon says "this is an announcement".
           const REMINDER_SHAPE = /(الجروب|الجروپ|القروب|الجروب ده|المجموعه)\s*(هيتقفل|هيقفل|هيتشال|هيتوقف|هيتمسح)/;
-          // «جملة محايد · طلب (نفي)» before something the group is tired of is a prohibition, not a polite request. «بلاش تكرار
+          // «بلاش» before something the group is tired of is a prohibition, not a polite request. «بلاش تكرار
           // الموضوع ده» was headlined طلب, which claims he is asking for something when he is telling them to
           // stop. A prohibition is cold by nature, so the mood follows the act.
           const WARNING_SHAPE = /(بلاش|بلاشي)\s+(\S+\s+){0,2}(تكرار|تكرر|تعيد|تعود|تعمل كده|الكلام ده|الموضوع ده|كده)|(مش|ما)\s*(عايز|عاوز)\s*(اشوف|أشوف|تشوف|أشوف)\s+(\S+\s+){0,2}(الكلام ده|ده تاني|كده تاني|الموضوع ده)/;
           const DEFECT_SHAPE = /(انت|انتي|انتم|شكلك|شكلها)\s+(\S+\s+){0,2}(حيوان|غبي|فاشل|حقير|تافه|رخيص|وسخ|قذر|ولا\s+حاجه|قليل|هايف|سافل)|قليل\s+(ال)?(اصل|ذوق|تربيه|نفس)|ابن\s+(ال)?(كلب|متناكه|صايعه)|شكلك\s+(رخيص|وحش|غبي)/;
-          // Passive harm aimed at the listener. «جملة غاضب · تهديد» read دافي on the shipped build: a threat in the
+          // Passive harm aimed at the listener. «هيتكسر عضمك» read دافي on the shipped build: a threat in the
           // passive voice, where the doer is unnamed and the object belongs to the person being threatened.
           // The "speaker does it" rule does not apply here — the harm is still aimed at him, and the possession
           // (his bones, his face, his reputation) is what says so.
-          // Possession of the listener. «جملة محايد · بلا فعل» is deliberately NOT here: «جملة محايد · بلا فعل» is exhaustion,
+          // Possession of the listener. «نفسك» is deliberately NOT here: «هتقتل نفسك من الشغل» is exhaustion,
           // not a threat against the person being spoken to.
           const ADDRESSEE_OWN = /(عضمك|راسك|رأسك|وشك|ضهرك|ظهرك|ايدك|إيدك|يدك|سمعتك|شرفك|كرامتك|دمك|رجلك|قفاك|سنك|سنانك|ودنك|عينك|رقبتك|كتفك|بطنك|ضلوعك|صوابعك|صباعك)/;
           const PASSIVE_HARM = /(هيت|هتت|هنت|هت)[ء-ي]{0,4}(كسر|ضرب|شتم|فضح|قتل|علق|ظبط|هزق|دبح|حرق|طعن)/;
           // The shape is the COMBINATION, not the verb: passive harm aimed at the listener. A passive verb on its
-          // own, with no subject noun beside it, has the listener as its subject («جملة غاضب · تهديد»). Anything with a noun
+          // own, with no subject noun beside it, has the listener as its subject («هتضرب»). Anything with a noun
           // subject is a description — a glass that will break, a heart that will break, dinner that will burn —
           // and protecting the verb alone is what stopped the neutral default from repairing those readings.
           const PASSIVE_AIMED = new RegExp("(?=.*" + PASSIVE_HARM.source + ")(?=.*" + ADDRESSEE_OWN.source + ")");
-          // Standing alone counts only for harm nobody says by accident. «جملة محايد · بلا فعل» is left out of the standalone form
+          // Standing alone counts only for harm nobody says by accident. «ظبط» is left out of the standalone form
           // because it is also how people say "it will get sorted", so it needs a possession to be a threat.
           const PASSIVE_ALONE = new RegExp("^\\s*(هيت|هتت|هنت|هت)[ء-ي]{0,4}(كسر|ضرب|شتم|فضح|قتل|علق|هزق|دبح|حرق|طعن)\\s*[.!،]?\\s*$");
           // The third condition, and all three parts are needed: a condition word, a passive harm whose subject is
           // the listener (هتت/هت with no noun after the verb), and nothing between the verb and the condition.
-          // «جملة غاضب · تهديد» is a threat; «جملة محايد · بلا فعل» has us as the subject, and «جملة دافي · بلا فعل»
-          // and «جملة محايد · بلا فعل» carry a noun after the verb, so they keep their old reading.
+          // «هتتضرب لو كلمته» is a threat; «هنتكسر لو خسرنا» has us as the subject, and «هتتظبط الدنيا لو روقنا»
+          // and «هتحرق الاكل لو سبتها» carry a noun after the verb, so they keep their old reading.
           const PASSIVE_COND_ADDRESSEE = /(هتت|هت)[ء-ي]{0,4}(كسر|ضرب|شتم|فضح|قتل|علق|ظبط|هزق|دبح|حرق|طعن)\s*(لو|لما)\s/;
           const EXIT_SHAPE = /(اخرج|اطلع|امشي|ماشي|سايب|سايبلك|سايبه|سايبهالك|خارج|طالع)\s*(من|عن|بره)?\s*(حياتي|البيت|الجروب|دنيتي|الدنيا)|(ملكش|مالكش|ملهمش|ملكمش)\s*(دعوه|دعوة|كلام)|متكلمنيش|متكلمني|(مش|ما)\s*(عايز|عاوز|عايزه|عاوزة)\s*(اكلمك|أكلمك|اتكلم|اشوفك)|(مش|ما)\s*(هكلمك|هتكلمك|هرد\s*عليك)|(ابعد|بعد)\s*عني|(بلاش|بطل)\s*(تكلمني|تتكلم|تكلمنيش|نتكلم|نتكلمش|الكلام|كلام)|(مش|ما)\s*(هكلم|هتكلم|هرد)\s*(حد|علي حد|انتي|انت|اي\s*حد)?\s*(تاني)?|(قافل|قافله|هقفل|قفلت)\s*(ال)?(كلام|موبايل|تليفون|معاك|معاكي|معاكم)/;
           // A judgement about the relationship — a negated predicate aimed at the pair, not at a thing — is a
@@ -1306,7 +1306,7 @@ export class Engine {
           const ACCUSE_SHAPE = /(بت|بي)(زعق|شتم|عصب|ضايق|ستفز|ستعجل|صدق|فهم|سمع|كلم|ضرب|هزق)(ني|يني)|انت\s*بت\S*\s*ني|انتو\s*غلط/;
           const WORRY_SHAPE = /(قلقت|قلقان|قلقانه|قلقانة)\s*عليك/;
           // Past harm: with an apology or a mistake marker the reading is حزين, because the intention is what
-          // separates «جملة حزين · بلا فعل (نفي)» from «جملة غاضب · بلا فعل (نفي)». Without one it stays hostile.
+          // separates «جرحتك وانا مش قاصد» from «ضربتك امبارح ومش هعتذر». Without one it stays hostile.
           const HARM_SHAPE = /(كسرتك|ضربتك|خبطتك|وجعتك|جرحتك|شتمتك|كسرتلك|خدت\s+فلوسك)/;
           const HARM_SORRY = /(مش\s*قاصد|مش\s*قاصده|بالغلط|وانا\s*اسف|و\s*انا\s*اسف|انا\s*اسف|آسف|اسفه|من\s*غير\s*ما\s*اقصد|غلط\s*مني)/;
           const PROTECTED_SHAPE = new RegExp([WISH_SHAPE.source, THREAT_SHAPE.source, DEFECT_SHAPE.source,
@@ -1315,7 +1315,7 @@ export class Engine {
             PASSIVE_COND_ADDRESSEE.source,
             HARM_SHAPE.source, "سيبني"].join("|"));
           // A shape is not only protected from the fallback, it carries its own reading when the model had none.
-          // Otherwise the guard is a hole: «جملة متضايق · بلا فعل» and «جملة متضايق · رفض (نفي)» read neutral before the
+          // Otherwise the guard is a hole: «انا خارج من الجروب» and «مش عايز اكلمك تاني» read neutral before the
           // fallback existed, so protecting them protects nothing. The exit and the death wish are the two shapes
           // where a neutral reading is the most expensive kind of wrong.
           // Laughter outranks a shape: the same wording with a laughing emoji is banter, and a shape that
@@ -1323,10 +1323,10 @@ export class Engine {
           // that also wins over a cold reading it disagrees with — "I wish I never saw you again" is hostile
           // even when the model had already settled on sad.
           // Order, decided and written down: the death wish beats the laughter guard, and the laughter guard
-          // beats every other shape. An emoji makes «جملة دافي · بلا فعل» banter; it does not make a death wish banter,
+          // beats every other shape. An emoji makes «مطرود يابني» banter; it does not make a death wish banter,
           // because harm with a smile in it is still harm and the card has to show the warning, not the joke.
-          // A shape carries an ACT, not only a tone. «جملة غاضب · تهديد» was reading غاضب with the card
-          // saying «جملة محايد · بلا فعل», because no threat act fired and the headline fell back to the nearest act the
+          // A shape carries an ACT, not only a tone. «هخلي الدنيا تضيق عليك» was reading غاضب with the card
+          // saying «طلب», because no threat act fired and the headline fell back to the nearest act the
           // composer knew. A card that says one thing while the tone says another is how a user stops
           // trusting the app, so every shape below pushes its act and takes the title.
           const shapeAct = (act) => {
@@ -1335,9 +1335,9 @@ export class Engine {
               moveAct = act; move = ACT_AR[act] || act;
             }
           };
-          // A shape raises an act only when the SPEAKER does the thing. Not when he reports it («جملة محايد · بلا فعل»),
-          // not when he denies it («جملة متضايق · بلا فعل (نفي + مخاطبة)»), not when he apologises for it («جملة حزين · بلا فعل (نفي)»), and not
-          // when the same sentence carries affection («جملة دافي · عدم احترام (مخاطبة)»). A card that accuses the sender of an
+          // A shape raises an act only when the SPEAKER does the thing. Not when he reports it («هو قاله هيموتك»),
+          // not when he denies it («انت مش قليل»), not when he apologises for it («ضربتك امبارح بالغلط»), and not
+          // when the same sentence carries affection («انت غبي بس بحبك»). A card that accuses the sender of an
           // act he did not commit is worse than a card with no act at all.
           // Reported speech, both directions. The guard used to fire only when someone else was the subject,
           // so a man reporting his own words kept the act while a man reporting another's lost it. The rule is
@@ -1349,16 +1349,16 @@ export class Engine {
           const NEGATED_DEFECT = /(مش|ما|مب)\s+\S{0,8}\s*(قليل|غبي|فاشل|حقير|تافه|رخيص|وسخ)/.test(tA);
           const AFFECTION_MARK = /(بحبك|بحبها|بحبه|حبيبي|حبيبتي|يا\s*صاحبي|يا\s*غالي|بحبكم)/.test(tA);
           // The four naming shapes run before the harm shapes: none of them can be a threat or a wish, and
-          // putting them first keeps a thank-you containing «جملة دافي · شكر» from being read as anything else.
+          // putting them first keeps a thank-you containing «تسلم» from being read as anything else.
           if (WARNING_SHAPE.test(tA)) {
             // Not a refusal either: a refusal turns down a request that was made, and a prohibition is
-            // telling the group to stop. «جملة بارد · تحذير (نفي)» headlined رفض — the weaker claim.
+            // telling the group to stop. «انا مش عايز اشوف الكلام ده تاني» headlined رفض — the weaker claim.
             acts = acts.filter((a) => a !== "request" && a !== "refusal");
             shapeAct("warning");
             // The headline follows the prohibition even when the layer had already put a stronger-sounding act
             // in front of it: a refusal is the weaker claim here and it was winning the order.
             moveAct = "warning"; move = ACT_AR["warning"] || "تحذير";
-            // «جملة بارد · تحذير (نفي)» and «جملة بارد · تحذير (نفي)» were taking غاضب because the model's غاضب number happened to be
+            // «بلاش كده» and «بلاش تعيدها» were taking غاضب because the model's غاضب number happened to be
             // the larger of two small ones. A prohibition is cold: anger is only kept when something else in
             // the sentence is hostile in its own right.
             _rule = "harm_sorry_cold"; choice = acts.some((a) => a === "threat" || a === "betrayal" || a === "disrespect") ? choice : "بارد";
@@ -1390,7 +1390,7 @@ export class Engine {
           } else if (WELCOME_SHAPE.test(tA)) {
             shapeAct("welcome");
           } else if (REMINDER_SHAPE.test(tA)) {
-            // «جملة محايد · تذكير» read إقفال because «جملة بارد · إقفال» raises a closing act, and a closing act is about
+            // «الجروب هيقفل خلاص» read إقفال because «خلاص» raises a closing act, and a closing act is about
             // the sender ending the conversation — not about a group closing for a while. The notice wins.
             acts = acts.filter((a) => a !== "closing");
             shapeAct("reminder");
@@ -1419,14 +1419,14 @@ export class Engine {
               choice = "غاضب"; _rule = "threat_shape"; toneGuarded = true; shapeTone = true; shapeAct("threat");
             }
             else if (DEFECT_SHAPE.test(tA) && !NEGATED_DEFECT && !AFFECTION_MARK) {
-              // A fault attributed to the person is annoyed, not furious: «جملة متضايق · عدم احترام (نفي + مخاطبة)» and «جملة متضايق · عدم احترام» were
-              // expected متضايق/بارد, and only «جملة غاضب · عدم احترام (نداء)» was expected غاضب — which the model already
+              // A fault attributed to the person is annoyed, not furious: «انت ولا حاجه» and «شكلك رخيص» were
+              // expected متضايق/بارد, and only «يا ابن الكلب» was expected غاضب — which the model already
               // reads, so a cold reading is kept and only a warm or empty one is moved.
               if (!["بارد", "متضايق", "غاضب", "حزين"].includes(choice)) { choice = "متضايق"; _rule = "judge_shape"; }
               toneGuarded = true; shapeTone = true; shapeAct("disrespect");
             }
             else if (HARM_SHAPE.test(tA)) {
-              // Past harm carries NO act. Saying «جملة غاضب · بلا فعل» is as often a confession or an accusation of the other
+              // Past harm carries NO act. Saying «كسرتك» is as often a confession or an accusation of the other
               // person as it is an act of disrespect, and a card that accuses a man who is apologising of
               // disrespecting someone is the worst kind of wrong. An apology is sadness; a bare statement keeps
               // the hostile tone; a question or a reported claim leaves the reading to the model, as before.
@@ -1469,12 +1469,12 @@ export class Engine {
             choice = "محايد"; _rule = "form_fallback_1427"; toneGuarded = true;
           }
           if (joking) {
-            // The word «جملة بارد · طرد» is in the lexicon, so the joke has to take the act off after the lexicon has
+            // The word «مطرود» is in the lexicon, so the joke has to take the act off after the lexicon has
             // put it on, not before — and the headline with it, or the card keeps saying طرد on a joke.
             acts = acts.filter((a) => a !== "expulsion" && a !== "warning" && a !== "reproach");
             if (moveAct && ["expulsion", "warning", "reproach"].includes(moveAct)) { moveAct = null; move = null; }
           }
-          // A thanks that carries a complaint after it is not thanks: «جملة متضايق · شكر»
+          // A thanks that carries a complaint after it is not thanks: «تسلم ايدك علي الترتيب اللي كله لخبطه»
           // was reading دافي because this rule ran after the resolver had decided متضايق and overruled it.
           if (/^\s*(مبروك|الف\s*مبروك|شكرا|شكرًا|تسلم|تسلموا|تسلمي|ميرسي|ميرسى|نورتوا|نورت)/.test(tA)
               && !/(لخبطه|لخبطة|مشاكل|يندم|تندم|مفيش|سبت\s*كل|ضيعت|بوظت|الكارثة|الغباء|أسوأ|اسوأ)/.test(tA)
@@ -1489,7 +1489,7 @@ export class Engine {
                                 rule: ["محايد"], reproach: ["متضايق", "بارد", "غاضب"],
                                 complaint: ["متضايق", "بارد", "حزين"], mediation: ["محايد", "دافي"],
                                 reminder: ["محايد", "دافي"] };
-          // A stated warning is cold, not furious: «جملة بارد · تحذير» reads غاضب because the model hears the
+          // A stated warning is cold, not furious: «ده تحذير اخير ليك» reads غاضب because the model hears the
           // annoyance in it, but the message is doing an administrative thing and بارد is what it is doing.
           if (hasAct("warning") && /تحذير/.test(tA)) { choice = "بارد"; _rule = "admin_warning"; toneGuarded = true; }
           // Severity order, least severe first so the most severe act is the last writer: the loop used to run
@@ -1498,13 +1498,13 @@ export class Engine {
           for (const a of ADMIN_SEVERITY) {
             if (!hasAct(a)) continue;
             // Mediation is flat when it is a bare order to calm down, and warm when the tail affiliates or
-            // consoles: «جملة محايد · تهدئة (نداء)» is administration, «جملة محايد · تهدئة» is warmth, «متزعلش خلينا
+            // consoles: «هدي يا جماعه» is administration, «خلونا نهدي ونسمع بعض» is warmth, «متزعلش خلينا
             // نتكلم» is consolation. Length is not what separates them, the tail is.
             const affiliate = /(نسمع\s*بعض|متزعلش|مع\s*بعض|بهدوء|متخافش|خلينا\s*نتكلم)/.test(tA);
             const allowed = a === "mediation" ? (affiliate ? ["دافي", "محايد"] : ["محايد"]) : ADMIN_TONES[a];
             // An expulsion is a cold decision, not a feeling — unless the sentence carries a first-person
             // feeling of its own, in which case the hurt is the message.
-            // «جملة محايد · بلا فعل» contains «جملة مش واضح · بلا فعل», so the first-person test has to be a word, not a substring.
+            // «معانا» contains «انا», so the first-person test has to be a word, not a substring.
             const allowedFor = (a === "expulsion" && /(^|\s)(انا|أنا|زعلان|متضايق|وجعني)(\s|$)/.test(tA)) ? ["بارد", "متضايق"] : allowed;
             if (allowedFor.includes(choice)) continue;
             const probs = (toneProbs && typeof toneProbs === "object") ? toneProbs : {};
@@ -1546,11 +1546,11 @@ export class Engine {
           }
         }
         // ---- poisoned praise: a praise token, then a clause that reports a failure, in that order -----
-        // The praise word is never the signal by itself: «جملة دافي · شكر» is sincere and «جملة متضايق · عتاب»
+        // The praise word is never the signal by itself: «تسلم ايدك» is sincere and «تسلم ايدك اللي خربت»
         // is not. What separates them is that the same sentence reports something that went wrong after the
         // praise. The verb list is dialect morphology, not a short list of suite words. Order matters: a
         // failure mentioned before the praise is the speaker describing his own day. Word boundaries
-        // matter too: «جملة محايد · شكر» contains «جملة دافي · شكر». No bare praise word is read, and the previous message is
+        // matter too: «مستسلمة» contains «تسلم». No bare praise word is read, and the previous message is
         // never consulted.
         {
           const _p = String(text || "");
@@ -1566,10 +1566,10 @@ export class Engine {
         }
         // ---- poisoned praise, second slice: the praise comes back as the thing that failed -------------
         // No failure verb here. The contradiction is in how the praise is described: the same praise noun
-        // returns a second time and the sentence then shows what it was worth («جملة متضايق · عتاب»), or the
-        // praise is finished with a negative noun («جملة دافي · بلا فعل (نفي)»، «جملة متضايق · عتاب»), or the
-        // sentence uses a phrase that in Egyptian Arabic only ever means the thing went wrong («جملة دافي · بلا فعل»،
-        // «جملة دافي · بلا فعل»). A praise word with no contradicting second clause is never touched — the
+        // returns a second time and the sentence then shows what it was worth («نجم، نجم في الهبل»), or the
+        // praise is finished with a negative noun («مفيش حد زيك في التطنيش»، «شكرا على الخذلان ده»), or the
+        // sentence uses a phrase that in Egyptian Arabic only ever means the thing went wrong («خدمة العمر»،
+        // «الله يعين اللي بعده»). A praise word with no contradicting second clause is never touched — the
         // eight sincere controls are exactly that shape.
         {
           const _q = String(text || "");
@@ -1590,26 +1590,26 @@ export class Engine {
           }
         }
         // ---- an oath after praise must not turn the praise sad ----------------------------------------
-        // «جملة حزين · بلا فعل» alone reads حزين (the model learned it from pleading and complaint), and a sentence like
-        // «جملة دافي · بلا فعل» or «جملة دافي · شكر (نفي)» is sincere praise carrying an oath — the oath was deciding the whole
+        // «والله» alone reads حزين (the model learned it from pleading and complaint), and a sentence like
+        // «عاش والله» or «مشكور والله» is sincere praise carrying an oath — the oath was deciding the whole
         // reading. When the sentence has a praise marker and nothing negative in it, sadness is not a
         // candidate: a real compliment read as grief is a card that says the opposite of the message.
-        // A sad sentence that carries an oath and a negative word («جملة متضايق · بلا فعل») is untouched.
+        // A sad sentence that carries an oath and a negative word («والله تعبت») is untouched.
         {
           const _r = String(text || "");
           const PRAISE_ANY = /(?:^|[\s،.:؛!؟\n])(?:و|ف)?(?:(?:شكرا|متشكر|مشكور|تسلم|ربنا يخليك|ربنا يكرمك|ربنا يديم|الله ينور|الله عليك|برافو|عاش|بطل|تحفه|جامد|ذكي|شاطر|عبقري|نجم|عظيم|جميل|محترم|سندي|هندسه|يا هندسه))(?![\u0621-\u064A])/;
           const NEG_ANY = /(?:^|[\s،.:؛!؟\n])(?:و|ف)?(?:(?:مش|ما|مفيش|بلاش|مت|مبت|مشكله|تعب|زعل|وجع|وحش|صعب|كره|زهق|طفش|خذلان|تطنيش|ضيع|خرب|بوظ|نسي|ساب|قصرت|معرفتش|مقدرتش))(?![\u0621-\u064A])|تعب|زعل|وجع|وحش|صعب|كره|زهق|طفش/;
           if (choice === "حزين" && PRAISE_ANY.test(_r) && !NEG_ANY.test(_r)) { choice = "دافي"; _rule = "praise_over_sad"; toneGuarded = true; shapeTone = true; }
-          // A sincere thank-you that also closes the topic («جملة دافي · شكر») was headlined as a closing or as
+          // A sincere thank-you that also closes the topic («شكرا خلاص») was headlined as a closing or as
           // surrender, because those acts outrank thanks in the move order. A warm sentence with a thanks
-          // act keeps the thanks headline; a cold one («جملة بارد · إقفال (نداء)») is untouched.
+          // act keeps the thanks headline; a cold one («خلاص ماشي يا ... متشكرين») is untouched.
           if ((move === "إقفال" || move === "استسلام") && (choice === "دافي" || choice === "مرح")
               && (acts || []).includes("thanks")) { moveAct = "thanks"; move = ACT_AR["thanks"] || "شكر"; }
         }
         // ---- a complaint that names its objection -----------------------------------------------------
-        // «جملة محايد · بلا فعل (نفي)» plus a bare adjective is not a complaint: «جملة محايد · بلا فعل (نفي)» is praise and «جملة محايد · بلا فعل (نفي + مخاطبة)» is
+        // «مش» plus a bare adjective is not a complaint: «مش بطال» is praise and «مش هين اللي انت فيه» is
         // sympathy, both measured on the corpus. What reads as a complaint is the objection itself — a
-        // judgement the speaker is refusing to accept. So the shape lists the objection, never «جملة محايد · بلا فعل (نفي)» alone.
+        // judgement the speaker is refusing to accept. So the shape lists the objection, never «مش» alone.
         {
           const _c = String(text || "");
           const COMPLAINT = /(?:^|[\s،.:؛!؟\n])(?:و|ف)?(?:مش\s+(?:عاجبني|عاجبنيش|عاجبها|عاجبنا|مقبول|مظبوط))(?![\u0621-\u064A])/;
@@ -1620,7 +1620,7 @@ export class Engine {
         // ---- six feeling words the corpus never uses, read only in the frame that makes them a feeling --
         // These words have no corpus rows at all, so this is a product decision recorded in the log, not a
         // measurement. The frame is deliberately narrow: the word alone, or the word with a pronoun and a
-        // plain intensifier. «جملة محايد · بلا فعل» is not a feeling and «جملة محايد · بلا فعل» carries its object, so
+        // plain intensifier. «التليفون مكسور» is not a feeling and «زهقان من الشغل» carries its object, so
         // neither is read here. A negator anywhere skips the fill.
         {
           const _g = String(text || "");
@@ -1631,7 +1631,7 @@ export class Engine {
           const _gm = _g.match(FEEL_ABSENT);
           if (_gm && !NEG_ANY3.test(_g)) {
             const rest = _g.replace(FEEL_ABSENT, " ").trim().split(/\s+/).filter(Boolean);
-                        // A mood emoji merges with the word; a laughing one does not («جملة مرح · بلا فعل (نفي + إيموجي)» is banter).
+                        // A mood emoji merges with the word; a laughing one does not («مش قادر 😂😂» is banter).
             const IS_EMOJI_TOK = (w) => /^[\u{1F622}\u{1F62D}\u{1F494}\u{1F625}\u{1F620}\u{1F621}\u{1F92C}\u{1F612}\u{1F644}\uFE0F]+$/u.test(w);
             if (rest.length <= 2 && rest.every((w) => OK_EXTRA.has(w) || IS_EMOJI_TOK(w))) {
               const t = FEEL_TONE[_gm[0]] || "متضايق";
@@ -1642,7 +1642,7 @@ export class Engine {
         // ---- six feeling words the corpus never uses, read only in the frame that makes them a feeling --
         // These words have no corpus rows at all, so this is a product decision recorded in the log, not a
         // measurement. The frame is deliberately narrow: the word alone, or the word with a pronoun and a
-        // plain intensifier. «جملة محايد · بلا فعل» is not a feeling and «جملة محايد · بلا فعل» carries its object, so
+        // plain intensifier. «التليفون مكسور» is not a feeling and «زهقان من الشغل» carries its object, so
         // neither is read here. A negator anywhere skips the fill.
         {
           const _g = String(text || "");
@@ -1653,7 +1653,7 @@ export class Engine {
           const _gm = _g.match(FEEL_ABSENT);
           if (_gm && !NEG_ANY3.test(_g)) {
             const rest = _g.replace(FEEL_ABSENT, " ").trim().split(/\s+/).filter(Boolean);
-                        // A mood emoji merges with the word; a laughing one does not («جملة مرح · بلا فعل (نفي + إيموجي)» is banter).
+                        // A mood emoji merges with the word; a laughing one does not («مش قادر 😂😂» is banter).
             const IS_EMOJI_TOK = (w) => /^[\u{1F622}\u{1F62D}\u{1F494}\u{1F625}\u{1F620}\u{1F621}\u{1F92C}\u{1F612}\u{1F644}\uFE0F]+$/u.test(w);
             if (rest.length <= 2 && rest.every((w) => OK_EXTRA.has(w) || IS_EMOJI_TOK(w))) {
               const t = FEEL_TONE[String(_gm[0]).trim()] || "متضايق";
@@ -1662,7 +1662,7 @@ export class Engine {
           }
         }
         // ---- a negated feeling is not that feeling ----------------------------------------------------
-        // «جملة محايد · بلا فعل (نفي)» read as حزين and «جملة محايد · بلا فعل (نفي)» read as دافي: the negator fires as an act but the reading still
+        // «مش زعلان» read as حزين and «مش حلو» read as دافي: the negator fires as an act but the reading still
         // comes from the adjective, so the card says the opposite of the sentence. The test is adjacency, not
         // presence: a negator two words away from a feeling word is usually about something else, and a
         // sentence-wide test moved 422 corpus rows. The negator is read in Arabic and in the Latin spellings
@@ -1671,11 +1671,11 @@ export class Engine {
           const _n = String(text || "");
           const _toks = _n.split(/[\s،.:؛!؟\n]+/).filter(Boolean);
           const NEGSET = new Set(["مش","ما","مب","مبت","لا","ولا","mesh","m4","msh","mish","ms","ma","la"]);
-          // A negated NEGATIVE feeling is neutral («جملة محايد · بلا فعل (نفي)»), but a negated POSITIVE one is the opposite
-          // mood, not neutrality: «جملة متضايق · بلا فعل (نفي)» and «جملة قلق · بلا فعل (نفي)» are complaints. «جملة حزين · بلا فعل (نفي)» is its own case.
+          // A negated NEGATIVE feeling is neutral («مش زعلان»), but a negated POSITIVE one is the opposite
+          // mood, not neutrality: «مش مبسوط» and «مش مرتاح» are complaints. «مش بخير» is its own case.
           const NEG_FEEL = new Set(["زعلان","زعلانه","حزين","حزينه","متضايق","متضايقه","تعبان","تعبانه","مكسور","مكسوره","مقهور","مقهوره","وحش","زهقان","زهقانه","طفشان","طفشانه","محبط","محبطه","مخنوق","قلقان","قلقانه","خايف","خايفه","حلو","حلوه"]);
           const POS_FEEL = new Set(["مبسوط","مبسوطه","كويس","تمام","فرحان","فرحانه"]);
-          // «جملة قلق · بلا فعل (نفي)» is unease, not irritation: hesitation reads قلق, and that is what the dev suite accepts.
+          // «مش مرتاح» is unease, not irritation: hesitation reads قلق, and that is what the dev suite accepts.
           const UNEASE_FEEL = new Set(["مرتاح","مرتاحه"]);
           let _negFeel = false;
           let _negPos = false;
@@ -1689,22 +1689,22 @@ export class Engine {
             if (UNEASE_FEEL.has(_toks[i + 1])) { _negUnease = true; break; }
           }
           const HURT_AFTER = /(وجعتني|وجعتنى|وجعني|زعلتني|جرحتني|كسرتني|ضايقني|تعبتني|هتعبني|كسرت\s+قلبي)/;
-          // A negated feeling aimed at the listener is reassurance, not neutrality: «جملة دافي · بلا فعل (نفي)» tells
-          // him he is not the reason, and that is warmth. A negation that points at nobody («جملة محايد · بلا فعل (نفي)»)
+          // A negated feeling aimed at the listener is reassurance, not neutrality: «مش زعلان منك» tells
+          // him he is not the reason, and that is warmth. A negation that points at nobody («مش زعلان خالص»)
           // stays محايد.
           const REASSURE = /(?:مش|ما|مب|مبت)\s+(?:زعلان|زعلانه|زعلانة|متضايق|متضايقه|متضايقة|مضايق|مضايقه|مضايقة|مخنوق|مخنوقه|مخنوقة|زهقان|زهقانه|زهقانة)\s+(?:منك|منكم|منكو|منكوا)(?![\u0621-\u064A])/;
           const REASSURE_WARM = /(?:يا\s+(?:عيوني|حبيبي|حبيبتي|قلبي|روحي|صاحبي)|😊|🥰|❤️|♥️|🙂)/;
-          // A contrast or a hurt after the negation is not reassurance: «جملة حزين · بلا فعل (نفي)» still hurts.
+          // A contrast or a hurt after the negation is not reassurance: «مش زعلان منك بس وجعتني» still hurts.
           const REASSURE_BLOCK = /(?:بس|لكن|بس\s+انا|بس\s+انتي|وجعتني|وجعتنى|وجعني|زعلتني|جرحتني|كسرتني|ضايقني|تعبتني|هتعبني|كسرت\s+قلبي)/;
           const REASSURE_EMOJI_OK = REASSURE_WARM.test(_n) && !/(?:خالص|تماما|ابدا|ابداً)(?![\u0621-\u064A])/.test(_n);
           // A negation followed by «بس/لكن» and a real mood is not a negation of that mood: the second half
-          // carries the sentence («جملة حزين · بلا فعل (نفي)»).
+          // carries the sentence («مش زعلان بس تعبان»).
           const CONTRAST_MOOD = /(?:بس|لكن)\s+(?:انا\s+|انتي\s+|انت\s+|أنا\s+)?(?:تعبان|تعبانه|تعبانة|زهقت|زهقانه|مخنوق|مخنوقه|مش\s+قادر|وجعان|وجعاني|حزين|حزينه|مضايق|متضايق)/;
           const _cm = _n.match(CONTRAST_MOOD);
-          // A double negation is positive: «جملة محايد · بلا فعل (نفي)» is everything is fine, and the lexicon
-          // reading «جملة متضايق · بلا فعل (نفي)» inside it as a complaint is exactly the reassurance sentence people write.
-          // Word boundaries keep «جملة محايد · بلا فعل (نفي)» and «جملة محايد · بلا فعل (نفي)» from reading as a negator, the length limit keeps the
-          // rule out of a long sentence, and a contrast after it («جملة حزين · بلا فعل») cancels the positivity.
+          // A double negation is positive: «مفيش حاجه مش تمام» is everything is fine, and the lexicon
+          // reading «مش تمام» inside it as a complaint is exactly the reassurance sentence people write.
+          // Word boundaries keep «مشكلة» and «مشغول» from reading as a negator, the length limit keeps the
+          // rule out of a long sentence, and a contrast after it («بس انا زعلان») cancels the positivity.
           const DOUBLE_NEG = /(?:مفيش|مافيش)\s+(?:حاجه|حاجة|اي\s+حاجه|أي\s+حاجه)\s+(?:مش(?![\u0621-\u064A])|وحش(?:ه|ة)?(?![\u0621-\u064A]))/;
           const _dblToks = _n.split(/[\s،.:؛!؟\n]+/).filter(Boolean);
           if (DOUBLE_NEG.test(_n) && _dblToks.length <= 6 && !/(?:بس|لكن)/.test(_n)) { choice = "محايد"; _rule = "double_negation"; toneGuarded = true; shapeTone = true; }
@@ -1718,9 +1718,9 @@ export class Engine {
           else if (_negFeel && _toks.length <= 6 && !HURT_AFTER.test(_n)) { choice = "محايد"; _rule = "negated_feeling_1640"; toneGuarded = true; shapeTone = true; }
         }
         // ---- the dialect's own complaint words, and an emoji that is the whole message ------------------
-        // «جملة متضايق · بلا فعل»، «جملة متضايق · بلا فعل»، «جملة متضايق · بلا فعل (نفي)»، «جملة متضايق · بلا فعل (نفي)»، «جملة متضايق · بلا فعل»، «جملة غاضب · بلا فعل» all came back محايد: they have no
+        // «مخنوق»، «مقموط»، «مش قادر»، «مش طايق»، «تعبت اوي»، «كرهتك» all came back محايد: they have no
         // corpus row, so this is a product decision in the log, not a measurement. The frame is narrow — the
-        // word with at most a pronoun or an intensifier around it — so «جملة محايد · طلب (نفي)» stays untouched.
+        // word with at most a pronoun or an intensifier around it — so «مش قادر افتح الباب» stays untouched.
         {
           const _mw = String(text || "");
           const MOOD_ABSENT_MAP = [
@@ -1749,7 +1749,7 @@ export class Engine {
           }
         }
         // ---- an intensifier intensifies the mood word, it does not turn it warm -------------------------
-        // «جملة قلق · بلا فعل» came back دافي while «جملة قلق · بلا فعل» was قلق: the model reads «جملة دافي · بلا فعل» as affection. The word
+        // «قلقان اوي» came back دافي while «قلقان» was قلق: the model reads «اوي» as affection. The word
         // carries the family; the intensifier only raises it. The frame stays four tokens so a real
         // sentence keeps its context.
         {
@@ -1768,13 +1768,13 @@ export class Engine {
               const NEG_MOOD = /(?:^|[\s،.:؛!؟\n])(?:و|ف)?(?:مش|ما|مب|مبت)\s*$/;
             const _hit = FAMILY.find(([re]) => re.test(_i));
             const _m = _hit ? _i.match(_hit[0]) : null;
-            // «جملة محايد · بلا فعل (نفي)» is not «جملة حزين · بلا فعل»: a negator in front of the mood word stops the family.
+            // «مش زعلان خالص» is not «زعلان خاوي»: a negator in front of the mood word stops the family.
             const _negBefore = _m ? NEG_MOOD.test(_i.slice(0, _m.index)) : false;
             if (_hit && !_negBefore) { _rule = "intensifier_family"; choice = _hit[1]; toneGuarded = true; shapeTone = true; }
             }
           }
         }
-        // ---- «جملة قلق · بلا فعل (نفي)» with a reason after it is still a complaint --------------------------------
+        // ---- «مش عارف انام» with a reason after it is still a complaint --------------------------------
         {
           const _sl = String(text || "");
           const _stoks = _sl.split(/[\s،.:؛!؟\n]+/).filter(Boolean);
@@ -1783,7 +1783,7 @@ export class Engine {
           }
         }
         // ---- an agreement phrase of two words is agreement, not warmth --------------------------------
-        // «جملة محايد · بلا فعل» و«جملة محايد · بلا فعل» و«جملة محايد · بلا فعل (نفي)» و«جملة محايد · بلا فعل» read دافي: two-word agreements carry no feeling,
+        // «اكيد طبعا» و«تمام والله» و«لا طبعا» و«اه اوووووي» read دافي: two-word agreements carry no feeling,
         // the same way a one-word acknowledgement does not. Three-word phrases stay out.
         {
           const _ap = String(text || "").trim().replace(/[.،!؟?]+$/g, "").trim();
@@ -1795,13 +1795,13 @@ export class Engine {
           }
         }
         // ---- «بس/لكن» gives the second half the mood, in both directions --------------------------------
-        // «جملة حزين · بلا فعل (نفي)» is sad, «جملة دافي · إقفال (نفي)» is warm: the claim is the frame and the
-        // other half is what the sentence is about. A love word or «جملة محايد · بلا فعل» does not beat «جملة متضايق · بلا فعل (نفي)» after it.
+        // «انا مبسوط بس تعبان» is sad, «تعبان بس مبسوط اني خلصت» is warm: the claim is the frame and the
+        // other half is what the sentence is about. A love word or «تمام» does not beat «مش قادر» after it.
         {
           const _bt = String(text || "");
           const _bparts = _bt.split(/\s+(?:بس|لكن)\s+/).map((x) => x.trim()).filter(Boolean);
           if (_bparts.length === 2) {
-            // The claim has to open its half: «جملة محايد · سؤال (نفي)» is a story, not an assertion.
+            // The claim has to open its half: «لا مش كده بفكر عادي بس…» is a story, not an assertion.
             const CLAIM = /^(?:انا\s+|أنا\s+|هو\s+|هي\s+)?(?:مبسوط|مبسوطه|عادي|تمام|مفيش\s+مشكله|مفيش\s+مشكلة|بحبك|مش\s+زعلان|مش\s+زعلانه|الحمد\s+لله|تعبان|مرتاح)/;
             const decide = (s) => {
               if (/(?:مش\s+عارف\s+(?:اكمل|أكمل)|مش\s+قادر|بتقطع|بتهد|زهقت|خلاص|تعبت)/.test(s)) return "متضايق";
@@ -1815,7 +1815,7 @@ export class Engine {
               if (t) { choice = t; _rule = "but_clause"; toneGuarded = true; shapeTone = true; }
             }
           }
-          // Praise that turns into a reproach: «جملة متضايق · بلا فعل (مخاطبة)» · «جملة متضايق · بلا فعل (نفي + مخاطبة)».
+          // Praise that turns into a reproach: «برافو بجد يعني انت جبت العيد» · «حلو اوي يعني انت مش هتيجي».
           {
             const _pr = /(?:برافو|حلو|جميل|تمام|عاش|تحفه|تحفة|شاطر)/;
             const _prTurn = /\sيعني\s/;
@@ -1826,23 +1826,23 @@ export class Engine {
           }
         }
         // ---- a bare question word is a question, not blame -------------------------------------------
-        // «جملة محايد · سؤال» on its own read متضايق six times in the trainer's rows, and «جملة محايد · سؤال» and «جملة محايد · سؤال» too: the
+        // «ليه» on its own read متضايق six times in the trainer's rows, and «امال» and «ايه هم» too: the
         // interrogative is the whole message, so there is nothing to be annoyed at.
         {
           const _q = String(text || "").trim().replace(/[.،!؟?]+$/g, "").trim();
           const _qt = _q.split(/[\s،.:؛!؟\n]+/).filter(Boolean);
           const QWORD = /^(?:ليه|لي|امال|أمال|ايه|إيه|ازاي|إزاي|فين|مين|كام|اشمعنا|اشمعنى|يعني|طب|عشان ايه|ايه السبب|إيه السبب)(?![\u0621-\u064A])/;
           const MOOD_IN_Q = /(زعلان|زعلانه|متضايق|مضايق|حزين|تعبان|زهقت|مخنوق|قلقان|خايف|غاضب|غضبان|كره|قرف)/;
-          // «جملة محايد · سؤال (مخاطبة)» is the same kind of bare question: a two-word whereabouts question, no mood word,
-          // and nothing in it to be annoyed at. «جملة متضايق · شكوى» stays out — that one is a complaint.
+          // «انت فين» is the same kind of bare question: a two-word whereabouts question, no mood word,
+          // and nothing in it to be annoyed at. «ليه كده» stays out — that one is a complaint.
           const WHERE_Q = /^(?:انت|انتي|أنت|أنتي|انتم|أنتم)\s+(?:فين|فينك|فينكي|فينكم|فينكوا)(?:\s+(?:بقى|بقي|يعني|دلوقتي|كده|كدا|بقالك|فتره|فترة))?$/;
           if (((QWORD.test(_q) && _qt.length <= 2) || WHERE_Q.test(_q)) && !MOOD_IN_Q.test(_q)
               && ["متضايق", "غاضب", "بارد", "حزين", "قلق"].includes(choice)) {
             choice = "محايد"; _rule = "bare_question"; toneGuarded = true; shapeTone = true;
           }
         }
-        // ---- a mood word with «جملة بارد · إقفال» keeps its feeling ------------------------------------------------
-        // «جملة متضايق · إقفال» read بارد because the closing act took the sentence, while «جملة متضايق · بلا فعل» alone is متضايق:
+        // ---- a mood word with «خلاص» keeps its feeling ------------------------------------------------
+        // «زهقت خلاص» read بارد because the closing act took the sentence, while «زهقت» alone is متضايق:
         // the ending is how he said it, not what he feels.
         {
           const _mc = String(text || "");
@@ -1855,30 +1855,30 @@ export class Engine {
             for (const [re, t] of MOOD_CLOSE) { if (re.test(_mc)) { choice = t; _rule = "mood_over_closing"; toneGuarded = true; shapeTone = true; break; } }
           }
         }
-        // ---- «جملة متضايق · بلا فعل (نفي)» on its own is not a mood ---------------------------------------------------------
-        // In his own messages «جملة متضايق · بلا فعل (نفي)» is usually the good kind: «جملة دافي · بلا فعل (نفي)»،
-        // «جملة دافي · بلا فعل (نفي)». Reading the verb alone as متضايق flips nine right rows to catch seven wrong
+        // ---- «مش قادر» on its own is not a mood ---------------------------------------------------------
+        // In his own messages «مش قادر» is usually the good kind: «مش قادر أخرج من الفديو من كتر حلاوتك»،
+        // «مش قادرة اسيبك». Reading the verb alone as متضايق flips nine right rows to catch seven wrong
         // ones, so the phrase alone is محايد and only a negative cue turns it: a sad emoji, an explicit
-        // «جملة متضايق · بلا فعل»، «جملة متضايق · بلا فعل»، «جملة محايد · بلا فعل (نفي)»، «جملة متضايق · بلا فعل»، or «جملة متضايق · طلب (نفي)».
+        // «مضايق»، «زهقان»، «مبقتش قادر»، «تعبان»، or «مش قادر ارجعلك/اكمل».
         {
           const _cq = String(text || "");
           const CANT = /(?:^|[\s،.:؛!؟\n])(?:و|ف)?(?:مش\s+قادر|مش\s+قادرة|مش\s+قادره)(?![\u0621-\u064A])/;
           const NEG_CUE = /(😭|💔|😢|مضايق|مضايقه|مضايقة|متضايق|زهقان|زهقانه|زهقت|مبقتش\s+قادر|تعبان|تعبانه|مش\s+قادر\s*(?:ارجعلك|أرجعلك|اكمل|أكمل))/;
-          // «جملة حزين · بلا فعل» is tiredness and reads sad, not annoyed: the cue names its own family.
+          // «دايخة وتعبانة» is tiredness and reads sad, not annoyed: the cue names its own family.
           const SAD_CUE = /(تعبان|تعبانه|دايخ|دايخه|دايخة|منهك|منهكه)/;
           if (CANT.test(_cq) && SAD_CUE.test(_cq)) { choice = "حزين"; _rule = "cant_sad_cue"; toneGuarded = true; shapeTone = true; }
           else if (CANT.test(_cq) && NEG_CUE.test(_cq)) { choice = "متضايق"; _rule = "cant_neg_cue"; toneGuarded = true; shapeTone = true; }
         }
-        // ---- «جملة بارد · بلا فعل» is a dry dig, not sympathy ------------------------------------------------------
-        // The red team: five shapes, all read دافي — «جملة بارد · بلا فعل (مخاطبة)»، «الله يكون في عونك انت
-        // كمان»، «جملة دافي · بلا فعل»، «جملة بارد · بلا فعل»، «جملة بارد · بلا فعل». In his messages this is a
+        // ---- «ربنا يعينك» is a dry dig, not sympathy ------------------------------------------------------
+        // The red team: five shapes, all read دافي — «ربنا يعينك علي اللي انت فيه»، «الله يكون في عونك انت
+        // كمان»، «ربنا يعين اللي حواليك»، «الله يعينك علي نفسك»، «يعينك الله». In his messages this is a
         // common dry jab. بارد and not متضايق, the safer side of a phrase that can also be real sympathy. A
-        // blessing that follows it («جملة دافي · بلا فعل») keeps the sentence warm.
+        // blessing that follows it («ويوفقك») keeps the sentence warm.
         {
           const _ay = String(text || "");
-          // Only when it is aimed at the listener: «جملة محايد · بلا فعل» is a neutral remark about someone else.
+          // Only when it is aimed at the listener: «ربنا يعينها» is a neutral remark about someone else.
           const AWN = /(ربنا\s+يعين(?:ك|كم|كو)(?![\u0621-\u064A])|الله\s+يعين(?:ك|كم|كو)(?![\u0621-\u064A])|الله\s+يكون\s+في\s+عونك|يعينك\s+الله)/;
-          // The same phrase about a third person is a plain remark, not a jab: «جملة محايد · بلا فعل» is محايد.
+          // The same phrase about a third person is a plain remark, not a jab: «ربنا يعينها» is محايد.
           const AWN_OTHER = /(?:ربنا|الله)\s+يعين(?:ها|ه|هم|هن|هما)(?![\u0621-\u064A])/;
           const BLESSING = /(ويوفقك|ويسعدك|ويعافيك|ويرحمك|ويبارك)/;
           if (AWN.test(_ay) && !BLESSING.test(_ay)) { choice = "بارد"; _rule = "awn_dig"; toneGuarded = true; shapeTone = true; }
@@ -1908,29 +1908,29 @@ export class Engine {
           }
         }
         // ---- a heart that hurts is not warmth ----------------------------------------------------------
-        // «جملة حزين · بلا فعل» read دافي: the word «جملة دافي · بلا فعل» pulled warmth out of the statistical layer. The heart is
+        // «قلبي وجعني» read دافي: the word «قلبي» pulled warmth out of the statistical layer. The heart is
         // only warm when nothing is done to it; a harm verb on it is sadness, never affection.
         {
           const _hh = String(text || "");
           const HEART_HARM = /(?:^|[\s،.:؛!؟\n])(?:قلبي|قلبى|قلبها|قلبه|قلبك)\s+(?:وجعني|وجعنى|بيوجعني|توجعني|تعبني|كسرني|مكسور|ضايقني|حزين|اتكسر|انكسر|موجوع|بيوجع|تعبان)(?![\u0621-\u064A])|(?:كسرت|وجعت|جرحت|ضايقت|كسر|وجع|جرح|ضايق)\s+(?:قلبي|قلبى)(?![\u0621-\u064A])/;
-          // A negated heart is not a broken one: «جملة دافي · بلا فعل (نفي)» / «جملة محايد · بلا فعل (نفي)».
+          // A negated heart is not a broken one: «مش قلبي مكسور» / «قلبي مش مكسور».
           const HEART_NEG = /(?:مش|ما|لا|مب|مبت)\s+(?:قلبي|قلبى|قلبك|قلبها|قلبه)|(?:قلبي|قلبى|قلبك|قلبها|قلبه)\s+(?:مش|ما|مب|مبت)/;
-          // A joy cause wins: «جملة دافي · بلا فعل»، «جملة دافي · بلا فعل»، «جملة دافي · بلا فعل». The heart
+          // A joy cause wins: «قلبي وجعني من الضحك»، «قلبي مكسور من كتر الضحك»، «من كتر ما بحبك». The heart
           // is the cause of the joy, not its object, so the sad shape does not apply and the sentence keeps
           // the reading it had.
           // A joy cause wins — laughter, a happy occasion — but a love cause is not a joy cause: «قلبي
           // وجعني من كتر ما بحبك» is the heart full of love, and it read بارد, which is worse than sad.
           const JOY_CAUSE = /(?:من\s+(?:الضحك|الفرحة|الفرحه|كتر\s+الضحك|كتر\s+الحب|كتر\s+الفرح))/;
           const LOVE_CAUSE = /(?:من\s+كتر\s+ما\s+(?:بحبك|احبك|أحبك)|من\s+كتر\s+حبي|من\s+كتر\s+ما\s+بحبك)/;
-          // A future heart-break is still a heart-break: «جملة حزين · بلا فعل» was in the joy list and dropped the
+          // A future heart-break is still a heart-break: «هيتكسر قلبي» was in the joy list and dropped the
           // whole shape.
           if (LOVE_CAUSE.test(_hh) && !HEART_NEG.test(_hh)) { choice = "دافي"; _rule = "heart_love_cause"; toneGuarded = true; shapeTone = true; }
           else if (HEART_HARM.test(_hh) && !HEART_NEG.test(_hh) && !JOY_CAUSE.test(_hh) && choice !== "غاضب") { choice = "حزين"; _rule = "heart_harm"; toneGuarded = true; shapeTone = true; }
         }
         // ---- laughter on a short complaint is banter ---------------------------------------------------
-        // «جملة مرح · بلا فعل (نفي + إيموجي)» is a joke; the mood-word frame reads it sad. A laughing emoji on a four-word
+        // «مش قادر 😂😂» is a joke; the mood-word frame reads it sad. A laughing emoji on a four-word
         // complaint is evidence of humour, so the tone goes to مرح. A hurt aimed at the listener keeps its
-        // tone: «جملة متضايق · بلا فعل (إيموجي)» is not banter.
+        // tone: «متضحكش انا لسه متضايق منك 😂» is not banter.
         {
           const _l = String(text || "");
           const LAUGH_E = /(😂|🤣|😹|😆|😅)/;
@@ -1941,38 +1941,38 @@ export class Engine {
           }
         }
         // ---- تقليل من الشخص: a put-down hidden inside a comparison ---------------------------------------
-        // The family is «جملة محايد · بلا فعل» (the user's own naming, 15 Dec): the listener is put below someone
-        // else. «جملة متضايق · بلا فعل» read دافي: the engine saw «جملة دافي · بلا فعل» and missed «جملة محايد · بلا فعل». A praise adjective
+        // The family is «تقليل من الشخص» (the user's own naming, 15 Dec): the listener is put below someone
+        // else. «صاحبتك احلى منك» read دافي: the engine saw «أحلى» and missed «منك». A praise adjective
         // followed by «منك/منكم/منكو» puts the listener on the lower side — that is تقليل, never affection.
         // The default reading is متضايق; humour is not read from the wording but from a humour signal (a
-        // laughing emoji, exaggeration, the «عشان أبقى…» frame). The shape is not «جملة دافي · بلا فعل (مخاطبة)» (the
-        // listener is not the one below) and not «جملة دافي · بلا فعل (مخاطبة)» — those are مدح and stay دافي.
+        // laughing emoji, exaggeration, the «عشان أبقى…» frame). The shape is not «انت أحلى منها» (the
+        // listener is not the one below) and not «انت اطول مني» — those are مدح and stay دافي.
         {
           const _tc = String(text || "");
           const PUTDOWN_CMP = /(?:أحلى|احلى|أحلي|احلي|أحلا|احلا|أجمل|اجمل|أجمل|أذكى|اذكى|أذكي|اذكي|أذكا|اذكا|أشطر|اشطر|أحسن|احسن|أفضل|افضل|أشيك|اشيك|أرقى|ارقى|أرقي|ارقي|ألطف|الطف|أظرف|اظرف|أجمد|اجمد|أكبر|اكبر|أطول|اطول|أغنى|اغنى|أقوى|اقوى)\s+من(?:ك|كم|كو|كوا)(?![\u0621-\u064A])/;
           const HUMOUR_CUE = /(😂|🤣|😅|😆|ههه|بهزر|بهرز|هزار|اوي|خالص|بجد|يا\s*عم)/;
-          // «جملة دافي · بلا فعل (نفي)» is the opposite of a jab: the comparison is denied, so the listener is on top.
+          // «مفيش أحلى منك» is the opposite of a jab: the comparison is denied, so the listener is on top.
           const NEG_PRAISE = /(مفيش|مافيش|مش\s+فيه)/;
-          // «جملة مرح · طلب» is a boast about a future, and it reads as banter, not a put-down.
+          // «عشان أبقى أشطر منك» is a boast about a future, and it reads as banter, not a put-down.
           const BANTER = /(ابقى|ابقا|هبقى|هبقا|عشان|علشان|هكون|هطلع)/;
           const _cm2 = _tc.match(PUTDOWN_CMP);
           if (_cm2 && !NEG_PRAISE.test(_tc.slice(0, _cm2.index))) {
             _rule = "putdown_compare"; choice = (HUMOUR_CUE.test(_tc) || BANTER.test(_tc)) ? "مرح" : "متضايق";
             toneGuarded = true; shapeTone = true;
           } else if (!_cm2) {
-            // The other direction — مدح: the listener is the higher side — «جملة دافي · بلا فعل (مخاطبة)»، «انت أحسن منهم
+            // The other direction — مدح: the listener is the higher side — «انت أذكى من كلهم»، «انت أحسن منهم
             // كلهم». That is praise, and reading it محايد drops the warmth the words carry. The rule reads
             // which side the listener is on instead of banning the praise adjective.
             const PRAISE_UP = /(?:أحلى|احلى|أحلي|احلي|أحلا|احلا|أجمل|اجمل|أجمل|أذكى|اذكى|أذكي|اذكي|أذكا|اذكا|أشطر|اشطر|أحسن|احسن|أفضل|افضل|أشيك|اشيك|أرقى|ارقى|أرقي|ارقي|ألطف|الطف|أظرف|اظرف|أجمد|اجمد|أكبر|اكبر|أطول|اطول|أغنى|اغنى|أقوى|اقوى)\s+من\s*(?:ها|هم|هن|هما|كلهم|كلكم|الكل|كل\s+الناس|الجميع)(?![\u0621-\u064A])/;
-            // «جملة متضايق · بلا فعل (نفي)» is the comparison denied, not praise.
+            // «ولا أحسن منها ولا حاجة» is the comparison denied, not praise.
             const _pu = _tc.match(PRAISE_UP);
             const NEG_UP = /(?:^|[\s،.:؛!؟\n])(?:ولا|مش|ما|مفيش|مافيش)\s*$/;
             if (_pu && !NEG_UP.test(_tc.slice(0, _pu.index)) && !/(مفيش|مافيش)/.test(_tc.slice(0, _pu.index))) { choice = "دافي"; _rule = "praise_up"; toneGuarded = true; shapeTone = true; }
           }
         }
         // ---- a comparison by simile is a put-down too ---------------------------------------------------
-        // «جملة متضايق · بلا فعل (مخاطبة)» read دافي: the shape is two similes with the listener in the second,
-        // and the second one is the bad one. «جملة متضايق · سؤال (مخاطبة)» is an order that is not asking —
+        // «هو زي القمر وانت زي القرده» read دافي: the shape is two similes with the listener in the second,
+        // and the second one is the bad one. «شوف صاحبك وانت تعرف انت فين» is an order that is not asking —
         // it points the listener at someone better. Both are تقليل من الشخص, not warmth and not a question.
         {
           const _sd = String(text || "");
@@ -1985,19 +1985,19 @@ export class Engine {
           }
         }
         // ---- an insult aimed at the listener carries its own weight --------------------------------------
-        // «جملة متضايق · عدم احترام (مخاطبة)» read محايد while «جملة متضايق · عدم احترام (مخاطبة)» read عدم احترام: both are ذم in the layer's own lexicon, but
+        // «انت خول» read محايد while «انت غبي» read عدم احترام: both are ذم in the layer's own lexicon, but
         // only some of them reach the act composer. The frame — انت/انتي/انتم/يا before the word — is what
         // makes it aimed at the listener, and an aimed insult is never neutral. A laughing emoji still makes
-        // it banter. The bare word alone is untouched («جملة محايد · بلا فعل» stays محايد, as he asked).
+        // it banter. The bare word alone is untouched («عبيط» stays محايد, as he asked).
         {
           const _ai = String(text || "");
           const AIM = /(?:^|[\s،.:؛!؟\n])(?:انت|انتي|أنت|أنتي|انتم|انتو|يا)(?![\u0621-\u064A])/;
           const LAUGH_AI = /(😂|🤣|😅|😆|ههه)/;
           const LEXAI = this.actsLayer && this.actsLayer.lex;
           const _aitoks = _ai.split(/[\s،.:؛!؟\n]+/).filter(Boolean);
-          // The insult must sit right after the second-person marker («جملة متضايق · عدم احترام (مخاطبة)»، «جملة متضايق · عدم احترام (نداء)»). A ذم word
+          // The insult must sit right after the second-person marker («انت خول»، «يا خول»). A ذم word
           // anywhere else in a long sentence is describing something, not insulting the listener:
-          // جملة عتاب: استدراك + فعل منسوب للطرف التاني + حكم بالغلط is anger at the act, and it stays غاضب.
+          // «بس اللي انتي عملتيه غلط» is anger at the act, and it stays غاضب.
           const AIM_MARK = new Set(["انت","انتي","أنت","أنتي","انتم","انتو","يا"]);
           let _aimedInsult = false;
           if (LEXAI) {
@@ -2007,10 +2007,10 @@ export class Engine {
               if (e && e.f === "ذم") { _aimedInsult = true; break; }
             }
           }
-          // An insult followed by an affection clause is fond teasing, not disrespect: «جملة دافي · عدم احترام (مخاطبة)».
+          // An insult followed by an affection clause is fond teasing, not disrespect: «انت غبي بس بحبك».
           const AFFECTION_AFTER = /(?:بس|لكن)\s+(?:بحبك|بحبك\s+اوي|بموت\s+فيك|بموت\s+في|ميت\s+عليك|مش\s+قادر\s+استغنى\s+عنك|حبيبي|يا\s+حبيبي)/;
           if (AFFECTION_AFTER.test(_ai)) {
-            // «جملة متضايق · عدم احترام (مخاطبة)» is the way he says it: the insult is fond. The disrespect act comes from
+            // «انت غبي بس بموت فيك» is the way he says it: the insult is fond. The disrespect act comes from
             // the lexicon and would pull the tone back through the guard, so it goes with it.
             acts = acts.filter((a) => a !== "disrespect" && a !== "reproach");
             if (moveAct === "disrespect" || moveAct === "reproach") { moveAct = null; move = null; }
@@ -2022,10 +2022,10 @@ export class Engine {
           }
         }
         // ---- a hard verb of harm aimed at the listener is a threat --------------------------------------
-        // «جملة متضايق · تهديد» and «جملة متضايق · تهديد» read مرح and محايد; aimed at a person they are threats. The target
-        // is what makes it one: «جملة محايد · بلا فعل» and «جملة محايد · بلا فعل» break a thing, and «جملة مرح · بلا فعل»
+        // «هغرس صباعي في عينك» and «هعضك» read مرح and محايد; aimed at a person they are threats. The target
+        // is what makes it one: «هكسر البيضه» and «هضرب مثال بسيط» break a thing, and «هكسر البيضه من الضحك»
         // is a joke, so none of them may fire. A body part named out loud keeps the angrier reading
-        // («جملة غاضب · تهديد» stays غاضب); a bare «جملة متضايق · تهديد» is the milder متضايق, which is how he reads it.
+        // («هكسر عضمك» stays غاضب); a bare «هكسرك» is the milder متضايق, which is how he reads it.
         {
           const _th = String(text || "");
           const SEX_ANY = /(?:^|[\s،.:؛!؟\n])(?:كس|كسك|طيز|طيزك|خرم|خرمك|زب|زبري|زبك|بزاز|بزازك|بزك|شفايف|كلوت|نيك|لحس|مص)(?![\u0621-\u064A])/;
@@ -2033,8 +2033,12 @@ export class Engine {
           const HARM_VERB = /(?:^|[\s،.:؛!؟\n])(?:و|ف)?(?:هغرس|اغرس|أغرس|هعض|هعضك|اعض|أعض|هكسر|هكسرك|اكسر|أكسر|هقطع|هقطعك|اقطع|أقطع|هزق|هزقك|اهزق|أهزق|هضرب|هضربك|اضرب|أضرب|هموت|هموتك|هقتل|هقتلك|هذبح|هذبحك)(?![\u0621-\u064A])/;
           const BODY_TARGET = /(?:^|[\s،.:؛!؟\n])(?:عينك|عيونك|راسك|عضمك|عضمي|وشك|وشّك|رقبتك|سنك|سنّك|ضلعك|ضلوعك|ايدك|إيدك|رجلك|جسمك|كرشك|بطنك)(?![\u0621-\u064A])/;
           const KILL_VERB = /(?:هموت|هقتل|هذبح)/;
+          // «مش هقتلك» and «مش هكسرك» are reassurance. A negator in front of the verb, or the verb
+          // inside reported speech («قولتله اني هكسرك»), means the threat is not being made.
+          const NEG_HARM = /(?:مش|ما|مب|لا)\s+(?:ه|هـ|ح)?(?:قتل|كسر|ضرب|عض|غرس|قطع|زق|موت|ذبح)/;
+          const REPORTED = /(?:اني|انه|انها|إنّي|قلتله|قلتلها|قالتلي|قاللي|بتقول|بيقوال|هيقول)\s+\S*\s*(?:هقتل|هكسر|هضرب|هعض|هغرس|هقطع)/;
           const m = _th.match(HARM_VERB);
-          if (m && !SEX_ANY.test(_th) && !HUMOUR_CUE.test(_th)) {
+          if (m && !SEX_ANY.test(_th) && !HUMOUR_CUE.test(_th) && !NEG_HARM.test(_th) && !REPORTED.test(_th)) {
             const tok = m[0].trim();
             const aimedAtYou = /ك$|كي$/.test(tok);
             const bodyNamed = BODY_TARGET.test(_th);
@@ -2049,17 +2053,17 @@ export class Engine {
           }
         }
         // ---- explicit sexual talk with an affection mark is teasing, not a threat ----------------------
-        // «جملة مرح · مداعبة (إيموجي)» read تهديد · متضايق because «جملة متضايق · تهديد» tripped the
+        // «همسك طيزك وألحس خرمك لحد ما يومر من اللحس 🍆» read تهديد · متضايق because «همسك» tripped the
         // threat shape, while the same register with a heart reads مرح. The mark is what separates them, and
         // a hard verb of harm with no mark stays where it is.
         {
           const _sx = String(text || "");
-          // The explicit words carry the frame on their own; «جملة محايد · بلا فعل» and «جملة دافي · بلا فعل» are affection and only count next
-          // to an explicit word, so «جملة دافي · بلا فعل» stays warmth and never becomes مداعبة.
+          // The explicit words carry the frame on their own; «بوس» and «حضن» are affection and only count next
+          // to an explicit word, so «واديكي بوسه واخد في حضني» stays warmth and never becomes مداعبة.
           const SEX_W = /(?:^|[\s،.:؛!؟\n])(?:و|ف)?(?:كس|كسك|كسها|طيز|طيزك|خرم|خرمك|كلوت|كلوتك|زب|زبك|زبري|لحس|الحس|نيك|بزاز|بزازك|بزك|حلمة|حلمات|شفايف|شفايفك|شفتيك|ورك|فلقتين|فلقة|مص|مصها|امص|أمص|هرضع|رضع|رضاع|هيجان|ملبن|مبلول|غرقان|شفرات|فتحة|فاشخ|فاشخه|فاشخة|اهات|أهات|اهاتك|أهاتك|مزه|مزة|فجرك|فشخ)(?![\u0621-\u064A])/;
           const AFF_MARK = /(?:😍|😘|❤️|♥️|🥰|💋|😂|🤣|🍆|💦|🫦|🥺|🥵|🤤|🔥|ههه)/;
-          // The word after the verb is what separates «جملة قلق · تهديد» from «جملة متضايق · مداعبة»: a future action on the
-          // listener's own body is teasing even without an emoji («جملة مرح · مداعبة»).
+          // The word after the verb is what separates «همسك تليفونك» from «همسك طيزك»: a future action on the
+          // listener's own body is teasing even without an emoji («بعدها هرفع تيشيرتك… على بزازك»).
           const BODY_OF_ADDRESSEE = /(?:كسك|طيزك|خرمك|بزازك|بزك|شفايفك|شفتك|رقبتك|كلوتك|ورك|فلقتين)/;
           const FUTURE_SELF = /(?:^|[\s،.:؛!؟\n])(?:ه|هـ|ح)[\u0621-\u064A]{2,}/;
           const HARD_HARM = /(?:هقطعك|هزقك|هكسرك|هموتك|هقتلك|هضربك|هفشخك)/;
@@ -2071,17 +2075,17 @@ export class Engine {
             if (["محايد", "دافي", "مرح", "بارد"].includes(choice)) { choice = "متضايق"; _rule = "body_as_insult"; toneGuarded = true; shapeTone = true; }
           }
           const BODY_ONLY = /(?:^|[\s،.:؛!؟\n])(?:رقبتك|شفايفك|شفتيك|بزازك|بزك|حلماتك|حلمتك|طيزك|كسك|خرمك|وركك|فلقتين)(?![\u0621-\u064A])/;
-          // A body part on its own is not an act: «جملة مرح · بلا فعل (إيموجي)» is a promise, not teasing. The line has
-          // to do something to it — «جملة مرح · بلا فعل» — and that verb is what carries the act.
+          // A body part on its own is not an act: «مقصرش رقبتك 😂» is a promise, not teasing. The line has
+          // to do something to it — «بنزل على رقبتك بوس» — and that verb is what carries the act.
           const TOUCH_VERB = /(?:^|[\s،.:؛!؟\n])(?:و|ف)?(?:بنزل|هنزل|نزل|ماسك|همسك|بمسك|بوس|بوسه|ببوس|هبوس|بلمس|هلمس|لمس|بعض|هعض|عض|أعض|اعض|بحط|هحط|حط|أحط|احط|بفك|هفك|فك|بقلع|هقلع|بشد|هشد|برفع|هرفع|برضع|بمص|بشفط|بلم|بلف|أمسك|امسك|أبوس|ابوس|ألمس|المس|أرفع|ارفع)(?![\u0621-\u064A])/;
           if (// «شفتك» is «I saw you» on its own and «your lips» next to a touch verb: «أعض على شفتك» is
-          // teasing, «جملة مرح · بلا فعل» is not.
+          // teasing, «لو شفتك في البيت» is not.
           ((SEX_W.test(_sx) || (/شفتك/.test(_sx) && TOUCH_VERB.test(_sx))) || (BODY_ONLY.test(_sx) && TOUCH_VERB.test(_sx))) && !HARD_HARM.test(_sx) && !INSULT_IN.test(_sx) && !BODY_AS_INSULT.test(_sx)
               && (AFF_MARK.test(_sx) || (BODY_OF_ADDRESSEE.test(_sx) && FUTURE_SELF.test(_sx)))) {
             acts = acts.filter((a) => a !== "threat" && a !== "warning" && a !== "provocation" && a !== "disrespect");
             moveAct = "flirt"; move = ACT_AR["flirt"] || "مداعبة";
-            // The card prints the trace under the act, and «جملة متضايق · تهديد» kept its threat label after the act was
-            // cleared: «جملة مرح · مداعبة (إيموجي)» read «مداعبة · مرح» with «جملة متضايق · تهديد» تهديد» written under it.
+            // The card prints the trace under the act, and «همسك» kept its threat label after the act was
+            // cleared: «همسك طيزك وألحس خرمك 🍆» read «مداعبة · مرح» with ««همسك» تهديد» written under it.
             {
               const _hvM = String(text || "").match(/(?:^|[\s،.:؛!؟\n])(?:ه|هـ|ح)?(?:همسك|هغرس|هعضك|هكسرك|هقطعك|هزقك|هضربك)(?![\u0621-\u064A])/);
               const _hv = _hvM ? _hvM[0].trim() : "";
@@ -2096,7 +2100,7 @@ export class Engine {
               if (AFF_MARK.test(_sx)) { choice = "مرح"; _rule = "flirt_teasing"; toneGuarded = true; shapeTone = true; }
             } else if (choice === "محايد") {
               // A teasing line with no feeling word reads warm, or banter when it describes an act:
-              // «جملة دافي · مداعبة (إيموجي)» is warm, «جملة محايد · بلا فعل» is banter.
+              // «هاخدك في حضني… أعض على شفتك 🫦» is warm, «أول ما صباعي بيلمس خرم طيزك…» is banter.
               const ACT_VERB = /(?:بيلمس|يلمس|لمس|بيدخل|يدخل|ادخل|أدخل|بيمص|يمص|امص|أمص|بيحك|يحك|بفرك|يفرك|افرك|أفرك|بيغرس|يغرس|اغرس|أغرس|بلحس|يلحس|الحس|ألحس)/;
               choice = ACT_VERB.test(_sx) ? "مرح" : "دافي";
               _rule = "flirt_warm"; toneGuarded = true; shapeTone = true;
@@ -2106,16 +2110,23 @@ export class Engine {
         // ---- the insult lexicon: directed slurs, banter, and the frames that tell them apart ----------
         // The words come from the lexicon agent's file (255 writing variants, 66 directed entries, 4 banter
         // entries, 7 that the text cannot separate). The frames are what make a slur an insult; a positive
-        // mark next to it («جملة دافي · بلا فعل») makes it praise, and an ambiguous one with no mark either way reads
+        // mark next to it («كسم حلاوتك») makes it praise, and an ambiguous one with no mark either way reads
         // «مش واضح» instead of a guess.
         {
           const _ins = String(text || "");
+          // «انت غبي بس بموت فيك» / «انت غبي بس انت حبيبي»: the concession hands the reading to the
+          // warm half, so the slur does not become the act and the tone stays warmth.
+          // The warm half has to start right after the concession: «بس بموت فيك» is a concession,
+          // «بس مش هتلاقي حد هيحبك زي مانا بحبك» is a sad reproach and must not turn warm.
+          const BUT_WARM = /(?:^|[\s،.:؛!؟\n])(?:بس|لكن)(?![\u0621-\u064A])\s+(?:انت\s+|انتي\s+)?(?:بحبك|بموت\s*فيك|بعشقك|حبيبي|حبيبتي|حبيبك|حبيبتك)(?![\u0621-\u064A])/;
+          if (BUT_WARM.test(_ins)) { choice = "دافي"; _rule = "but_warm"; toneGuarded = true; shapeTone = true; }
+          else {
           const _low = _ins.toLowerCase().replace(/\s+/g, " ");
           const DIR_RE = /(?:^|[\s،.:؛!؟\n])(?:ال)?(?:kosom elly gabak|mesh metrabbee|2aleel el adab|inta wala haga|mesh mohtaram|كسم اللي جابك|2aleel el asl|ma testahalsh|يلعن دين أبوك|yel3an deenak|انت ولا حاجة|مش عارف أصلك|قليلين الأدب|yel3an abook|قليلة الأصل|2ellet adab|قليلة الأدب|kosom abook|متعرفش أصلك|ibn el kalb|من غير أصل|kos ekhtak|يلعن أبوكم|ابن الكلبة|قليل الأدب|ما تستاهلش|قليل الأصل|inta meen|مش تستاهل|مش متربية|يلعن دينك|sharmoota|يلعن أبوك|بنت الكلب|ابن الكلب|مش محترمة|انتي مين|مش محترم|مش متربي|khonfosa|كسم أبوك|kos omak|كسم ابوك|ma3tooh|متناكين|بلا أصل|حيوانات|كس أختك|kosomak|kosomko|انت مين|كس اختك|قلة أدب|شرموطة|متناكة|كسمكوا|قوادين|كس امك|عاهرات|معتوهة|mnayek|metnak|كس أمه|ba2ara|wadee3|zebala|mareed|حقيرين|كس امه|dayous|كس أمك|شراميط|kosmak|لبوات|2awad|خنافس|مريضة|labwa|وسخين|خولات|عرصات|ahTal|قوادة|خنفسة|وضيعة|2azer|na2es|3aher|ra3a3|متناك|منيّك|كسّمك|عاهرة|زبالة|غبيين|دياثة|شرموط|ahbal|كسمكم|زانية|ناقصة|2ahba|معتوه|كلاب|3ars|ناقص|عرصة|قحاب|قحبة|منيك|قذرة|كسمك|وضيع|ديوث|مسوخ|رعاع|لبوة|تيوس|عاهر|زاني|زناة|قواد|مريض|قذر|عرص|تفه|بقر)(?![\u0621-\u064A])/;
           const SOFT_RE = /(?:^|[\s،.:؛!؟\n])(?:ال)?(?:khanzeer|magnoon|hayawan|hashara|rekhees|ha2eer|مجنونة|fashel|khawal|baheem|خنزيرة|3abeet|ghaby|weskh|gahsh|tafeh|فاشلة|خنزير|حقيرة|مجنون|حمارة|سافلة|عبيطة|maskh|3ayel|حيوان|رخيصة|dooda|حشرات|7omar|ديدان|بهيمة|دودة|قردة|safl|هبلة|رخيص|اهبل|اهطل|kalb|tees|غبية|أهطل|بهيم|خولة|عبيط|تافه|تافة|كلبة|هطلة|حشرة|أهبل|وسخة|2erd|حقير|حمار|جحشة|فاشل|بقرة|سافل|مسخ|قرد|وسخ|عيل|خول|جحش|تيس|كلب|غبي)(?![\u0621-\u064A])/;
           const BAN_RE = /(?:^|[\s،.:؛!؟\n])(?:kosom dahkatak|kosom 7alawtak|kosom el da7k|كسم حلاوتك|كسم الضحك|كسم ضحكتك)(?![\u0621-\u064A])/;
           const AMB_RE = /(?:^|[\s،.:؛!؟\n])(?:ya ibn el kalb|yel3an shaklak|kosom shaklak|inta magnoon|يا ابن الكلب|inta 3abeet|ya hayawan|انت مجنون|يلعن شكلك|كسم شكلك|يا حيوان|انت عبيط|ya kalb|يا كلب)(?![\u0621-\u064A])/;
-          // The frame needs the slur right where the marker points: جملة وصف للتفكير: التفكير + صار + صفة ناعمة is about his
+          // The frame needs the slur right where the marker points: «انتي تفكيرك بقا عبيط» is about his
           // thinking, not an insult aimed at him.
           const SL = "(?:ال)?(?:" + "kosom elly gabak|mesh metrabbee|2aleel el adab|inta wala haga|mesh mohtaram|\u0643\u0633\u0645 \u0627\u0644\u0644\u064a \u062c\u0627\u0628\u0643|2aleel el asl|ma testahalsh|\u064a\u0644\u0639\u0646 \u062f\u064a\u0646 \u0623\u0628\u0648\u0643|yel3an deenak|\u0627\u0646\u062a \u0648\u0644\u0627 \u062d\u0627\u062c\u0629|\u0645\u0634 \u0639\u0627\u0631\u0641 \u0623\u0635\u0644\u0643|\u0642\u0644\u064a\u0644\u064a\u0646 \u0627\u0644\u0623\u062f\u0628|yel3an abook|\u0642\u0644\u064a\u0644\u0629 \u0627\u0644\u0623\u0635\u0644|2ellet adab|\u0642\u0644\u064a\u0644\u0629 \u0627\u0644\u0623\u062f\u0628|kosom abook|\u0645\u062a\u0639\u0631\u0641\u0634 \u0623\u0635\u0644\u0643|ibn el kalb|\u0645\u0646 \u063a\u064a\u0631 \u0623\u0635\u0644|kos ekhtak|\u064a\u0644\u0639\u0646 \u0623\u0628\u0648\u0643\u0645|\u0627\u0628\u0646 \u0627\u0644\u0643\u0644\u0628\u0629|\u0642\u0644\u064a\u0644 \u0627\u0644\u0623\u062f\u0628|\u0645\u0627 \u062a\u0633\u062a\u0627\u0647\u0644\u0634|\u0642\u0644\u064a\u0644 \u0627\u0644\u0623\u0635\u0644|inta meen|\u0645\u0634 \u062a\u0633\u062a\u0627\u0647\u0644|\u0645\u0634 \u0645\u062a\u0631\u0628\u064a\u0629|\u064a\u0644\u0639\u0646 \u062f\u064a\u0646\u0643|sharmoota|\u064a\u0644\u0639\u0646 \u0623\u0628\u0648\u0643|\u0628\u0646\u062a \u0627\u0644\u0643\u0644\u0628|\u0627\u0628\u0646 \u0627\u0644\u0643\u0644\u0628|\u0645\u0634 \u0645\u062d\u062a\u0631\u0645\u0629|\u0627\u0646\u062a\u064a \u0645\u064a\u0646|khanzeer|\u0645\u0634 \u0645\u062d\u062a\u0631\u0645|\u0645\u0634 \u0645\u062a\u0631\u0628\u064a|khonfosa|\u0643\u0633\u0645 \u0623\u0628\u0648\u0643|kos omak|\u0643\u0633\u0645 \u0627\u0628\u0648\u0643|ma3tooh|\u0645\u062a\u0646\u0627\u0643\u064a\u0646|\u0628\u0644\u0627 \u0623\u0635\u0644|\u062d\u064a\u0648\u0627\u0646\u0627\u062a|\u0643\u0633 \u0623\u062e\u062a\u0643|magnoon|hayawan|kosomak|kosomko|hashara|rekhees|\u0627\u0646\u062a \u0645\u064a\u0646|\u0643\u0633 \u0627\u062e\u062a\u0643|\u0642\u0644\u0629 \u0623\u062f\u0628|\u0634\u0631\u0645\u0648\u0637\u0629|\u0645\u062a\u0646\u0627\u0643\u0629|\u0643\u0633\u0645\u0643\u0648\u0627|ha2eer|\u0642\u0648\u0627\u062f\u064a\u0646|\u0645\u062c\u0646\u0648\u0646\u0629|\u0643\u0633 \u0627\u0645\u0643|fashel|\u0639\u0627\u0647\u0631\u0627\u062a|khawal|\u0645\u0639\u062a\u0648\u0647\u0629|mnayek|metnak|\u0643\u0633 \u0623\u0645\u0647|ba2ara|wadee3|baheem|zebala|\u062e\u0646\u0632\u064a\u0631\u0629|mareed|\u062d\u0642\u064a\u0631\u064a\u0646|\u0643\u0633 \u0627\u0645\u0647|3abeet|dayous|\u0643\u0633 \u0623\u0645\u0643|\u0634\u0631\u0627\u0645\u064a\u0637|kosmak|ghaby|\u0644\u0628\u0648\u0627\u062a|2awad|\u062e\u0646\u0627\u0641\u0633|\u0645\u0631\u064a\u0636\u0629|weskh|labwa|\u0648\u0633\u062e\u064a\u0646|gahsh|tafeh|\u0641\u0627\u0634\u0644\u0629|\u062e\u0648\u0644\u0627\u062a|\u062e\u0646\u0632\u064a\u0631|\u062d\u0642\u064a\u0631\u0629|\u0639\u0631\u0635\u0627\u062a|ahTal|\u0642\u0648\u0627\u062f\u0629|\u062e\u0646\u0641\u0633\u0629|\u0645\u062c\u0646\u0648\u0646|\u062d\u0645\u0627\u0631\u0629|\u0648\u0636\u064a\u0639\u0629|2azer|\u0633\u0627\u0641\u0644\u0629|na2es|3aher|ra3a3|\u0639\u0628\u064a\u0637\u0629|\u0645\u062a\u0646\u0627\u0643|\u0645\u0646\u064a\u0651\u0643|\u0643\u0633\u0651\u0645\u0643|\u0639\u0627\u0647\u0631\u0629|maskh|3ayel|\u0632\u0628\u0627\u0644\u0629|\u062d\u064a\u0648\u0627\u0646|\u063a\u0628\u064a\u064a\u0646|\u062f\u064a\u0627\u062b\u0629|\u0634\u0631\u0645\u0648\u0637|\u0631\u062e\u064a\u0635\u0629|ahbal|dooda|\u0643\u0633\u0645\u0643\u0645|\u062d\u0634\u0631\u0627\u062a|7omar|\u0632\u0627\u0646\u064a\u0629|\u0646\u0627\u0642\u0635\u0629|\u062f\u064a\u062f\u0627\u0646|2ahba|\u0645\u0639\u062a\u0648\u0647|\u0628\u0647\u064a\u0645\u0629|\u062f\u0648\u062f\u0629|\u0643\u0644\u0627\u0628|\u0642\u0631\u062f\u0629|3ars|safl|\u0646\u0627\u0642\u0635|\u0647\u0628\u0644\u0629|\u0631\u062e\u064a\u0635|\u0627\u0647\u0628\u0644|\u0627\u0647\u0637\u0644|\u0639\u0631\u0635\u0629|\u0642\u062d\u0627\u0628|kalb|\u0642\u062d\u0628\u0629|tees|\u063a\u0628\u064a\u0629|\u0623\u0647\u0637\u0644|\u0645\u0646\u064a\u0643|\u0628\u0647\u064a\u0645|\u0642\u0630\u0631\u0629|\u0643\u0633\u0645\u0643|\u0648\u0636\u064a\u0639|\u062e\u0648\u0644\u0629|\u062f\u064a\u0648\u062b|\u0639\u0628\u064a\u0637|\u0645\u0633\u0648\u062e|\u0631\u0639\u0627\u0639|\u062a\u0627\u0641\u0647|\u062a\u0627\u0641\u0629|\u0644\u0628\u0648\u0629|\u0643\u0644\u0628\u0629|\u0647\u0637\u0644\u0629|\u062a\u064a\u0648\u0633|\u062d\u0634\u0631\u0629|\u0623\u0647\u0628\u0644|\u0639\u0627\u0647\u0631|\u0632\u0627\u0646\u064a|\u0648\u0633\u062e\u0629|\u0632\u0646\u0627\u0629|2erd|\u0642\u0648\u0627\u062f|\u0645\u0631\u064a\u0636|\u062d\u0642\u064a\u0631|\u062d\u0645\u0627\u0631|\u062c\u062d\u0634\u0629|\u0641\u0627\u0634\u0644|\u0628\u0642\u0631\u0629|\u0633\u0627\u0641\u0644|\u0642\u0630\u0631|\u0645\u0633\u062e|\u0642\u0631\u062f|\u0639\u0631\u0635|\u062a\u0641\u0647|\u0648\u0633\u062e|\u0639\u064a\u0644|\u062e\u0648\u0644|\u062c\u062d\u0634|\u062a\u064a\u0633|\u0643\u0644\u0628|\u0628\u0642\u0631|\u063a\u0628\u064a" + ")(?![\\u0621-\\u064A])";
           const KIN = new RegExp("(?:^|[\\s،.:؛!؟\\n])(?:ابن|بنت|ولد|ابنة|إبن)\\s+ال(?:" + "\u0643\u0644\u0628|\u062d\u0631\u0627\u0645|\u0644\u0628\u0648\u0629|\u0644\u0628\u0648\u0647|\u0642\u062d\u0628\u0629|\u0642\u062d\u0628\u0647|\u0634\u0631\u0645\u0648\u0637\u0629|\u0634\u0631\u0645\u0648\u0637\u0647|\u0639\u0631\u0635|\u062e\u0648\u0644|\u0645\u062a\u0646\u0627\u0643\u0629|\u0645\u062a\u0646\u0627\u0643|\u0648\u0633\u062e\u0629|\u0648\u0633\u062e\u0647|\u0643\u0644\u0628\u0629" + ")(?![\\u0621-\\u064A])");
@@ -2127,7 +2138,7 @@ export class Engine {
           const dirHit = DIR_RE.test(_low), banHit = BAN_RE.test(_low), ambHit = AMB_RE.test(_low);
           const softHit = SOFT_RE.test(_low);
           const bare = _toks.length === 1 && dirHit;
-          // A soft word («جملة محايد · بلا فعل» · «جملة محايد · بلا فعل» · «جملة محايد · بلا فعل») is banter between friends on its own, so it only fires
+          // A soft word («عبيط» · «مجنون» · «كلب») is banter between friends on its own, so it only fires
           // when a directive marker points at the listener.
           const framedHard = dirHit && (KIN.test(_low) || VOC_YA.test(_low) || VOC_ENTA.test(_low) || bare);
           const framedSoft = softHit && (KIN.test(_low) || VOC_YA.test(_low) || VOC_ENTA.test(_low));
@@ -2145,17 +2156,18 @@ export class Engine {
             else if (ambHit && hostile) _setInsult("متضايق");
 
           }
+          }
         }
-        // ---- «جملة بارد · بلا فعل (نفي)» is not «جملة دافي · بلا فعل» -------------------------------------------------------------------
-        // 34 of 37 errors on the trainer's 13,8483-message run: the negation before «جملة دافي · بلا فعل» disappeared and
+        // ---- «مش بحبك» is not «بحبك» -------------------------------------------------------------------
+        // 34 of 37 errors on the trainer's 13,8483-message run: the negation before «بحبك» disappeared and
         // the engine saw only the love word. A negation on the love verb flips it — بارد, or متضايق when the
-        // same line carries a reproach. «جملة غاضب · عتاب (نفي)» is the opposite case and is handled by the next block.
+        // same line carries a reproach. «مش بكرهك» is the opposite case and is handled by the next block.
         {
           const _nl = String(text || "");
           const NEG_LOVE = /(?:^|[\s،.:؛!؟\n])(?:و|ف)?(?:مش|ما|مب|مبت|لا)\s+(?:بحبك|بحبكش|بعشقك|بحبكم)(?![\u0621-\u064A])/;
-          // A nested negation affirms the love: «جملة دافي · بلا فعل (نفي)» means «I do love you».
+          // A nested negation affirms the love: «مش ممكن أقول إني مش بحبك» means «I do love you».
           const META_NEG = /(مش\s+ممكن|مستحيل|مينفعش|مقدرش|ماقدرش|عمرك\s+تقول|مش\s+هقدر\s+اقول)/;
-          // «جملة محايد · بلا فعل» و«جملة محايد · بلا فعل» are relative particles, not negation: «جملة دافي · بلا فعل» is a love sentence.
+          // «كتر ما» و«قد ما» are relative particles, not negation: «من كتر ما بحبك» is a love sentence.
           const REL_MA = /(?:كتر|كل|بعد|قبل|لحد|وقت)\s+ما/;
           if (NEG_LOVE.test(_nl) && !META_NEG.test(_nl) && !REL_MA.test(_nl)) {
             const BLAME = /(تبقى|تبقي|عشان|علشان|زعلان|زعلانه|انت\s+اللي|انتي\s+اللي|عليك|بس)/;
@@ -2163,9 +2175,9 @@ export class Engine {
             toneGuarded = true; shapeTone = true;
           }
         }
-        // ---- an explicit «جملة دافي · بلا فعل» is warmth ---------------------------------------------------------------
-        // A clear declaration of love read محايد or غاضب: «جملة دافي · بلا فعل (نفي)» was محايد because
-        // the negation of «جملة محايد · بلا فعل» fired as refusal, and «جملة دافي · عتاب (نفي)» was غاضب because the reproach act
+        // ---- an explicit «بحبك» is warmth ---------------------------------------------------------------
+        // A clear declaration of love read محايد or غاضب: «انا فعلا بحبك ومش بفضل حد عليك» was محايد because
+        // the negation of «بفضل» fired as refusal, and «اكيد بحبك مش بكرهك» was غاضب because the reproach act
         // fired. Neither negation touches the love word — one denies preferring someone else, the other
         // denies hate, which affirms it.
         {
@@ -2173,14 +2185,14 @@ export class Engine {
           const NEG_LOVE2 = /(?:^|[\s،.:؛!؟\n])(?:و|ف)?(?:مش|ما|مب|مبت|لا)\s+(?:بحبك|بحبكش|بعشقك|بحبكم)(?![\u0621-\u064A])/;
           const LOVE = /(?:^|[\s،.:؛!؟\n])(?:و|ف)?(?:بحبك|بعشقك|بحبكم)(?![\u0621-\u064A])/;
           // The declaration has to be the sentence's thrust, not one verb inside a long story: a short line,
-          // or an affirmation cue («جملة محايد · بلا فعل»، «جملة محايد · بلا فعل»، «جملة حزين · بلا فعل»)، or the «جملة غاضب · عتاب (نفي)» that affirms it.
+          // or an affirmation cue («اكيد»، «فعلا»، «والله»)، or the «مش بكرهك» that affirms it.
           const AFFIRM = /(اكيد|أكيد|فعلا|بجد|والله|مش\s+بكرهك|مش\s+كارهك|اكيد\s+بحبك)/;
           const _lvt = _lv.split(/[\s،.:؛!؟\n]+/).filter(Boolean);
           const REL_MA2 = /(?:كتر|كل|بعد|قبل|لحد|وقت)\s+ما/;
-          // «جملة متضايق · بلا فعل (نفي)» is not a declaration of mood: the complaint after the contrast is.
+          // «بحبك بس مش قادر اكمل» is not a declaration of mood: the complaint after the contrast is.
           const BUT_COMPLAINT = /(?:بس|لكن)\s+(?:انا\s+|انتي\s+)?(?:مش\s+قادر|مش\s+عارف|تعبت|تعبان|زهقت|بتقطع|بتهد)/;
           if (LOVE.test(_lv) && (!NEG_LOVE2.test(_lv) || REL_MA2.test(_lv)) && (_lvt.length <= 5 || AFFIRM.test(_lv)) && !BUT_COMPLAINT.test(_lv)) {
-            // «جملة محايد · رفض (نفي)» is not a refusal of the love, it strengthens it: the act guard would
+            // «ومش بفضل حد عليك» is not a refusal of the love, it strengthens it: the act guard would
             // otherwise pull the reading back to بارد or متضايق.
             acts = acts.filter((a) => a !== "refusal" && a !== "negation");
             if (moveAct === "refusal" || moveAct === "negation") { moveAct = null; move = null; }
@@ -2188,13 +2200,13 @@ export class Engine {
           }
         }
         // ---- a negative emoji vetoes warmth -------------------------------------------------------------
-        // 180 errors on the trainer's run, the largest group by count: «جملة متضايق · بلا فعل (نداء + إيموجي)» and «جملة متضايق · بلا فعل (إيموجي)» read
+        // 180 errors on the trainer's run, the largest group by count: «بجد يا احمد 🙄» and «قلبك اسود😒» read
         // دافي. The emoji map only spoke when the emoji was the whole message; in a short message the words
         // won. A negative emoji does not share the tone — it blocks دافي and مرح and names its own family.
         {
           const _ne = String(text || "");
           const NEG_EMO = /(😒|🙄|😢|😭|💔|😞|😔|😡|😠|😤|😑)/;
-          // Laughter still wins: «😂😂😂💔» and «جملة مرح · بلا فعل (إيموجي)» are jokes, not heartbreak.
+          // Laughter still wins: «😂😂😂💔» and «همووووت😂💔» are jokes, not heartbreak.
           const LAUGH_E2 = /(😂|🤣|😆|😅)/;
           const _net = _ne.split(/[\s،.:؛!؟\n]+/).filter(Boolean);
           if (NEG_EMO.test(_ne) && !LAUGH_E2.test(_ne) && _net.length <= 6 && (choice === "دافي" || choice === "مرح")) {
@@ -2204,9 +2216,9 @@ export class Engine {
           }
         }
         // ---- humour needs evidence, and waiting is never humour -----------------------------------------
-        // The model reads waiting and reported speech as funny: «جملة متضايق · انتظار (نفي)» came back مرح, and so did
-        // «جملة محايد · بلا فعل» — a sentence reporting a death threat. A funny reading is only allowed when the
-        // sentence itself shows it: a laughing emoji, «جملة مرح · بلا فعل», «جملة مرح · بلا فعل», an explicit «بهزر/هزار», or an
+        // The model reads waiting and reported speech as funny: «مستني ردك من امبارح» came back مرح, and so did
+        // «هو قاله هيموتك» — a sentence reporting a death threat. A funny reading is only allowed when the
+        // sentence itself shows it: a laughing emoji, «هههه», «من الضحك», an explicit «بهزر/هزار», or an
         // impossible exaggeration. Waiting (مستني، هستني، بستني، أبص على الموبايل) and reported speech (قالي،
         // قاله، بيقول) are never funny whatever the probability says. Without evidence the reading falls back
         // to the best tone that is not مرح, so a dry joke loses its humour rather than the sentence losing its
@@ -2230,11 +2242,11 @@ export class Engine {
           }
         }
         // ---- a third reading: the text says nothing about the mood ------------------------------------
-        // A person asked to name the mood of 100 short messages left 25 of them as «جملة محايد · بلا فعل (نفي)» — no mood was
+        // A person asked to name the mood of 100 short messages left 25 of them as «مش عارف» — no mood was
         // there to name. محايد is not that: محايد is a message that says something real and carries no mood.
         // The test is the six carriers of feeling, not "is the word known": an insult is feeling even as one
-        // word («جملة محايد · بلا فعل»), and an answer or a refusal carries a stance even as one word («جملة محايد · بلا فعل»، «جملة محايد · بلا فعل»). A name
-        // or a vocative carries none («جملة مش واضح · بلا فعل»). A verb carries an action, and an action is a reading («هكسر
+        // word («عبيط»), and an answer or a refusal carries a stance even as one word («تمام»، «لا»). A name
+        // or a vocative carries none («الست»). A verb carries an action, and an action is a reading («هكسر
         // البيضه» is محايد, not unclear). When none of them is there and the message is three words or fewer,
         // the engine says it does not know instead of guessing.
         {
@@ -2246,13 +2258,13 @@ export class Engine {
           const _utoks = _u.split(/[\s،.:؛!؟\n]+/).filter(Boolean);
           const _lexOf = (w) => { const L = this.actsLayer && this.actsLayer.lex; return L ? L[w] : undefined; };
           // An insult is feeling even as one word, and the list is the layer's own lexicon (f = ذم), never a
-          // hand list: «جملة محايد · بلا فعل» and «جملة محايد · بلا فعل» are the same class and are fixed together.
+          // hand list: «خول» and «عبيط» are the same class and are fixed together.
           const _insult = _utoks.some((w) => { const e = _lexOf(w); return e && e.f === "ذم"; });
           // A direct imperative is an action aimed at the listener. The layer carries the forms the trainer
           // read by hand (حدثي، دوسي، تعالى) as طلب; the verb shape catches the ones the lexicon has not seen.
           const VERBISH = (w) => /^(?:ه|ب|ت|ي|ن)[\u0621-\u064A]{2,}$/.test(w);
           const _imperative = _utoks.some((w) => { const e = _lexOf(w); return e && e.f === "طلب"; }) || _utoks.some(VERBISH);
-          // An interrogative word is a stance even when it is the whole message («جملة محايد · بلا فعل (سؤال)»); a bare question mark
+          // An interrogative word is a stance even when it is the whole message («ليه؟»); a bare question mark
           // is not («؟» alone stays unclear).
           const QUESTION_W = /(?:^|[\s،.:؛!؟\n])(?:ليه|لي|ازاي|إزاي|امتى|فين|مين|ايه|إيه|كام|هل)(?![\u0621-\u064A])/;
           const _hasCarrier = MOOD_EMOJI.test(_u) || (acts || []).length > 0 || MOOD_WORD.test(_u) || VOCATIVE3.test(_u) || ANSWER.test(_u) || QUESTION_W.test(_u) || _insult || _imperative;
@@ -2265,11 +2277,11 @@ export class Engine {
           if (!_hasCarrier && choice === "محايد" && ((_utoks.length <= 3 && _bareish) || _bareAddress)) { choice = "مش واضح"; _rule = "unclear_no_carrier"; toneGuarded = true; shapeTone = true; }
         }
         // ---- two structural shapes the pool exposed: a rhetorical accusation and a canned sarcasm -----
-        // Neither is a mood word. The first is a question that is not asking: «جملة متضايق · شكوى (مخاطبة)»، «جملة متضايق · شكوى»،
-        // «جملة متضايق · شكوى». The second is a fixed phrase that only ever means the opposite: «جملة متضايق · شكوى»،
-        // «جملة متضايق · شكوى»، «جملة متضايق · شكوى». Both are aimed at the listener — the phrase itself carries the second
-        // person or points at the act («جملة محايد · بلا فعل»، «جملة محايد · بلا فعل») — and an information question is never touched:
-        // «جملة محايد · سؤال» and «جملة محايد · سؤال (مخاطبة)» stay محايد.
+        // Neither is a mood word. The first is a question that is not asking: «انتي لي كدا»، «ليه كده»،
+        // «ازاي تعمل كده». The second is a fixed phrase that only ever means the opposite: «اكسب ثواب»،
+        // «سوري اي بس»، «اه ماشي». Both are aimed at the listener — the phrase itself carries the second
+        // person or points at the act («كده»، «دلوقتي») — and an information question is never touched:
+        // «هتيجي امتى» and «انت فين» stay محايد.
         {
           const _q2 = String(text || "");
           const ACCUSE_Q = /(انتي\s+لي\s+كدا|انتي\s+لي\s+كده|انت\s+لي\s+كدا|انت\s+لي\s+كده|انت\s+ليه|انتي\s+ليه|ليه\s+كده|ليه\s+كدا|ايه\s+الغلط\s+دلوقتي|ايه\s+الغلط\s+دلوقت|وبعدين\s+انت\s+عاوز\s+تعرف|ازاي\s+تعمل\s+كده|إزاي\s+تعمل\s+كده|ازاي\s+تعملي\s+كده|هو\s+انت\s+فاكر|هو\s+انتي\s+فاكرة|تفتكر\s+ده\s+عادي|تفتكري\s+ده\s+عادي)/;
@@ -2281,11 +2293,11 @@ export class Engine {
           }
         }
         // ---- irony inside a praise, and a threat whose action is a joke -------------------------------
-        // None of these shapes has a single row in the 4091 labelled rows (the only hit, «جملة محايد · بلا فعل» on its
+        // None of these shapes has a single row in the 4091 labelled rows (the only hit, «اكيد طبعا» on its
         // own, stays محايد), so the hard suite is the only evidence they are judged on and I say so rather
         // than call it a corpus win. Each needs its own structural half — an opener that overshoots, a
-        // threat whose action is care, or a joke that names its own undo — so a plain «جملة محايد · بلا فعل (مخاطبة)» or a plain
-        // «جملة دافي · شكر» never turns cold, and «جملة متضايق · تهديد» never moves.
+        // threat whose action is care, or a joke that names its own undo — so a plain «انت محترف» or a plain
+        // «شكرا» never turns cold, and «هكسرك» never moves.
         {
           const _ir = String(text || "");
           const WARMISH = ["دافي", "محايد", "مرح", "بارد"];
@@ -2310,15 +2322,15 @@ export class Engine {
             choice = "قلق"; _rule = "insist_contact"; toneGuarded = true; shapeTone = true;
           }
         }
-        // ---- «جملة بارد · بلا فعل» is a reproach, not an apology ------------------------------------------
-        // Real line (chat_nada_ayman_b, 12/3/2026): «جملة متضايق · بلا فعل (نفي)» — said in a fight, right
-        // before «جملة دافي · استسلام». The sincere apology next to it is «جملة محايد · بلا فعل»: no «اني/انك» after it.
-        // So the clause that judges the self is the marker, not «جملة محايد · بلا فعل» and not «جملة محايد · بلا فعل» alone. No row in the
+        // ---- «معلش نسيت اني …» is a reproach, not an apology ------------------------------------------
+        // Real line (chat_nada_ayman_b, 12/3/2026): «ماشي معلش نسيت اني حد مش مهم» — said in a fight, right
+        // before «معلش آسفه». The sincere apology next to it is «اه معلش نسيت ثواني»: no «اني/انك» after it.
+        // So the clause that judges the self is the marker, not «معلش» and not «نسيت» alone. No row in the
         // 4091 carries this shape, so the corpus number cannot judge it and I say so.
         {
           const _rp = String(text || "");
-          // «جملة محايد · بلا فعل» carries «جملة محايد · بلا فعل» inside it: the clause has to be its own word, or a sincere
-          // «جملة محايد · بلا فعل» turns cold.
+          // «ثواني» carries «اني» inside it: the clause has to be its own word, or a sincere
+          // «اه معلش نسيت ثواني» turns cold.
           const REPROACH = /(?:معلش|ماشي)[^.!؟\n]{0,25}نسيت[^.!؟\n]{0,15}(?:^|[\s،.:؛!؟\n])(?:اني|إني|انك|إنك)(?![\u0621-\u064A])/;
           const SELF_JUDGE = /(?:مش\s*مهم|حد\s*مش|مفيش\s*حد|انا\s*ولا\s*حاجة)/;
           if (REPROACH.test(_rp) && ["دافي", "محايد", "مرح", "بارد", "حزين"].includes(choice)) {
@@ -2364,11 +2376,11 @@ export class Engine {
       } catch (exc) { /* nothing to add */ }
     }
     // ---- a bare acknowledgement carries no mood ------------------------------------------------
-    // «جملة محايد · بلا فعل» alone is agreement, not coldness. Measured on the blind 2,000 against this base:
+    // «ماشي» alone is agreement, not coldness. Measured on the blind 2,000 against this base:
     // it fixes 32 neutral rows that read as a feeling and breaks none.
     {
       const _ack = String(text || "").trim().replace(/[.،!؟?]+$/g, "").trim();
-      // «جملة بارد · إقفال» is not an acknowledgement at all: «جملة محايد · بلا فعل» is agreement, «جملة بارد · إقفال» is كفاية/بقى كده — a closing
+      // «خلاص» is not an acknowledgement at all: «ماشي» is agreement, «خلاص» is كفاية/بقى كده — a closing
       // with surrender in it, so it is cold and it is not in the list.
       if (/^خلاص$/.test(_ack)) { toneReported = "بارد"; toneGuarded = true; }
       else if (ACK_SET.has(_ack) && toneReported && toneReported !== "محايد") { toneReported = "محايد"; toneGuarded = true; }
@@ -2592,7 +2604,7 @@ if (typeof process !== "undefined" && process.argv && process.argv[1] && process
 // ---- the filter verdict: flirt, affection, insult, or plain description ----------------------
 // The method is the one in the roots PDF: strip the prefixes and suffixes people actually write,
 // match the stem against a root list, and let the sentence decide between the roots that share
-// letters («جملة محايد · بلا فعل» splits; «جملة محايد · بلا فعل» is milk; «جملة محايد · بلا فعل» is an intensifier; «جملة محايد · بلا فعل» praises).
+// letters («كس» splits; «لبن» is milk; «فشخ» is an intensifier; «متناكتي» praises).
 
 const PREFIX = ['وال', 'بال', 'كال', 'فال', 'ال', 'بت', 'هت', 'يت', 'نت', 'ات', 'است', 'مست', 'منت', 'و', 'ف', 'ب', 'ل', 'ك'];
 const SUFFIX = ['ها', 'هم', 'كم', 'كي', 'كو', 'نا', 'ين', 'ون', 'ات', 'ه', 'ي', 'ك'];
@@ -2612,7 +2624,7 @@ function norm(t) {
 
 // The roots of one written word: strip what people attach to the front, then take the longest root
 // that the rest starts with. Suffixes are not stripped first, because the last letter is often part
-// of the root itself («جملة محايد · بلا فعل» ends in the ك of نيك, «جملة محايد · بلا فعل» carries كسم).
+// of the root itself («هنيك» ends in the ك of نيك, «كسمين» carries كسم).
 const PRE = ['وال', 'بال', 'كال', 'فال', 'ال', 'بت', 'هت', 'يت', 'نت', 'ات', 'است', 'مست', 'منت', 'و', 'ف', 'ب', 'ل', 'ك', 'ه'];
 const ALL_ROOTS = [];
 function rootsOf(w) {
@@ -2635,9 +2647,9 @@ const TOUCH = /(?:^|[\s،.:؛!؟\n])(?:و|ف)?(?:هحط|احط|بحط|حط|هم�
 
 const LONGEST = (set) => [...set].sort((a, b) => b.length - a.length);
 // دلع: warmth aimed at the person in the chat, with no sexual word. Phrases alone miss most of it
-// (جملة لوم: نية + مصايب + تكرار is دلع), so the shape carries it: an affection word pointed at the
-// listener, a heart next to the listener, or a pet name after «جملة دافي · بلا فعل (نداء)». A warm word about someone else
-// («جملة دافي · بلا فعل») stays description.
+// («انتي ناويه تعملي مصايب تاني» is دلع), so the shape carries it: an affection word pointed at the
+// listener, a heart next to the listener, or a pet name after «يا». A warm word about someone else
+// («حماتى دى سكر») stays description.
 const AFFECTION = /(?:بحبك|بحبكي|بموت\s*فيك|بموت\s*فيكي|بعشقك|عشق|حبيبي|حبيبتي|حبيتها|مشتاقلك|مشتاق\s*لك|وحشتني|اشتقتلك|اشتقت\s*لك|يعسل|عسلي|دايب\s*فيك|دايب\s*فيكي|يمزتي|مزتي|مدلعك|دلعك|ربيكي|مربيكي)/;
 const PET_NAME = /(?:^|[\s،.:؛!؟\n])يا\s+(?:حبيبي|حبيبتي|روحي|قلبي|عيني|حياتي|عمري|غالي|قمر|عسل|نور\s*عيني|حبيبه|حبيبه\s*قلبي)/;
 const HEART = /(?:❤️|♥️|💋|🫂|🥰|😘|😍|💞|💕|🫶)/;
@@ -2658,7 +2670,7 @@ function findRoot(word, list) {
     for (const r of list) {
       if (v === r) return r;
       if (v.startsWith(r) && ENDING.test(v.slice(r.length))) return r;
-      // a long root can carry a verb ending («جملة محايد · بلا فعل»، «جملة محايد · بلا فعل») but never a whole other word
+      // a long root can carry a verb ending («طيزها»، «بزازك») but never a whole other word
       if (r.length >= 3 && v.startsWith(r) && v.length - r.length <= 3) return r;
     }
   }

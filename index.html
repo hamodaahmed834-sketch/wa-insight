@@ -1,7 +1,6 @@
 <!doctype html>
 <html lang="ar" dir="rtl">
 <head>
-<meta name="robots" content="noindex,nofollow">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>محرك تحليل العلاقات — واتساب</title>
@@ -172,6 +171,25 @@
     <div id="ticker" class="note">بيحمّل السجل…</div>
   </section>
 
+  <section id="scenCard" class="card hidden">
+    <h2>سيناريوهات</h2>
+    <p class="note">السيناريوهات مشفّرة في ملف لوحده، وبتتقرا بكلمة السر. الدفعات الجديدة بتتضاف للملف من غير ما الصفحة تتبني تاني.</p>
+    <div class="row" style="gap:8px;flex-wrap:wrap;align-items:center">
+      <button class="go" id="newScen">سيناريو جديد</button>
+      <span class="note" id="scenCount"></span>
+    </div>
+    <div id="scenOut" style="margin-top:12px"></div>
+  </section>
+  <section id="changeCard" class="card hidden">
+    <h2>كلمة السر</h2>
+    <p class="note">كلمة السر بتفتح الملف المشفّر اللي فيه الجمل. مفيش نص مقروء على السيرفر، فلو الكلمة اتنسيت الملف ملوش قيمة لحد.</p>
+    <div class="row" style="gap:8px;flex-wrap:wrap">
+      <input type="password" id="np1" placeholder="كلمة السر الجديدة" style="flex:1;min-width:160px">
+      <input type="password" id="np2" placeholder="تأكيد الكلمة" style="flex:1;min-width:160px">
+      <button class="go" id="changePass">غيّر</button>
+    </div>
+    <p class="note" id="changeMsg"></p>
+  </section>
   <section id="savedCard" class="card">
     <h2>محادثاتي المحفوظة</h2>
     <details class="note"><summary>؟</summary>١٧ محادثة، ١١٠٬٧٧٠ رسالة. التحليل محسوب من رسايلك وقت البناء، والصفحة بتعرضه محرك محرك بالأرقام اللي طلعت منه. النص نفسه مش موجود في الموقع: اللي بيتنشر أرقام ومصفوفة ميزات مشفّرة بالهاش. لو فتحت النسخة المشفّرة بكلمة السر بتشوف الرسايل نفسها.</details>
@@ -5786,14 +5804,122 @@ async function trainOnMatrix() {
   activityEnd('خلص التدريب');
 }
 
+// ---- the gate: the sentence data ships encrypted, so nothing readable is published ----------------
+// The key comes from the password through PBKDF2, and the file on the server is ciphertext. Without
+// the password the file is worth nothing, even to someone who downloads it.
+let SECURE = null;
+const SECURE_URL = './data/secure.enc.json';
+const b64out = (u) => btoa(Array.from(u, (c) => String.fromCharCode(c)).join(''));
+
+async function sealBundle(data, pass) {
+  const plain = new TextEncoder().encode(JSON.stringify(data));
+  const gz = new Uint8Array(await new Response(new Blob([plain]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer());
+  const salt = crypto.getRandomValues(new Uint8Array(16));
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(pass), 'PBKDF2', false, ['deriveKey']);
+  const key = await crypto.subtle.deriveKey({ name: 'PBKDF2', salt, iterations: 120000, hash: 'SHA-256' },
+    base, { name: 'AES-GCM', length: 256 }, false, ['encrypt']);
+  const ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv, tagLength: 128 }, key, gz));
+  return { format: 'wa-sealed-1', kdf: { name: 'PBKDF2', salt: b64out(salt), iterations: 120000, hash: 'SHA-256' },
+    cipher: 'AES-GCM-256', iv: b64out(iv), payload: b64out(ct.slice(0, ct.length - 16)), tag: b64out(ct.slice(ct.length - 16)) };
+}
+
+async function openGate() {
+  let sealed = null;
+  try { const r = await fetch(SECURE_URL, { cache: 'no-store' }); if (r.ok) sealed = await r.json(); } catch (e) { sealed = null; }
+  if (!sealed) {
+    // No sealed file means no readable copy is served anywhere: the page stops here rather than
+    // falling back to a published one. A fallback in a privacy switch is a back door.
+    $('lockCard').classList.remove('hidden');
+    $('lockMsg').textContent = 'محتاج تفك التشفير — ملف الشفرة مش موجود. الصفحة مش هتشتغل من غير الملف المشفّر.';
+    $('unlock').disabled = true;
+    $('pass').disabled = true;
+    return new Promise(() => {});
+  }
+  $('lockCard').classList.remove('hidden');
+  const tryPass = async (pass) => {
+    $('lockMsg').textContent = 'بفك التشفير…';
+    SECURE = await openSealed(sealed, pass);
+    localStorage.setItem('wa-pass', pass);
+    $('lockCard').classList.add('hidden');
+    $('changeCard').classList.remove('hidden');
+    $('lockMsg').textContent = '';
+    await loadScenarios(pass);
+  };
+  const saved = localStorage.getItem('wa-pass');
+  if (saved) { try { await tryPass(saved); return; } catch (e) { localStorage.removeItem('wa-pass'); } }
+  await new Promise((resolve) => {
+    $('unlock').onclick = async () => {
+      try { await tryPass($('pass').value); resolve(); }
+      catch (e) { $('lockMsg').textContent = 'كلمة السر غلط.'; }
+    };
+    $('pass').onkeydown = (e) => { if (e.key === 'Enter') $('unlock').click(); };
+  });
+}
+
+// ---- scenarios: a separate sealed file, so a new batch is a new file, not a new build -----------
+let SCENARIOS = [];
+const seenScen = new Set();
+async function loadScenarios(pass) {
+  try {
+    const r = await fetch('./data/scenarios.enc.json', { cache: 'no-store' });
+    if (!r.ok) return;
+    const sealed = await r.json();
+    const data = await openSealed(sealed, pass);
+    SCENARIOS = Array.isArray(data) ? data : (data.scenarios || []);
+    $('scenCard').classList.remove('hidden');
+    $('scenCount').textContent = SCENARIOS.length ? `${ar(SCENARIOS.length)} سيناريو · ${ar(SCENARIOS.reduce((n, x) => n + ((x.lines || []).length || 1), 0))} سطر` : 'لسه مفيش سيناريوهات';
+  } catch (e) { SCENARIOS = []; }
+}
+
+function showScenario() {
+  if (!SCENARIOS.length) { $('scenOut').innerHTML = '<p class="note">لسه مفيش سيناريوهات محمّلة.</p>'; return; }
+  const key = (x) => x.id || x.text;
+  let pool = SCENARIOS.filter((x) => !seenScen.has(key(x)));
+  if (!pool.length) { seenScen.clear(); pool = SCENARIOS.slice(); }
+  const pick = pool[Math.floor(Math.random() * pool.length)];
+  seenScen.add(key(pick));
+  // the lines are one continuous scene: the order is the meaning, so it is never shuffled
+  const lines = Array.isArray(pick.lines) && pick.lines.length ? pick.lines : (pick.text ? [pick.text] : []);
+  const tags = (pick.tags || []).map((t) => `<span class="tag" style="font-size:13px">${esc(t)}</span>`).join(' ');
+  const head = [pick.place, pick.position, pick.intensity ? `شدّة ${pick.intensity}` : ''].filter(Boolean).join(' · ');
+  $('scenOut').innerHTML = `<div class="card" style="background:var(--card2);border:1px solid var(--line)">
+    ${head ? `<div class="note" style="margin-bottom:10px">${esc(head)}</div>` : ''}
+    ${lines.map((l, i) => `<p style="margin:0 0 ${i === lines.length - 1 ? '10px' : '6px'};font-size:16px;line-height:1.8">${esc(l)}</p>`).join('')}
+    ${tags ? `<div class="row" style="gap:6px;flex-wrap:wrap">${tags}</div>` : ''}
+  </div>`;
+}
+
+document.addEventListener('click', (ev) => {
+  if (ev.target && ev.target.id === 'newScen') showScenario();
+});
+
+document.addEventListener('click', async (ev) => {
+  if (!ev.target || ev.target.id !== 'changePass') return;
+  const a = $('np1').value, b = $('np2').value;
+  if (a.length < 6) { $('changeMsg').textContent = 'كلمة السر قصيرة — ٦ حروف على الأقل.'; return; }
+  if (a !== b) { $('changeMsg').textContent = 'الكلمتين مش زي بعض.'; return; }
+  if (!SECURE) { $('changeMsg').textContent = 'مفيش ملف مفتوح أغيّر عليه.'; return; }
+  try {
+    const sealed = await sealBundle(SECURE, a);
+    const url = URL.createObjectURL(new Blob([JSON.stringify(sealed)], { type: 'application/json' }));
+    const link = document.createElement('a');
+    link.href = url; link.download = 'secure.enc.json'; link.click();
+    localStorage.setItem('wa-pass', a);
+    $('changeMsg').textContent = 'اتغيرت في المتصفح ده، والملف الجديد اتنزّل — حطه مكان data/secure.enc.json عشان تبقى الكلمة الجديدة هي اللي تفتح.';
+  } catch (e) { $('changeMsg').textContent = 'مش قادر أشفر — جرّب تاني.'; }
+});
+
 // ---- the trained model and the semantic layer, both loaded once
 let ENGINE = null;
 let SEM = null;
 let SEM_STATE = 'لسه';
 (async () => {
+  await openGate();
   try {
     const mod = await import('./runtime/wa-engine-runtime.mjs');
-    ENGINE = await mod.Engine.fromFiles('./models/wa-engine-model.json', './data/acts-layer.json');
+    const layerUrl = URL.createObjectURL(new Blob([JSON.stringify(SECURE.layer)], { type: 'application/json' }));
+    ENGINE = await mod.Engine.fromFiles('./models/wa-engine-model.json', layerUrl);
     TONE_GUARD = mod.TONE_GUARD || null;
   } catch (e) { ENGINE = null; }
   try {
@@ -5809,6 +5935,12 @@ let SEM_STATE = 'لسه';
 // his own two sentences, and the synonyms he would try next: the page checks
 // them on every load so a change that breaks them is visible immediately
 const REGRESSION = [
+  // the five the red team broke, kept here so a change that breaks them is visible on load
+  ['مش هقتلك', 'تهديد'],
+  ['مش هكسرك', 'تهديد'],
+  ['انت غبي بس بموت فيك', 'عدم احترام'],
+  ['انت غبي بس انت حبيبي', 'عدم احترام'],
+  ['انت غبي بس بحبك', 'عدم احترام'],
   ['مش زعلانه بس كلامك وجعني', 'عتاب'],
   ['مش زعلانه بس كلامك تعبني', 'عتاب'],
   ['كلامك تعبني اوي', 'عتاب'],
@@ -5830,9 +5962,8 @@ let CENTROIDS = null;
 async function loadLabelsAndLog() {
   // the log: every iteration, with the numbers it produced
   try {
-    const r = await fetch('./data/iterations.json');
-    if (r.ok) {
-      const log = await r.json();
+    const log = SECURE ? SECURE.iterations : null;
+    if (log) {
       window.__log = log.iterations;
       $('logRows').innerHTML = log.groups.map((g) => `
         <h3 style="margin:18px 0 8px;font-size:16px">${esc(g.heading)}</h3>
