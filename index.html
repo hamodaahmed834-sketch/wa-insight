@@ -5930,6 +5930,8 @@ async function downloadAllScenarios() {
         }
         chunks.push(new Blob([data.map(scenAsText).join('\n\n') + '\n\n'], { type: 'text/plain;charset=utf-8' }));
         done += data.length;
+        // let the decoded part go: keeping every part in memory crashed the tab at eighty thousand
+        SCEN_PARTS[i].data = null;
         await new Promise((r) => setTimeout(r, 0));
       }
       if (done !== want) {
