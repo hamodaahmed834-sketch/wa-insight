@@ -6597,10 +6597,14 @@ function engineReadOf(text) {
   try {
     const r = readMessage(text);
     if (!r) return null;
-    const move = (typeof r.move === 'string' && r.move.trim()) ? r.move.trim() : null;
+    const str = (v) => (typeof v === 'string' && v.trim() ? v.trim() : null);
     const ml = r.model_labels || {};
-    const tone = (ml.tone && ml.tone.label) || (typeof r.tone_reported === 'string' ? r.tone_reported : null);
-    return { move, tone };
+    return {
+      move: str(r.move),
+      type: str(r.message_type),
+      alt: str(r.message_type_alt),
+      tone: (ml.tone && ml.tone.label) || str(r.tone_reported),
+    };
   } catch (e) { return null; }
 }
 
@@ -6639,7 +6643,9 @@ async function chatSay(raw) {
     out.type ? `<span class="chip2">نوع: ${esc(out.type)}${typeof out.confidence === 'number' ? ' ' + pct(out.confidence) : ''}</span>` : '',
     out.tone ? `<span class="chip2">نبرة: ${esc(out.tone)}</span>` : '',
     `<span class="chip2">${esc(SOURCE_AR[out.source] || out.source || '—')}</span>`,
-    eng && eng.move ? `<span class="chip2">المحرك: ${esc(eng.move)}</span>` : '',
+    eng && (eng.type || eng.move)
+      ? `<span class="chip2">المحرك: ${esc([eng.type && eng.alt ? eng.type + ' / ' + eng.alt : eng.type || eng.move, eng.tone].filter(Boolean).join(' · '))}</span>`
+      : '',
   ].filter(Boolean).join('');
   const meta = document.createElement('div');
   meta.className = 'meta';

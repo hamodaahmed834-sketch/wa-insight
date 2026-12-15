@@ -532,6 +532,27 @@ const sigmoid = (z) => 1 / (1 + Math.exp(-Math.max(-60, Math.min(60, z))));
 // أو في المحجوز بيتغير بسببها، وده مقياس على 4091 + 500 + 50 قبل ما تتنشر.
 // Order is deliberate: apology, threat and warning before request; greeting and farewell frame the rest.
 // ترتيب مقصود: الاعتذار والتهديد والتحذير قبل الطلب، والسلام والوداع بيحددوا الإطار.
+// ---- الترشيح التاني ---------------------------------------------------------------------------
+// لما المحرك مش متأكد بيفضل «كلام عادي»، وبيدي معاها **مرشح تاني** (top-2) عشان اللي بعده يقدر
+// يستخدمه: «السطر ده غالبًا اتفاق» بدل ما يبقى محايد أعمى. المخرج الأول ما بيتغيرش بسبب الدالة دي.
+function messageTypeAlt(text, acts, moveAct, banterLabel) {
+  const t = String(text || "").trim();
+  const has = (a) => Array.isArray(acts) && acts.includes(a);
+  const n = t.split(/[\s،.:؛!؟\n]+/).filter(Boolean).length;
+  if (!t) return null;
+  if (/(شكرا|شكراً|تسلم|برافو|عاش|ما\s*شاء\s*الله|الله\s*ينور|شطور|نضج|توحفه|تحفه|عسل|قمور|تستحق|جامد|مبدع|بطل|محترم|جميل)/.test(t)) return "مدح";
+  if (/(كوتي|حبيبي|حبيبتي|يا\s*قلبي|حضن|بوس|اخطب|دلع|قمر|بموت\s*فيك|بحبك|❤️|♥️|🥰|😍|💋|🥺|ميحرمنيش)/.test(t)) return "مداعبة";
+  if (n <= 5 && /(^|\s)(تمام|ماشي|حاضر|اوك|أوك|موافق|اتفقنا|خلاص|اكيد|أكيد|مظبوط|ايوا|ايوه|اه)(\s|$)/.test(t)) return "اتفاق";
+  if (n <= 8 && /^(و\s*)?(ما|مت|متح|متب|لا)\s*\S*ش(\s|$)/.test(t)) return "طلب";
+  if (moveAct === "request" || has("request")) return "طلب";
+  if (/[؟?]/.test(t) || (n <= 8 && /(^|\s)(ايه|إيه|فين|امتى|امتي|ليه|ازاي|إزاي|كام|مين|هل)(\s|$)/.test(t))) return "سؤال";
+  if (/(بتزعليني|ضايقوني|ضايقني|مضايقني|بتتكلم\s*عليا|بتتبلي\s*عليا|مفتريه)/.test(t)) return "عتاب";
+  if (/(مشكله|مشكلة|زهقت|تعبان|مش\s*قادر|😩|😔)/.test(t)) return "شكوى";
+  if (/(نتقابل|نلتقي|تعالى|تعال|اقابلك|أقابلك|ميعاد|نروح\s*سوا)/.test(t)) return "ترتيب موعد";
+  if (banterLabel === "دلع" || banterLabel === "مداعبة") return "مداعبة";
+  return null;
+}
+
 function messageType(text, acts, moveAct, banterLabel) {
   const t = String(text || "").trim();
   const has = (a) => Array.isArray(acts) && acts.includes(a);
@@ -556,15 +577,21 @@ function messageType(text, acts, moveAct, banterLabel) {
   // المدح قبل المداعبة: «انت عسل وقمور» مدح، و«بهزر معاكي كوتي» مداعبة.
   if (/(شكرا|شكراً|تسلم|تسلمي|برافو|عاش|ما\s*شاء\s*الله|الله\s*ينور|ميرسي|شطور|نضج|توحفه|تحفه|عسل|قمور|تستحق|جامد|مبدع|بطل|محترم|جميل|احسن\s*حد|افضل\s*حد)/.test(t)) return "مدح";
   if (banterLabel === "إهانة") return "شتيمة";
-  const FLIRT = /(كوتي|حبيبي|حبيبتي|يا\s*قلبي|حضن|بوس|اخطب|دلع|قمر|بموت\s*فيك|بحبك|❤️|♥️|🥰|😍|💋|🥺|كس|طيز|نيك|لحس|مص|شفايف|جسمك|ملمس|هيجان)/;
-  if (banterLabel === "دلع" || banterLabel === "مداعبة" || (FLIRT.test(t) && !/(^|\s)(مش|ما)\s*بحبك/.test(t))) return "مداعبة";
+  const FLIRT = /(كوتي|حبيبي|حبيبتي|يا\s*قلبي|حضن|بوس|اخطب|دلع|قمر|بموت\s*فيك|بحبك|ميحرمنيش|يحرمنيش|❤️|♥️|🥰|😍|💋|🥺|كس|طيز|نيك|لحس|مص|شفايف|جسمك|ملمس|هيجان|اتفرج\s*عليها)/;
+  // A line is teasing when the affection is in the words, or when the banter filter says دلع on a short line.
+  if (FLIRT.test(t) && !/(^|\s)(مش|ما)\s*بحبك/.test(t)) return "مداعبة";
+  if ((banterLabel === "دلع" || banterLabel === "مداعبة") && n <= 8) return "مداعبة";
   // ---- الاتفاق والطلب والسؤال -----------------------------------------------------------------
-  if (n <= 4 && /^(تمام|ماشي|حاضر|اوك|أوك|اوكي|موافق|اتفقنا|خلاص|اكيد|أكيد|مظبوط|ايوا|ايوه|اه|اممم|طيب)(\s|$)/.test(t)) return "اتفاق";
-  if (/(^|\s)(ما|مت|متح|متب|لا)\S*ش(\s|$)/.test(t) && n <= 8) return "طلب";
-  if (/^(ابعت|ابعتلي|قول|قولي|قوللي|صور|نزل|خد|سيب|اعمل|اعملي|روح|تعالى|تعال|كلم|كلمني|شوف|بص|استنى|احجز|اشغل|ركز|خلي|خلى)(\s|$)/.test(t)) return "طلب";
+  // Agreement is the whole line, not a line that opens with it.
+  if (n <= 3 && /^(تمام|ماشي|حاضر|اوك|أوك|اوكي|موافق|اتفقنا|خلاص|اكيد|أكيد|مظبوط|ايوا|ايوه|اه|اممم|طيب)(\s|$)/.test(t)) return "اتفاق";
+  if (n <= 8 && /^(و\s*)?(ما|مت|متح|متب|لا)\s*\S*ش(\s|$)/.test(t)) return "طلب";
+  if (/^(و\s*)?(ابعت|ابعتلي|قول|قولي|قوللي|صور|نزل|خد|سيب|اعمل|اعملي|روح|تعالى|تعال|كلم|كلمني|شوف|بص|استنى|احجز|اشغل|ركز|خلي|خلى|اقعد|واعد)(\s|$)/.test(t)) return "طلب";
   if (moveAct === "request" || has("request")) return n <= 10 ? "طلب" : "كلام عادي";
   if (moveAct === "question" || has("question") || /[؟?]/.test(t)) return "سؤال";
+  if (n <= 6 && /^(هو|هي|ايه|إيه|فين|امتى|امتي|ليه|ازاي|إزاي|كام|مين|هل)(\s|$)/.test(t)) return "سؤال";
   // الشكوى بعد العتاب: «تصرفاتك ضايقوني» عتاب، و«…» شكوى.
+  // A complaint aimed at the other side is عتاب even when the act layer named no act.
+  if (/(بتزعليني|ضايقوني|ضايقني|مضايقني|بتتكلم\s*عليا|بتتبلي\s*عليا|مفتريه)/.test(t)) return "عتاب";
   if (/(مشكله|مشكلة|زهقت|تعبان|مش\s*قادر|😩|😔)/.test(t)) return "شكوى";
   if (moveAct === "closing" || has("closing")) return "إقفال";
   return "كلام عادي";
@@ -2721,8 +2748,9 @@ export class Engine {
       }
     }
     const _banter = classifyBanter(text);
+    const _type = messageType(text, acts, moveAct, _banter && _banter.label);
     return { label, acts, trace, move, move_act: moveAct, move_syntactic: moveSyntactic, tone_reported: toneReported,
-      message_type: messageType(text, acts, moveAct, _banter && _banter.label), banter: _banter,
+      message_type: _type, message_type_alt: _type === "كلام عادي" ? messageTypeAlt(text, acts, moveAct, _banter && _banter.label) : null, banter: _banter,
       phrase: pm ? pm.phrase : null, phrase_guarded: phraseGuarded,
       humour_refused: humourRefused, humour_forced: humourForced, boundary_guarded: boundaryGuarded,
       rule_error: ruleError,
