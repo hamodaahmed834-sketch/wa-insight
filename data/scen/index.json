@@ -1,7 +1,7 @@
 {
  "format": "wa-scen-index-1",
- "count": 172087,
- "lines": 9113426,
+ "count": 179606,
+ "lines": 9482943,
  "part_size": 300,
  "parts": [
   {
@@ -232,22 +232,22 @@
   {
    "file": "data/scen/part-46.enc.json",
    "count": 300,
-   "lines": 13539
+   "lines": 9003
   },
   {
    "file": "data/scen/part-47.enc.json",
    "count": 300,
-   "lines": 16857
+   "lines": 9000
   },
   {
    "file": "data/scen/part-48.enc.json",
    "count": 300,
-   "lines": 15879
+   "lines": 15986
   },
   {
    "file": "data/scen/part-49.enc.json",
    "count": 300,
-   "lines": 14903
+   "lines": 14955
   },
   {
    "file": "data/scen/part-50.enc.json",
@@ -257,37 +257,37 @@
   {
    "file": "data/scen/part-51.enc.json",
    "count": 300,
-   "lines": 15129
+   "lines": 15048
   },
   {
    "file": "data/scen/part-52.enc.json",
    "count": 300,
-   "lines": 17100
+   "lines": 16800
   },
   {
    "file": "data/scen/part-53.enc.json",
    "count": 300,
-   "lines": 15652
+   "lines": 15533
   },
   {
    "file": "data/scen/part-54.enc.json",
    "count": 300,
-   "lines": 16137
+   "lines": 15985
   },
   {
    "file": "data/scen/part-55.enc.json",
    "count": 300,
-   "lines": 17100
+   "lines": 16800
   },
   {
    "file": "data/scen/part-56.enc.json",
    "count": 300,
-   "lines": 17073
+   "lines": 16776
   },
   {
    "file": "data/scen/part-57.enc.json",
    "count": 300,
-   "lines": 16641
+   "lines": 16392
   },
   {
    "file": "data/scen/part-58.enc.json",
@@ -297,42 +297,42 @@
   {
    "file": "data/scen/part-59.enc.json",
    "count": 300,
-   "lines": 15795
+   "lines": 15640
   },
   {
    "file": "data/scen/part-60.enc.json",
    "count": 300,
-   "lines": 17100
+   "lines": 16800
   },
   {
    "file": "data/scen/part-61.enc.json",
    "count": 300,
-   "lines": 17100
+   "lines": 16800
   },
   {
    "file": "data/scen/part-62.enc.json",
    "count": 300,
-   "lines": 16596
+   "lines": 16352
   },
   {
    "file": "data/scen/part-63.enc.json",
    "count": 300,
-   "lines": 17073
+   "lines": 16776
   },
   {
    "file": "data/scen/part-64.enc.json",
    "count": 300,
-   "lines": 16227
+   "lines": 16024
   },
   {
    "file": "data/scen/part-65.enc.json",
    "count": 300,
-   "lines": 15813
+   "lines": 15656
   },
   {
    "file": "data/scen/part-66.enc.json",
    "count": 300,
-   "lines": 16816
+   "lines": 16800
   },
   {
    "file": "data/scen/part-67.enc.json",
@@ -2871,8 +2871,133 @@
   },
   {
    "file": "data/scen/part-574.enc.json",
-   "count": 187,
-   "lines": 10472
+   "count": 300,
+   "lines": 16777
+  },
+  {
+   "file": "data/scen/part-575.enc.json",
+   "count": 300,
+   "lines": 16800
+  },
+  {
+   "file": "data/scen/part-576.enc.json",
+   "count": 300,
+   "lines": 16800
+  },
+  {
+   "file": "data/scen/part-577.enc.json",
+   "count": 300,
+   "lines": 16800
+  },
+  {
+   "file": "data/scen/part-578.enc.json",
+   "count": 300,
+   "lines": 16800
+  },
+  {
+   "file": "data/scen/part-579.enc.json",
+   "count": 300,
+   "lines": 16800
+  },
+  {
+   "file": "data/scen/part-580.enc.json",
+   "count": 300,
+   "lines": 16800
+  },
+  {
+   "file": "data/scen/part-581.enc.json",
+   "count": 300,
+   "lines": 16800
+  },
+  {
+   "file": "data/scen/part-582.enc.json",
+   "count": 300,
+   "lines": 16752
+  },
+  {
+   "file": "data/scen/part-583.enc.json",
+   "count": 300,
+   "lines": 14400
+  },
+  {
+   "file": "data/scen/part-584.enc.json",
+   "count": 300,
+   "lines": 14400
+  },
+  {
+   "file": "data/scen/part-585.enc.json",
+   "count": 300,
+   "lines": 14400
+  },
+  {
+   "file": "data/scen/part-586.enc.json",
+   "count": 300,
+   "lines": 14400
+  },
+  {
+   "file": "data/scen/part-587.enc.json",
+   "count": 300,
+   "lines": 14400
+  },
+  {
+   "file": "data/scen/part-588.enc.json",
+   "count": 300,
+   "lines": 14400
+  },
+  {
+   "file": "data/scen/part-589.enc.json",
+   "count": 300,
+   "lines": 14400
+  },
+  {
+   "file": "data/scen/part-590.enc.json",
+   "count": 300,
+   "lines": 14400
+  },
+  {
+   "file": "data/scen/part-591.enc.json",
+   "count": 300,
+   "lines": 14400
+  },
+  {
+   "file": "data/scen/part-592.enc.json",
+   "count": 300,
+   "lines": 14400
+  },
+  {
+   "file": "data/scen/part-593.enc.json",
+   "count": 300,
+   "lines": 16776
+  },
+  {
+   "file": "data/scen/part-594.enc.json",
+   "count": 300,
+   "lines": 16000
+  },
+  {
+   "file": "data/scen/part-595.enc.json",
+   "count": 300,
+   "lines": 14400
+  },
+  {
+   "file": "data/scen/part-596.enc.json",
+   "count": 300,
+   "lines": 14400
+  },
+  {
+   "file": "data/scen/part-597.enc.json",
+   "count": 300,
+   "lines": 14400
+  },
+  {
+   "file": "data/scen/part-598.enc.json",
+   "count": 300,
+   "lines": 14400
+  },
+  {
+   "file": "data/scen/part-599.enc.json",
+   "count": 206,
+   "lines": 9888
   }
  ]
 }
