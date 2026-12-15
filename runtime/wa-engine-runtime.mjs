@@ -2118,8 +2118,14 @@ export class Engine {
           // warm half, so the slur does not become the act and the tone stays warmth.
           // The warm half has to start right after the concession: «بس بموت فيك» is a concession,
           // «بس مش هتلاقي حد هيحبك زي مانا بحبك» is a sad reproach and must not turn warm.
-          const BUT_WARM = /(?:^|[\s،.:؛!؟\n])(?:بس|لكن)(?![\u0621-\u064A])\s+(?:انت\s+|انتي\s+)?(?:بحبك|بموت\s*فيك|بعشقك|حبيبي|حبيبتي|حبيبك|حبيبتك)(?![\u0621-\u064A])/;
-          if (BUT_WARM.test(_ins)) { choice = "دافي"; _rule = "but_warm"; toneGuarded = true; shapeTone = true; }
+          const BUT_WARM = /(?:^|[\s،.:؛!؟\n])(?:بس|لكن)(?![\u0621-\u064A])\s+(?:انت\s+|انتي\s+|انا\s+)?(?:والله\s+)?(?:بحبك|بموت\s*فيك|بعشقك|حبيبي|حبيبتي|حبيبك|حبيبتك|صاحبي|صحبي|صاحبك|قلبي\s+معاك|مش\s+هسيبك|مش\s+(?:بعرف|عارف|قادر|أقدر|اقدر|أعرف)\s+(?:اعيش|أعيش)\s+من\s+غيرك)(?![\u0621-\u064A])/;
+          if (BUT_WARM.test(_ins)) {
+            choice = "دافي"; _rule = "but_warm"; toneGuarded = true; shapeTone = true;
+            // The warm half owns the reading, so the slur stops being the act: «انت خول بس قلبي معاك»
+            // is fond, and a card that says دافي while the act line says عدم احترام contradicts itself.
+            acts = acts.filter((a) => a !== "disrespect" && a !== "reproach");
+            if (moveAct === "disrespect" || moveAct === "reproach") { moveAct = null; move = null; }
+          }
           else {
           const _low = _ins.toLowerCase().replace(/\s+/g, " ");
           const DIR_RE = /(?:^|[\s،.:؛!؟\n])(?:ال)?(?:kosom elly gabak|mesh metrabbee|2aleel el adab|inta wala haga|mesh mohtaram|كسم اللي جابك|2aleel el asl|ma testahalsh|يلعن دين أبوك|yel3an deenak|انت ولا حاجة|مش عارف أصلك|قليلين الأدب|yel3an abook|قليلة الأصل|2ellet adab|قليلة الأدب|kosom abook|متعرفش أصلك|ibn el kalb|من غير أصل|kos ekhtak|يلعن أبوكم|ابن الكلبة|قليل الأدب|ما تستاهلش|قليل الأصل|inta meen|مش تستاهل|مش متربية|يلعن دينك|sharmoota|يلعن أبوك|بنت الكلب|ابن الكلب|مش محترمة|انتي مين|مش محترم|مش متربي|khonfosa|كسم أبوك|kos omak|كسم ابوك|ma3tooh|متناكين|بلا أصل|حيوانات|كس أختك|kosomak|kosomko|انت مين|كس اختك|قلة أدب|شرموطة|متناكة|كسمكوا|قوادين|كس امك|عاهرات|معتوهة|mnayek|metnak|كس أمه|ba2ara|wadee3|zebala|mareed|حقيرين|كس امه|dayous|كس أمك|شراميط|kosmak|لبوات|2awad|خنافس|مريضة|labwa|وسخين|خولات|عرصات|ahTal|قوادة|خنفسة|وضيعة|2azer|na2es|3aher|ra3a3|متناك|منيّك|كسّمك|عاهرة|زبالة|غبيين|دياثة|شرموط|ahbal|كسمكم|زانية|ناقصة|2ahba|معتوه|كلاب|3ars|ناقص|عرصة|قحاب|قحبة|منيك|قذرة|كسمك|وضيع|ديوث|مسوخ|رعاع|لبوة|تيوس|عاهر|زاني|زناة|قواد|مريض|قذر|عرص|تفه|بقر)(?![\u0621-\u064A])/;
@@ -2708,6 +2714,10 @@ function classifyBanter(raw) {
   const NEG_DESC = /(?:كسك|كسها|كسو|خرمك|خرمها)\s+(?:نجس|منتن|معفن|قذر)|(?:نجس|منتن|معفن)\s+(?:كسك|خرمك)/;
   const CURSE = /(?:ينعل|يلعن|يللي|متشتميش|ابن\s*ال|بنت\s*ال|ي\s*شرموط)/;
   if (sex.length && (NEG_DESC.test(t) || CURSE.test(t))) return { label: 'إهانة', why: 'جنس + وصف عدائي' };
+  // The four-way filter reads a warm concession as fondness, not as a slur that survived it:
+  // «انت خول بس قلبي معاك» is دلع, the same line the tone rule calls دافي.
+  const WARM_C = /(?:^|[\s،.:؛!؟\n])(?:بس|لكن)(?![\u0621-\u064A])\s+(?:انت\s+|انتي\s+|انا\s+)?(?:والله\s+)?(?:بحبك|بموت\s*فيك|بعشقك|حبيبي|حبيبتي|حبيبك|حبيبتك|صاحبي|صحبي|صاحبك|قلبي\s+معاك|مش\s+هسيبك|مش\s+(?:بعرف|عارف|قادر|أقدر|اقدر|أعرف)\s+(?:اعيش|أعيش)\s+من\s+غيرك)(?![\u0621-\u064A])/;
+  if (ins.length && WARM_C.test(t)) return { label: 'دلع', why: 'شتيمة بعدها تنازل دافي' };
   if (ins.length) {
     const hard = ins.some((w) => /كسم|شرموط|عرص|خول|متناك|قحب|عاهر|زاني|لبوه|ديوث|قواد|حثال|نياك/.test(w));
     if (hard || aimed || sex.length === 0) return { label: 'إهانة', why: hard ? 'شتيمة ثقيلة' : 'شتيمة' };

@@ -429,8 +429,12 @@ export function detectProvocation(text) {
   const rivalAt = bareToks.findIndex((t) => COMPARATIVE.has(t) || REPLACE_NOUN.has(t) || ALTERNATIVE.has(t));
   const negatedRival = negAt >= 0 && rivalAt >= 0 && negAt < rivalAt;
   const rival = bareToks.some((t) => PERSON_NOUNS.has(t) || RIVAL_WORDS.has(t));
-  const act = (negatedLeaving && !replacement) ? "reassurance"
+  let act = (negatedLeaving && !replacement) ? "reassurance"
     : (negatedRival ? "reassurance" : ((replacement && rival) ? "betrayal" : "provocation"));
+  // «هسيبك وامشي ومش هرجع تاني» states a leaving and then refuses to come back: that is a farewell,
+  // not a threat of harm. A bare «هسيبك» with nothing after it keeps the threat the owner drew.
+  const NEG_RETURN = /(?:^|[\s،.:؛!؟\n])(?:و?مش|و?ما|ومب)\s*(?:ه|هـ|ح)?(?:رجع|ارجع|أرجع)(?:لك|لكي|لكوا|تاني|تانى)?(?![\u0621-\u064A])/;
+  if (act === "provocation" && NEG_RETURN.test(text || "")) act = "closing";
   const parts = [`«${futures[0][1]}»`];
   if (second.length) parts.push(`مخاطب «${second[0]}»`);
   if (objectSuffix.length) parts.push(`الفعل واقع على «${objectSuffix[0][1]}»`);
@@ -459,6 +463,9 @@ export function composeTextFull(text, L, tok, norm) {
   const r = composeText(text, L, tok, norm);
   for (const e of detectNegationScope(text)) r.trace.push(e);
   const [act, entry] = detectProvocation(text);
+  // A farewell owns the line: the refusal that a negated return raises is the same move said twice,
+  // and «هسيبك وامشي ومش هرجع تاني» is إقفال, not رفض stacked on it.
+  if (act === "closing") r.acts = r.acts.filter((x) => x !== "refusal" && x !== "provocation" && x !== "threat");
   if (act && !r.acts.includes(act)) r.acts.push(act);
   if (entry) r.trace.push(entry);
   if (!r.acts.length) r.trace.push({ word: null, function: null, is_act: false, gloss: "",
