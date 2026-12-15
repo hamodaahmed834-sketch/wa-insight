@@ -1446,7 +1446,14 @@ export class Engine {
             // The shape needs the first person and no question: «…» is a question about him.
             acts = (acts || []).filter((a) => a !== "request");
             shapeAct("refusal"); moveAct = "refusal"; move = ACT_AR["refusal"] || "رفض";
-            choice = "بارد"; _rule = "withdrawal_cold"; toneGuarded = true; shapeTone = true;
+            // A withdrawal that carries its own escalation keeps the heat: «…» and
+            // «…» are a refusal that is still angry, not a cold door closing.
+            // The bare forms («مش عايز اتكلم» · «بلاش نتكلم» · «مفيش داعي») stay بارد.
+            if (/(مش\s*قلتلك|مش\s*قلت|مش\s*قادر\s*اسكت|مش\s*قادره\s*اسكت|بس\s*مش\s*قادر)/.test(tA)) {
+              choice = "متضايق"; _rule = "withdrawal_hot"; toneGuarded = true; shapeTone = true;
+            } else {
+              choice = "بارد"; _rule = "withdrawal_cold"; toneGuarded = true; shapeTone = true;
+            }
           } else if (!/(حبك|حبيبك|حبيبتك|بحبك|حبيبي|حبيبتي)/.test(tA)
                      && (/(بتطنش|بطنش|تطنش)/.test(tA)
                      || (/(من\s*امبارح|من\s*الصبح|كل\s*ده|كل\s*دا|يومين|تلات\s*ايام|٣\s*ايام)/.test(tA)
