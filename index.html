@@ -137,11 +137,32 @@ a.ghost{background:var(--card2);color:var(--text);border:1px solid var(--line);p
   .stat{background:var(--card2);border-radius:var(--r-sm);padding:11px 12px}
   .stat b{display:block;font-size:17px;letter-spacing:-.02em;line-height:1.3}
   .stat span{font-size:11.5px;color:var(--muted)}
+  /* ---- هيدر مضغوط وقت الشات: العنوان والإصدار في سطر واحد، والتابات سطر رفيع ---- */
+  .hdline{display:flex;align-items:baseline;gap:8px;min-width:0}
+  header .ver{color:var(--muted);font-size:11.5px;white-space:nowrap;flex:none}
+  body.chat-mode header{padding:7px 12px 6px}
+  body.chat-mode header .hdline{flex-wrap:nowrap}
+  body.chat-mode header h1{font-size:15px;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  body.chat-mode header .sub{display:none}
+  body.chat-mode #dlAgentRow{margin:6px 0 0;gap:5px;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
+  body.chat-mode #dlAgentRow::-webkit-scrollbar{display:none}
+  body.chat-mode #dlAgentRow .ghost{padding:5px 9px;font-size:11.5px;white-space:nowrap;flex:none}
+  body.chat-mode .tabs{margin:6px 0 0;padding:2px}
+  body.chat-mode .tab{padding:6px 2px;font-size:11.5px}
+  /* الكيبورد مفتوح: الشات والإنبوت بس، وكل الزخرفة تختفي وتترجع لوحدها */
+  #chatLog{min-height:120px}
+  body.kbd header{padding:5px 12px}
+  body.kbd header .sub,body.kbd #dlAgentRow,body.kbd .tabs,body.kbd #chatEx,body.kbd #chatState,body.kbd #statsCard{display:none!important}
+  body.kbd header h1{font-size:14px}
+  body.kbd .composer{padding:6px 0 8px}
+  body.kbd #chatLog{min-height:120px;padding-top:6px}
+  /* كارت القفل بيطلع شريط أسود تحت الإنبوت في تاب الشات — بيتشال منه وبيفضل في باقي التابات */
+  body.chat-mode #lockCard{display:none}
 </style>
 </head>
 <body>
 <header>
-  <h1>محرك تحليل العلاقات — واتساب</h1>
+  <div class="hdline"><h1>محرك تحليل العلاقات — واتساب</h1><span class="ver" id="hdVer"></span></div>
   <div class="sub" id="sub">محرك إحصائي + موديل مدرَّب عندنا — مفيش نموذج جاهز في المسار</div>
   <div class="row" id="dlAgentRow" style="margin:10px 0 0">
     <a class="ghost" id="dlAgent" href="./downloads/wa-agent-1.1.0.js" download="wa-agent-1.1.0.js">تحميل الإيجنت (محرك + موديل)</a>
@@ -168,15 +189,6 @@ a.ghost{background:var(--card2);color:var(--text);border:1px solid var(--line);p
 
   <section id="panel-chat">
     <div class="chat-wrap">
-      <details class="chat-stats" id="statsCard">
-        <summary><span class="lbl">تفاصيل التدريب</span><span class="sum" id="statsSummary">بيحمّل…</span></summary>
-        <div class="stats" id="statsGrid"></div>
-        <div class="note" id="statsNote" style="margin-top:10px">بقرأ الأرقام من agent-stats.json…</div>
-        <div class="row" style="margin:12px 0 0">
-          <button class="go" id="dlAllChat" style="background:var(--card2);color:var(--text);border:1px solid var(--line)">تحميل كل السيناريوهات</button>
-          <span class="note" id="dlProgChat">الملف الكامل بيتجمّع في المتصفح من الأجزاء المشفّرة.</span>
-        </div>
-      </details>
       <div id="chatLog">
         <div class="chat-empty" id="chatEmpty">
           <h2>اتكلم مع الإيجنت</h2>
@@ -218,6 +230,15 @@ a.ghost{background:var(--card2);color:var(--text);border:1px solid var(--line);p
     </div>
   </section>
   <section id="panel-report" class="hidden">
+  <details class="chat-stats" id="statsCard" style="margin:0 0 14px">
+    <summary><span class="lbl">تفاصيل التدريب</span><span class="sum" id="statsSummary">بيحمّل…</span></summary>
+    <div class="stats" id="statsGrid"></div>
+    <div class="note" id="statsNote" style="margin-top:10px">بقرأ الأرقام من agent-stats.json…</div>
+    <div class="row" style="margin:12px 0 0">
+      <button class="go" id="dlAllChat" style="background:var(--card2);color:var(--text);border:1px solid var(--line)">تحميل كل السيناريوهات</button>
+      <span class="note" id="dlProgChat">الملف الكامل بيتجمّع في المتصفح من الأجزاء المشفّرة.</span>
+    </div>
+  </details>
   <section id="queueCard" class="card">
     <div class="row" style="justify-content:space-between;align-items:baseline">
       <h2 style="margin:0">طابور الوسوم</h2>
@@ -6667,6 +6688,12 @@ function fitViewport() {
   const vv = window.visualViewport;
   if (!vv) return;
   document.documentElement.style.setProperty('--vvh', vv.height + 'px');
+  // الكيبورد فتح؟ (الصندوق بقى أقصر من نص الشاشة) — نخفي الهيدر الزيادة والتابات والشرح
+  const kb = vv.height < window.innerHeight * 0.8;
+  if (document.body.classList.contains('kbd') !== kb) {
+    document.body.classList.toggle('kbd', kb);
+    measureHeader();
+  }
 }
 if (window.visualViewport) {
   window.visualViewport.addEventListener('resize', fitViewport);
@@ -6901,10 +6928,13 @@ chatBoot();
 function refreshDlLine() {
   const el = $('dlCombined');
   if (!el) return;
-  el.textContent = [
+  const line = [
     window.__dlAgentVersion ? 'الإيجنت ' + window.__dlAgentVersion : '',
     window.__dlModelVersion ? 'الموديل ' + window.__dlModelVersion : '',
   ].filter(Boolean).join(' · ');
+  el.textContent = line;
+  const hv = $('hdVer');
+  if (hv) hv.textContent = line;
 }
 
 // ---- زر تحميل الموديل: بيقرا models/latest.json عشان الزر يشاور على آخر نسخة ----
