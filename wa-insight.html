@@ -185,7 +185,7 @@ a.ghost{background:var(--card2);color:var(--text);border:1px solid var(--line);p
           <button type="button" data-ex="هتيجي بكرة الساعة كام">هتيجي بكرة الساعة كام</button>
         </div>
         <div class="crow">
-          <input type="text" id="chatIn" placeholder="اكتب رسالتك…" autocomplete="off">
+          <input type="text" id="chatIn" name="chat-message" placeholder="اكتب رسالتك…" autocomplete="off" autocorrect="off" autocapitalize="sentences" spellcheck="false" inputmode="text" enterkeyhint="send">
           <button class="go" id="chatSend">ابعت</button>
         </div>
         <div class="note" id="chatState">الموديل بيحمّل…</div>
@@ -196,8 +196,7 @@ a.ghost{background:var(--card2);color:var(--text);border:1px solid var(--line);p
   <section id="lockCard" class="card hidden">
     <h2>محادثاتي — مقفولة</h2>
     <details class="note"><summary>؟</summary>المحادثات الحقيقية متشفّرة (AES-256-GCM، مفتاح من كلمة السر بـPBKDF2). مفيش أي نص مقروء في الصفحة ولا في المستودع. اكتب كلمة السر، وفك التشفير بيحصل هنا على جهازك — كلمة السر نفسها مش بتتبعت لأي حتة.</details>
-    <div class="row" style="margin:10px 0">
-      <input type="password" id="pass" placeholder="كلمة السر" style="flex:1">
+    <div class="row" style="margin:10px 0" id="lockRow">
       <button class="go" id="unlock">افتح</button>
     </div>
     <p class="note" id="lockMsg"></p>
@@ -280,12 +279,14 @@ a.ghost{background:var(--card2);color:var(--text);border:1px solid var(--line);p
   <section id="changeCard" class="card hidden">
     <h2>كلمة السر</h2>
     <p class="note">كلمة السر بتفتح الملف المشفّر اللي فيه الجمل. مفيش نص مقروء على السيرفر، فلو الكلمة اتنسيت الملف ملوش قيمة لحد.</p>
-    <div class="row" style="gap:8px;flex-wrap:wrap">
-      <input type="password" id="np1" placeholder="كلمة السر الجديدة" style="flex:1;min-width:160px">
-      <input type="password" id="np2" placeholder="تأكيد الكلمة" style="flex:1;min-width:160px">
-      <button class="go" id="changePass">غيّر</button>
-    </div>
-    <p class="note" id="changeMsg"></p>
+    <details><summary class="note" style="cursor:pointer">تغيير كلمة السر</summary>
+      <div class="row" style="gap:8px;flex-wrap:wrap;margin-top:10px">
+        <input type="password" id="np1" name="wa-new-1" placeholder="كلمة السر الجديدة" autocomplete="off" style="flex:1;min-width:160px">
+        <input type="password" id="np2" name="wa-new-2" placeholder="تأكيد الكلمة" autocomplete="off" style="flex:1;min-width:160px">
+        <button class="go" id="changePass">غيّر</button>
+      </div>
+      <p class="note" id="changeMsg"></p>
+    </details>
   </section>
   <section id="savedCard" class="card">
     <h2>محادثاتي المحفوظة</h2>
@@ -5951,6 +5952,17 @@ async function openGate() {
     return new Promise(() => {});
   }
   $('lockCard').classList.remove('hidden');
+  const ensurePassField = () => {
+    if ($('pass') || !$('lockRow')) return;
+    const i = document.createElement('input');
+    i.type = 'password';
+    i.id = 'pass';
+    i.name = 'wa-unlock';
+    i.autocomplete = 'off';
+    i.placeholder = 'كلمة السر';
+    i.style.flex = '1';
+    $('lockRow').prepend(i);
+  };
   const tryPass = async (pass) => {
     $('lockMsg').textContent = 'بفك التشفير…';
     SECURE = await openSealed(sealed, pass);
@@ -5958,6 +5970,10 @@ async function openGate() {
     $('lockCard').classList.add('hidden');
     $('changeCard').classList.remove('hidden');
     $('lockMsg').textContent = '';
+    // خانة كلمة السر بتتشال من الصفحة بعد ما الملف يتفتح: متصفح الموبايل بيشوف أي
+    // خانة باسورد جانب خانة كتابة ويعتبرها فورم دخول، فيقترح كلمة محفوظة على الشات
+    const pi = $('pass');
+    if (pi) pi.remove();
     await loadScenarios(pass);
   };
   const saved = localStorage.getItem('wa-pass');
@@ -5967,6 +5983,7 @@ async function openGate() {
       try { await tryPass($('pass').value); resolve(); }
       catch (e) { $('lockMsg').textContent = 'كلمة السر غلط.'; }
     };
+    ensurePassField();
     $('pass').onkeydown = (e) => { if (e.key === 'Enter') $('unlock').click(); };
   });
 }
