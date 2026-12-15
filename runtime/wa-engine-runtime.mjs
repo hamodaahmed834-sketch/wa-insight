@@ -360,6 +360,15 @@ function normalizeForReading(text) {
 }
 
 const HUMOUR_MARK_RE = /(😂|🤣|😹|😆|😄|😅|😁|ههه|هزار|بهزر|بهرز|بمزح|بمزاح|(?<!ف)ضحك)/;
+// ---- reputation threat: the shape the real threats in his own chats actually have -----------
+// 32 of the 34 lines with a violence verb in the real corpus are jokes; 9 of the 11 real threats
+// are doxxing or reporting — «هشير رقمه» · «هشير رقمك في كل حته» · «انا اللي هبلغ عنك». So the
+// threat act must not rest on a harm verb, and sharing a number must raise it on its own.
+const REPUTATION_THREAT = /(هشير|هشيره|هشيرها|هشيرهم|هشيرك|هشيرو|اشير\s*(رقم|فيه)|هبلغ\s*(عنك|عنه|عنها|فيك|عليك|بك)|انا\s*اللي\s*هبلغ|هنشر\s*(رقم|صور|فيديو)|هفضحك\s*(في|علي))/;
+// Sharing is not always a threat: a link, a video, a post. The number and the person are what make
+// it doxxing, and a negation («مش هشير»، «مشيرتوش») takes the whole thing back.
+const REPUTATION_SHARE_BENIGN = /(هشير|هشيرلك|اشير)\s*(اللينك|لينك|الفيديو|فيديو|الصوره|صوره|الصورة|البوست|بوست|الستوري|الاستوري|الملف|الرقم\s*ده|الرقم\s*دا)/;
+const REPUTATION_NEGATED = /((مش|ما)\s*(هشير|هبلغ|هنشر|هفضح))|مشيرت|مبلغت|منشرت|فضحتوش|(لو|لما)\s*مش\s*هشير/;
 // A promise to be in touch later: «هكلمك بعدين»، «هكلمك بالليل»، «نتكلم بعدين»، «هبعتلك».
 const DEFER_RE = /(هكلمك|اكلمك|أكلمك|هكلمكوا|نتكلم|هبعتلك|هرد عليك|هرجعلك)/;
 // Exported so the page can read the act-to-tones table and refuse a model tone the act cannot carry.
@@ -944,6 +953,15 @@ export class Engine {
             && !/(مش|ما|مب)\s*(هقتل|هموت|هرتك|هكسر|هضرب|هخنق|هحرق|هطعن|هذبح|هفشخ|هبهدل)/.test(text || "")) {
           choice = "غاضب"; _rule = "threat_harm_verb"; toneGuarded = choice !== lab2;
         }
+        // A harm verb with a laugh in the same line is banter. In his real chats «هضربك/هقتلك/هفشخك» is a
+        // joke in 32 of 34 lines, and a card that shows anger on a joke is the same error as warmth on a
+        // threat, in the other direction. The reputation shape above runs first, so «هشير رقمك 😂» stays a
+        // threat.
+        if (/(هضربك|هقتلك|هموتك|هفشخك|هفشخ|هكسر\s*عضمك|هكسر\s*راسك|هخنقك|هربيك|هرعبك|هعلمك)/.test(text || "")
+            && HUMOUR_MARK_RE.test(text || "")
+            && !REPUTATION_THREAT.test(text || "")) {
+          choice = "مرح"; _rule = "harm_joke"; toneGuarded = true; shapeTone = true; humourForced = true;
+        }
         // مرح has to be evidenced. Measured on the short bench: 73 rows read مرح with no laughter marker
         // and 60 of those are wrong — 12% of the set told it was a joke when it was not. The guard fixes
         // 60 wrong rows and breaks 13 right ones; on the frozen 300, 23 for 12. The price is dry humour
@@ -1369,6 +1387,35 @@ export class Engine {
             acts = acts.filter((a) => a !== "request");
             shapeAct("reproach"); moveAct = "reproach"; move = ACT_AR["reproach"] || "عتاب";
             choice = "متضايق"; _rule = "reproach_shape"; toneGuarded = true; shapeTone = true;
+          } else if (tA.split(/\s+/).filter(Boolean).length > 18) {
+            // A shape is for a line, not for a paragraph: a long analysis of someone's character contains
+            // «زعلان منك» inside a quotation and was pulled from محايد to متضايق. Long text stays with the model.
+          } else if (!/(حبك|حبيبك|حبيبتك|بحبك|حبيبي|حبيبتي)/.test(tA)
+                     && (/(بتطنش|بطنش|تطنش)/.test(tA)
+                     || (/(من\s*امبارح|من\s*الصبح|كل\s*ده|كل\s*دا|يومين|تلات\s*ايام|٣\s*ايام)/.test(tA)
+                         && /(مش\s*بترد|مبتردش|بتطنش)/.test(tA))
+                     || (/سايبني\s*مستنياك|مستنياك/.test(tA) && /(متسالش|مش\s*بتسال|ولا\s*سألت)/.test(tA))
+                     || (/بعيط|بعياط/.test(tA) && /(بتطنش|بطنش|مش\s*بترد)/.test(tA))
+                     || (/(مش\s*بترد|مبتردش|بتطنش)/.test(tA) && /(يبقا|يبقي|يعني|خلاص)\s*كده/.test(tA)))) {
+            // Deliberate ignoring with evidence of repetition is anger, not sadness: «من امبارح ببعتلك وانت
+            // فاتح ومش بترد» and «انت بتطنش بجد تمم» are accusations, while «زعلانة منك» is only hurt.
+            shapeAct("reproach"); moveAct = "reproach"; move = ACT_AR["reproach"] || "عتاب";
+            choice = "غاضب"; _rule = "reproach_ignored"; toneGuarded = true; shapeTone = true;
+          } else if (!/(حبك|حبيبك|حبيبتك|بحبك|حبيبي|حبيبتي)/.test(tA)
+                     && (/(زعلان|زعلانه|زعلانة|مضايق|مضايقه|مضايقة|مخنوق|مخنوقه|مخنوقة|متضايق)\S*\s*(منك|عليك|منك)/.test(tA)
+                     || (/(مش\s*بترد|مبتردش)/.test(tA) && /(ليه|لي|عليا|انهارده|النهارده|وانت|ببعت|بعتلك|برسلك|بعتهالك)/.test(tA)))) {
+            // «زعلانة منك» is annoyed, not sad: the corpus row for it is متضايق and his own label file puts
+            // 36 of 43 reproach lines on متضايق with the hurt named at him, not grief.
+            shapeAct("reproach"); moveAct = "reproach"; move = ACT_AR["reproach"] || "عتاب";
+            choice = "متضايق"; _rule = "reproach_hurt"; toneGuarded = true; shapeTone = true;
+          } else if (/(مش|مب|ما)\s*(اول|أول)\s*(مره|مرة)/.test(tA)
+                     && !/(وانت|انتي)\s*عارف/.test(tA)
+                     && tA.split(/\s+/).filter(Boolean).length <= 12
+                     && !/(بتطنش|مش ه|مش عايز|هسيبك|حقير|غبي|فاشل)/.test(tA)) {
+            // «مش اول مره» is a complaint about repetition, and his own labels read it annoyed three times
+            // out of three — a quiet reproach, not fury. The corpus has no row with the phrase.
+            shapeAct("reproach"); moveAct = "reproach"; move = ACT_AR["reproach"] || "عتاب";
+            choice = "متضايق"; _rule = "reproach_not_first"; toneGuarded = true; shapeTone = true;
           } else if (BARE_FORMAL_THANKS.test(tA)) {
             // No act and no mood: a bare formal thank-you is not evidence of anything.
             choice = "محايد"; _rule = "bare_formal_thanks_1331"; toneGuarded = true; shapeTone = true;
@@ -1403,6 +1450,14 @@ export class Engine {
             // asks the world for it. Its own act so a second engine produces the same card; the tone stays
             // angry, because the wish is hostile — it is the act that was wrong, not the feeling.
             shapeAct("wish_harm");
+          }
+          else if (REPUTATION_THREAT.test(tA) && !REPUTATION_NEGATED.test(tA) && !REPUTATION_SHARE_BENIGN.test(tA)) {
+            // A reputation threat is anger, not annoyance: it is the one threat shape that is actually carried
+            // out, and the card has to say تهديد rather than leave the headline on the harm verb.
+            choice = "غاضب"; _rule = "threat_reputation"; toneGuarded = true; shapeTone = true; shapeAct("threat");
+            // The headline follows it too: «لو مردش هشيره» carries a complaint act on «مردش» and the card
+            // named شكوى while the tone said angry. A reputation threat is the stronger claim.
+            moveAct = "threat"; move = ACT_AR["threat"] || "تهديد";
           }
           else if (!HUMOUR_MARK_RE.test(tA)) {
             if (REPORTED_BY_OTHER) {
@@ -1498,6 +1553,9 @@ export class Engine {
           const ADMIN_SEVERITY = ["reminder", "mediation", "complaint", "reproach", "rule", "warning", "expulsion"];
           for (const a of ADMIN_SEVERITY) {
             if (!hasAct(a)) continue;
+            // A reputation threat is decided by its own shape and outranks an administrative reading: «لو
+            // مردش هشيره» carries a complaint act (مردش) and was pulled back to متضايق.
+            if (_rule === "threat_reputation") break;
             // Mediation is flat when it is a bare order to calm down, and warm when the tail affiliates or
             // consoles: «هدي يا جماعه» is administration, «خلونا نهدي ونسمع بعض» is warmth, «متزعلش خلينا
             // نتكلم» is consolation. Length is not what separates them, the tail is.
@@ -2047,7 +2105,10 @@ export class Engine {
               if (!acts.includes("threat")) acts = acts.concat(["threat"]);
               moveAct = "threat"; move = ACT_AR["threat"] || "تهديد";
               const grave = bodyNamed || KILL_VERB.test(tok);
-              if (["محايد", "دافي", "مرح", "بارد"].includes(choice)) { choice = "متضايق"; _rule = "harm_verb_threat"; toneGuarded = true; shapeTone = true; }
+              // A bare «هضربك» with no body part is not anger on its own: in his own chats 32 of the 34
+              // violence lines are jokes, and the two corpus rows for it («يستي هضربك انا»، «هضربك كدا»)
+              // are مرح. So the threat act stays, and the tone is left to the line.
+              if (["محايد", "دافي", "مرح", "بارد"].includes(choice) && bodyNamed) { choice = "متضايق"; _rule = "harm_verb_threat"; toneGuarded = true; shapeTone = true; }
               else if (choice === "غاضب" && !grave) { choice = "متضايق"; _rule = "harm_verb_threat"; toneGuarded = true; shapeTone = true; }
               else if (choice === "غاضب" && grave) { _rule = "harm_verb_threat"; toneGuarded = true; shapeTone = true; }
             }
@@ -2431,7 +2492,11 @@ export class Engine {
       // «متـ…ش» is the negative imperative itself, whatever the verb: «متكلمنيش تاني» · «متجيبش سيرتي».
       const NEG_IMPERATIVE = /(?:^|[\s،.:؛!؟\n])(?:مت|ما|لا)\S*ش(?:[\s،.:؛!؟\n]|$)/;
       const NO_MORE = /(مش عايز اسمع|مش عايز اكمل|مش هطلب منك|مش هسكت|هتندم|خلصت الكلام معاك|كفايه كده|قفلت من الموضوع|مش هينفع تكمل|بتكلمني باسلوب)/;
-      const FAULT = /(مش اول مره|تجاوزت|حاسب علي كلامك|حاسب على كلامك|اسلوب مش بتاعنا|زهقت من|مش معناه اني موافق|وانت عملتها|مش بتاعنا|قله ذوق|قلة ذوق|بتعدي حدودك|كلامك مش مقبول|مش هقعد اشرح)/;
+      // «مش اول مره» left this list: it is a complaint about repetition and his own labels read it متضايق
+      // three times out of three. It is decided by its own shape (reproach_not_first), not by anger.
+      // The phrase is a reproach on its own, and an accusation when it names what he knows: «ده مش اول
+      // مره وانت عارف» stays anger. Only the bare form moved to متضايق.
+      const FAULT = /((?:مش|مب)\s*(?:اول|أول)\s*(?:مره|مرة)\s*(?:و\s*)?(?:انت|انتي)\s*عارف)|(تجاوزت|حاسب علي كلامك|حاسب على كلامك|اسلوب مش بتاعنا|زهقت من|مش معناه اني موافق|وانت عملتها|مش بتاعنا|قله ذوق|قلة ذوق|بتعدي حدودك|كلامك مش مقبول|مش هقعد اشرح)/;
       const _aw = _at.split(/[\s،.:؛!؟]+/).filter(Boolean);
       const _latin = (_at.match(/[A-Za-z]/g) || []).length;
       // a pasted block of code or a long paragraph is not a line he said to a person
@@ -2531,10 +2596,15 @@ export class Engine {
     if (prev) {
       const _tp = String(text || "");
       const _pp2 = String(prev || "");
-      const THREAT_LINE = /(هبهدلك|هبيعك|هخنقك|هذبحك|هفشخك|هضربك|هكسر|هقتل|هسيبك|هحرقلك|هجيبه|هعملك محضر|هفشخ|هولع فيك)/;
-      const PLAY_ROOM = /(بهزر|هزار|بمزح|مقلب|رهان|قعده|بنضحك|ضحك|اتأخرت عليا ساعه|صحاب)/;
-      const FIGHT_ROOM = /(خناق|مشاكل|زعيق|اتكلم وحش|خد فلوسي|مش راضي|مش هسامح|غلط كبيره|بينا مشكله|زعلان منك|ضرب|سب بعض)/;
-      if (THREAT_LINE.test(_tp)) {
+      const THREAT_LINE = /(هبهدلك|هبيعك|هخنقك|هذبحك|هفشخك|هفشخ|هضربك|هضرب|هكسر|هقتل|هقتلك|هموتك|هسيبك|هحرقلك|هجيبه|هعلمك|هخليك|هخليكي|هربيك|هرعبك|هحظر|هعملك محضر|هولع فيك)/;
+      const PLAY_ROOM = /(بهزر|هزار|بمزح|مقلب|رهان|قعده|بنضحك|ضحك|اتأخرت عليا ساعه|صحاب|قمر|كتكوته|بسبوسه|حبيبي|حبيبتي|بحبك|يكوتي|😍|🥰|❤️|💗)/;
+      // «ضرب» and «زعلان منك» were in this list and they are the two words that made a joke read as a fight:
+      // one of his own playful lines is «انا مش هضربك قولت بهزر», and «زعلان منك» opens a joke as often as a
+      // quarrel. A real fight names the quarrel itself — خناق، خد فلوسي، مش هسامح.
+      const FIGHT_ROOM = /(خناق|مشاكل|زعيق|اتكلم وحش|خد فلوسي|مش راضي|مش هسامح|غلط كبيره|بينا مشكله|سب بعض)/;
+      // A laugh in the line itself outranks the room, and a reputation threat is never a joke: those two are
+      // decided before this block and a previous line must not undo them.
+      if (THREAT_LINE.test(_tp) && !HUMOUR_MARK_RE.test(_tp) && !REPUTATION_THREAT.test(_tp)) {
         if (FIGHT_ROOM.test(_pp2)) {
           toneReported = "غاضب"; _rule = "threat_fight_room";
           trace.unshift({ word: null, function: null, is_act: false, polarity: -1, gloss: "",
@@ -2555,10 +2625,19 @@ export class Engine {
     if (prev) {
       const _pt = String(text || "");
       const _pp = String(prev || "");
-      const PRAISE_LINE = /(شكرا|عظيم|الله ينور|برافو|محترم|بجد|تسلم|حضرتك|جميل اوي)/;
-      const HURT_BEFORE = /(مش فاضي|اسف|آسف|غلطت|الغلط|عايز ايه|مش راجع|قرار بدالك|وانت اسمع|تزعل منها|مش رديت|قلتلك قبل كده|مش هرجع|مش هتكلم)/;
+      const PRAISE_LINE = /(شكرا|عظيم|الله ينور|برافو|محترم|بجد|تسلم|حضرتك|جميل اوي|ما شاء الله|ماشاء الله|ماشاءالله|بتفهم|بتميز|يا شيخه|عاش)/;
+      // The four wounds his own chats put before a sarcastic compliment: an accusation of not replying
+      // («حضرتك لسه فاكر ترد دلوقتي»), an insult («حتى قله الادب»، «الكلب مش بيفهم»), and a complaint that
+      // the sender talks too much («كلتي دماغي»). Measured on his praise file: 4 of the 5 sarcastic rows
+      // carry one of them, and 0 of the 44 real compliments do.
+      const HURT_BEFORE = /(مش فاضي|اسف|آسف|غلطت|الغلط|عايز ايه|مش راجع|قرار بدالك|وانت اسمع|تزعل منها|مش رديت|قلتلك قبل كده|مش هرجع|مش هتكلم|فاكر ترد|قله الادب|الكلب مش بيفهم|كلتي دماغي|مش بترد|من\s*امبارح\S*(\s+\S+){0,6}\s*(بعتلك|ببعتلك|فاكر ترد|مردتش))/;
       if (PRAISE_LINE.test(_pt) && HURT_BEFORE.test(_pp) && !/(❤️|🥰|😍|🫂|💗)/.test(_pt) && toneReported !== "غاضب") {
         toneReported = "بارد";
+        // The act follows the tone: a thank-you that means reproach must not have the card naming شكر.
+        if (moveAct === "thanks" || (acts || []).includes("thanks")) {
+          acts = (acts || []).filter((a) => a !== "thanks");
+          moveAct = "reproach"; move = ACT_AR["reproach"] || "عتاب";
+        }
         _rule = "sarcasm_after_hurt";
         trace.unshift({ word: null, function: null, is_act: false, polarity: -1, gloss: "",
           effect: "مدح بعد جرح: الكلام الحلو بعد اللي حصل بيتقرا برود مش دفء" });
