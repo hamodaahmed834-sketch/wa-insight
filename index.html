@@ -97,11 +97,11 @@ a.ghost{background:var(--card2);color:var(--text);border:1px solid var(--line);p
   .ex button{background:var(--card2);border:1px solid var(--line);color:var(--text);border-radius:999px;padding:7px 12px;font-size:12.5px;font-family:var(--f);cursor:pointer}
   .ex button:hover{border-color:var(--tint)}
   /* ---- تاب الشات واخد الصفحة: عمود واحد، الرسايل بتتمرّر، ومربع الكتابة ثابت تحت ---- */
-  body.chat-mode{overflow:hidden;overscroll-behavior:none}
+  body.chat-mode{position:fixed;inset:0;width:100%;overflow:hidden;overscroll-behavior:none}
   body.chat-mode main{padding:0;overflow:hidden}
   body.chat-mode #activity{display:none}
   /* --vvh بيتحدد من visualViewport: لما الكيبورد يفتح الصندوق بيقصر ومربع الكتابة يفضل فوقه */
-  #panel-chat{display:flex;flex-direction:column;height:calc(100vh - var(--hdr,140px));height:calc(var(--vvh,100dvh) - var(--hdr,140px))}
+  #panel-chat{display:flex;flex-direction:column;height:calc(100vh - var(--hdr,140px));height:calc(var(--vvh,100dvh) - var(--hdr,140px));min-height:0}
   /* التاب المخفي لازم يختفي فعلًا: قاعدة الـid بتغلب .hidden لو سيبتها كده */
   #panel-chat.hidden{display:none}
   .chat-wrap{display:flex;flex-direction:column;flex:1;min-height:0;width:100%;max-width:780px;margin:0 auto;padding:0 12px}
@@ -115,7 +115,7 @@ a.ghost{background:var(--card2);color:var(--text);border:1px solid var(--line);p
   .chat-empty{margin:auto;text-align:center;max-width:430px;padding:24px 8px}
   .chat-empty h2{font-size:21px;margin:0 0 8px}
   .chat-empty .note{font-size:13.5px;line-height:1.6}
-  .composer{border-top:1px solid var(--line);padding:10px 0 12px;background:var(--bg)}
+  .composer{border-top:1px solid var(--line);padding:10px 0 12px;padding-bottom:calc(12px + env(safe-area-inset-bottom,0px));background:var(--bg);flex:none}
   .crow{display:flex;gap:8px;align-items:center}
   .crow input{flex:1;min-width:0;font-size:16px}
   input[type=text],input[type=password],textarea{font-size:16px}
@@ -159,7 +159,7 @@ a.ghost{background:var(--card2);color:var(--text);border:1px solid var(--line);p
   body.kbd header{padding:5px 12px}
   body.kbd header .sub,body.kbd #dlAgentRow,body.kbd .tabsbody.kbd #chatState,body.kbd #statsCard{display:none!important}
   body.kbd header h1{font-size:14px}
-  body.kbd .composer{padding:6px 0 8px}
+  body.kbd .composer{padding:6px 0 calc(8px + env(safe-area-inset-bottom,0px))}
   body.kbd #chatLog{min-height:120px;padding-top:6px}
   /* مؤشر السحب للتحديث */
   #ptr{position:fixed;top:calc(var(--hdr,120px) + 10px);left:50%;transform:translate(-50%,-46px);z-index:60;background:var(--card);border:1px solid var(--line);color:var(--text);border-radius:999px;padding:6px 14px;font-size:12.5px;opacity:0;transition:opacity .15s ease,transform .1s ease;pointer-events:none;white-space:nowrap}
@@ -6680,12 +6680,18 @@ function setChatMode(on) {
 function fitViewport() {
   const vv = window.visualViewport;
   if (!vv) return;
-  document.documentElement.style.setProperty('--vvh', vv.height + 'px');
+  const root = document.documentElement.style;
+  root.setProperty('--vvh', Math.round(vv.height) + 'px');
+  // على iOS الصفحة بتزحزح مع الكيبورد، فبنعرف مكان بداية الصندوق المرئي
+  root.setProperty('--vvtop', Math.round(vv.offsetTop || 0) + 'px');
   // الكيبورد فتح؟ (الصندوق بقى أقصر من نص الشاشة) — نخفي الهيدر الزيادة والتابات والشرح
   const kb = vv.height < window.innerHeight * 0.8;
   if (document.body.classList.contains('kbd') !== kb) {
     document.body.classList.toggle('kbd', kb);
     measureHeader();
+    // لما الكيبورد يفتح، خلّي آخر رسالة باينة
+    const log = document.querySelector('body.chat-mode #chatLog');
+    if (kb && log) requestAnimationFrame(() => { log.scrollTop = log.scrollHeight; });
   }
 }
 if (window.visualViewport) {
