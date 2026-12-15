@@ -5871,6 +5871,8 @@ async function openGate() {
 // Every part is its own sealed file and is fetched and opened the first time a pick lands in it.
 // The single sealed data/scenarios.enc.json stays as the fallback: if the index is missing or a part
 // will not open, the tab loads the whole set instead of going blank.
+// The one place a scenario's {{الاسم}} comes from. Change this line and every scenario follows.
+const NAME = "ندى";
 let SCEN_META = { count: 0, lines: 0 };
 let SCEN_PARTS = [];
 let SCEN_SINGLE = [];
@@ -5968,15 +5970,33 @@ async function showScenario() {
   }
   if (!pick) { $('scenOut').innerHTML = '<p class="note">تعذّر تحميل السيناريو، جرّب تاني.</p>'; return; }
   seenScen.add(g);
+  // {{الاسم}} is the only placeholder: one variable at the top of the file fills it everywhere. With the
+  // variable empty the slot goes and nothing else moves.
+  const fill = (t) => {
+    let out = String(t == null ? '' : t).replace(/\{\{\s*الاسم\s*\}\}/g, NAME || '');
+    return NAME ? out : out.replace(/[ \t]{2,}/g, ' ').replace(/^[\s،]+/, '');
+  };
+  const lineHtml = (t, last) => `<p style="margin:0 0 ${last ? '12px' : '7px'};font-size:16px;line-height:1.9;max-height:none;overflow:visible">${esc(fill(t))}</p>`;
   // the lines are one continuous scene: the order is the meaning, so it is never shuffled
+  const stages = Array.isArray(pick.stages) ? pick.stages.filter((x) => x && (x.text || x.title)) : [];
   const lines = Array.isArray(pick.lines) && pick.lines.length ? pick.lines : (pick.text ? [pick.text] : []);
   const tags = (pick.tags || []).map((t) => `<span class="tag" style="font-size:13px">${esc(t)}</span>`).join(' ');
   const head = [pick.place, pick.position, pick.level ? pick.level : '', pick.intensity ? `شدّة ${pick.intensity}` : ''].filter(Boolean).join(' · ');
-  // A long scene is never cut and never gets a scroller of its own: the card grows with the text and
-  // the page scrolls, so a 30-line scenario reads exactly like an 8-line one.
+  // A staged scenario prints each stage under its own small title; a plain one prints its lines. Neither
+  // is cut and neither gets a scroller of its own: the card grows with the text and the page scrolls, so
+  // a 30-line scenario reads exactly like an 8-line one.
+  const body = stages.length
+    ? stages.map((st, i) => {
+        const paras = String(fill(st.text) || '').split(/\n+/).filter((x) => x.trim());
+        return `<div style="margin:0 0 ${i === stages.length - 1 ? '12px' : '16px'}">
+          ${st.title ? `<div class="note" style="margin-bottom:6px;font-weight:600;font-size:14px">${esc(fill(st.title))}</div>` : ''}
+          ${paras.map((x, j) => lineHtml(x, j === paras.length - 1 && i === stages.length - 1)).join('')}
+        </div>`;
+      }).join('')
+    : lines.map((l, i) => `<p style="margin:0 0 ${i === lines.length - 1 ? '12px' : (lines.length > 10 ? '12px' : '7px')};font-size:16px;line-height:1.9;max-height:none;overflow:visible">${esc(fill(l))}</p>`).join('');
   $('scenOut').innerHTML = `<div class="card" style="background:var(--card2);border:1px solid var(--line)">
     ${head ? `<div class="note" style="margin-bottom:10px">${esc(head)}</div>` : ''}
-    ${lines.map((l, i) => `<p style="margin:0 0 ${i === lines.length - 1 ? '12px' : (lines.length > 10 ? '12px' : '7px')};font-size:16px;line-height:1.9;max-height:none;overflow:visible">${esc(l)}</p>`).join('')}
+    ${body}
     ${tags ? `<div class="row" style="gap:6px;flex-wrap:wrap">${tags}</div>` : ''}
   </div>`;
 }

@@ -6,7 +6,7 @@ Loads wa-engine-model.json and runs it outside the web page:
     from wa_engine_runtime import Engine
     eng = Engine.from_file("wa-engine-model.json")
     rep = eng.analyze_text(open("chat.txt", encoding="utf-8").read())   # full report
-    eng.classify("مش عايز اتكلم")                                       # one sentence
+    eng.classify("مش عايز اكلم حد")                                       # one sentence
     eng.analyze_text(txt, mode="window")                                # 10-message context
 
 Command line:
