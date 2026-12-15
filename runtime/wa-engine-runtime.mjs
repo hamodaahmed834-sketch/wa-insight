@@ -1696,6 +1696,7 @@ export class Engine {
           const REASSURE_WARM = /(?:يا\s+(?:عيوني|حبيبي|حبيبتي|قلبي|روحي|صاحبي)|😊|🥰|❤️|♥️|🙂)/;
           // A contrast or a hurt after the negation is not reassurance: «مش زعلان منك بس وجعتني» still hurts.
           const REASSURE_BLOCK = /(?:بس|لكن|بس\s+انا|بس\s+انتي|وجعتني|وجعتنى|وجعني|زعلتني|جرحتني|كسرتني|ضايقني|تعبتني|هتعبني|كسرت\s+قلبي)/;
+          const REASSURE_EMOJI_OK = REASSURE_WARM.test(_n) && !/(?:خالص|تماما|ابدا|ابداً)(?![\u0621-\u064A])/.test(_n);
           // A negation followed by «بس/لكن» and a real mood is not a negation of that mood: the second half
           // carries the sentence («مش زعلان بس تعبان»).
           const CONTRAST_MOOD = /(?:بس|لكن)\s+(?:انا\s+|انتي\s+|انت\s+|أنا\s+)?(?:تعبان|تعبانه|تعبانة|زهقت|زهقانه|مخنوق|مخنوقه|مش\s+قادر|وجعان|وجعاني|حزين|حزينه|مضايق|متضايق)/;
@@ -1713,7 +1714,7 @@ export class Engine {
             choice = /(?:تعبان|تعبانه|حزين|حزينه|مخنوق|وجعان|وجعاني)/.test(_cm[0]) ? "حزين" : "متضايق";
             _rule = "contrast_mood"; toneGuarded = true; shapeTone = true;
           }
-          else if ((REASSURE.test(_n) || (_negFeel && REASSURE_WARM.test(_n))) && _toks.length <= 8 && !REASSURE_BLOCK.test(_n)) { choice = "دافي"; _rule = "reassurance_negated_feeling"; toneGuarded = true; shapeTone = true; }
+          else if ((REASSURE.test(_n) || (_negFeel && REASSURE_EMOJI_OK)) && _toks.length <= 8 && !REASSURE_BLOCK.test(_n)) { choice = "دافي"; _rule = "reassurance_negated_feeling"; toneGuarded = true; shapeTone = true; }
           else if (_negFeel && _toks.length <= 6 && !HURT_AFTER.test(_n)) { choice = "محايد"; _rule = "negated_feeling_1640"; toneGuarded = true; shapeTone = true; }
         }
         // ---- the dialect's own complaint words, and an emoji that is the whole message ------------------
@@ -1791,6 +1792,37 @@ export class Engine {
           const AGREE_TAIL = new Set(["طبعا","والله","اكيد","أكيد","تمام","اووووي","اوووووي","اوي","أوي","يعني","كده","كدا"]);
           if (_apt.length === 2 && AGREE_LEAD.has(_apt[0]) && AGREE_TAIL.has(_apt[1]) && choice === "دافي") {
             choice = "محايد"; _rule = "agreement_phrase"; toneGuarded = true; shapeTone = true;
+          }
+        }
+        // ---- «بس/لكن» gives the second half the mood, in both directions --------------------------------
+        // «انا مبسوط بس تعبان» is sad, «تعبان بس مبسوط اني خلصت» is warm: the claim is the frame and the
+        // other half is what the sentence is about. A love word or «تمام» does not beat «مش قادر» after it.
+        {
+          const _bt = String(text || "");
+          const _bparts = _bt.split(/\s+(?:بس|لكن)\s+/).map((x) => x.trim()).filter(Boolean);
+          if (_bparts.length === 2) {
+            // The claim has to open its half: «لا مش كده بفكر عادي بس…» is a story, not an assertion.
+            const CLAIM = /^(?:انا\s+|أنا\s+|هو\s+|هي\s+)?(?:مبسوط|مبسوطه|عادي|تمام|مفيش\s+مشكله|مفيش\s+مشكلة|بحبك|مش\s+زعلان|مش\s+زعلانه|الحمد\s+لله|تعبان|مرتاح)/;
+            const decide = (s) => {
+              if (/(?:مش\s+عارف\s+(?:اكمل|أكمل)|مش\s+قادر|بتقطع|بتهد|زهقت|خلاص|تعبت)/.test(s)) return "متضايق";
+              if (/(?:مش\s+عارف|مش\s+مرتاح|مش\s+فاهم)/.test(s)) return "قلق";
+              if (/(?:تعبان|وجعني|زعلت|حزين)/.test(s)) return "حزين";
+              if (/(?:مبسوط|بحبك|عايز\s+انام|فرحان|مرتاح|مش\s+اوي)/.test(s)) return "دافي";
+              return null;
+            };
+            if (CLAIM.test(_bparts[0]) || CLAIM.test(_bparts[1])) {
+              const t = CLAIM.test(_bparts[0]) ? decide(_bparts[1]) : decide(_bparts[0]);
+              if (t) { choice = t; _rule = "but_clause"; toneGuarded = true; shapeTone = true; }
+            }
+          }
+          // Praise that turns into a reproach: «برافو بجد يعني انت جبت العيد» · «حلو اوي يعني انت مش هتيجي».
+          {
+            const _pr = /(?:برافو|حلو|جميل|تمام|عاش|تحفه|تحفة|شاطر)/;
+            const _prTurn = /\sيعني\s/;
+            const _prBad = /(?:جبت\s+العيد|مش\s+هتيجي|مش\s+جاي|سبت\s+كل|قصرت|ضيعت|مش\s+هتعمل|مش\s+هتيجي\s+بقى)/;
+            if (_pr.test(_bt) && _prTurn.test(_bt) && _prBad.test(_bt)) {
+              choice = "متضايق"; _rule = "praise_turns"; toneGuarded = true; shapeTone = true;
+            }
           }
         }
         // ---- a bare question word is a question, not blame -------------------------------------------
@@ -2020,7 +2052,9 @@ export class Engine {
           const AFFIRM = /(اكيد|أكيد|فعلا|بجد|والله|مش\s+بكرهك|مش\s+كارهك|اكيد\s+بحبك)/;
           const _lvt = _lv.split(/[\s،.:؛!؟\n]+/).filter(Boolean);
           const REL_MA2 = /(?:كتر|كل|بعد|قبل|لحد|وقت)\s+ما/;
-          if (LOVE.test(_lv) && (!NEG_LOVE2.test(_lv) || REL_MA2.test(_lv)) && (_lvt.length <= 5 || AFFIRM.test(_lv))) {
+          // «بحبك بس مش قادر اكمل» is not a declaration of mood: the complaint after the contrast is.
+          const BUT_COMPLAINT = /(?:بس|لكن)\s+(?:انا\s+|انتي\s+)?(?:مش\s+قادر|مش\s+عارف|تعبت|تعبان|زهقت|بتقطع|بتهد)/;
+          if (LOVE.test(_lv) && (!NEG_LOVE2.test(_lv) || REL_MA2.test(_lv)) && (_lvt.length <= 5 || AFFIRM.test(_lv)) && !BUT_COMPLAINT.test(_lv)) {
             // «ومش بفضل حد عليك» is not a refusal of the love, it strengthens it: the act guard would
             // otherwise pull the reading back to بارد or متضايق.
             acts = acts.filter((a) => a !== "refusal" && a !== "negation");
