@@ -961,7 +961,12 @@ export class Engine {
           const ranked = Object.entries(probs2 || {})
             .filter(([k]) => k !== "مرح" && k !== "دافي" && !(k === "غاضب" && !hostile))
             .sort((a, b) => b[1] - a[1]);
-          choice = ranked.length ? ranked[0][0] : "محايد";
+          // The guard refuses «مرح»; it must not hand the row to the runner-up, which is usually a negative
+          // label on a short line that carried no feeling at all: «ازاي» became قلق and «يلا حصل خير» became
+          // متضايق. A short line with no explicit negative signal goes to محايد instead.
+          const _gt = (text || "").split(/[\s،.:؛!؟\n]+/).filter(Boolean);
+          const NEG_SIGNAL = /(😡|😠|😤|😒|🙄|😢|💔|زعل|متضايق|مضايق|غاضب|كره|قرف|زهق|تعب|مش\s+طايق|مش\s+قادر|وحش|سيء|سيبني|سيبوني|سبني|بطلي|بطل|كفايه|كفاية|مش\s+عايز|بلاش)/;
+          choice = (_gt.length <= 4 && !NEG_SIGNAL.test(text || "")) ? "محايد" : (ranked.length ? ranked[0][0] : "محايد");
           _rule = "humour_guard_946";
           toneGuarded = true; humourRefused = true;
         }
@@ -1659,7 +1664,13 @@ export class Engine {
             if (isNeg && FEELSET.has(_toks[i + 1])) { _negFeel = true; break; }
           }
           const HURT_AFTER = /(وجعتني|وجعتنى|وجعني|زعلتني|جرحتني|كسرتني|ضايقني|تعبتني|هتعبني|كسرت\s+قلبي)/;
-          if (_negFeel && _toks.length <= 6 && !HURT_AFTER.test(_n)) { choice = "محايد"; _rule = "negated_feeling_1640"; toneGuarded = true; shapeTone = true; }
+          // A negated feeling aimed at the listener is reassurance, not neutrality: «مش زعلان منك» tells
+          // him he is not the reason, and that is warmth. A negation that points at nobody («مش زعلان خالص»)
+          // stays محايد.
+          const REASSURE = /(?:مش|ما|مب|مبت)\s+(?:زعلان|زعلانه|زعلانة|متضايق|متضايقه|متضايقة|مضايق|مضايقه|مضايقة|مخنوق|مخنوقه|مخنوقة|زهقان|زهقانه|زهقانة)\s+(?:منك|منكم|منكو|منكوا)(?![\u0621-\u064A])/;
+          const REASSURE_WARM = /(?:يا\s+(?:عيوني|حبيبي|حبيبتي|قلبي|روحي|صاحبي)|😊|🥰|❤️|♥️|🙂)/;
+          if ((REASSURE.test(_n) || (_negFeel && REASSURE_WARM.test(_n))) && _toks.length <= 8) { choice = "دافي"; _rule = "reassurance_negated_feeling"; toneGuarded = true; shapeTone = true; }
+          else if (_negFeel && _toks.length <= 6 && !HURT_AFTER.test(_n)) { choice = "محايد"; _rule = "negated_feeling_1640"; toneGuarded = true; shapeTone = true; }
         }
         // ---- the dialect's own complaint words, and an emoji that is the whole message ------------------
         // «مخنوق»، «مقموط»، «مش قادر»، «مش طايق»، «تعبت اوي»، «كرهتك» all came back محايد: they have no
@@ -1702,7 +1713,12 @@ export class Engine {
           if (INTENS.test(_i)) {
             const _itoks = _i.split(/[\s،.:؛!؟\n]+/).filter(Boolean);
             if (_itoks.length <= 4) {
-              for (const [re, t] of FAMILY) { if (re.test(_i)) { _rule = "intensifier_family"; choice = t; toneGuarded = true; shapeTone = true; break; } }
+              const NEG_MOOD = /(?:^|[\s،.:؛!؟\n])(?:و|ف)?(?:مش|ما|مب|مبت)\s*$/;
+            const _hit = FAMILY.find(([re]) => re.test(_i));
+            const _m = _hit ? _i.match(_hit[0]) : null;
+            // «مش زعلان خالص» is not «زعلان خاوي»: a negator in front of the mood word stops the family.
+            const _negBefore = _m ? NEG_MOOD.test(_i.slice(0, _m.index)) : false;
+            if (_hit && !_negBefore) { _rule = "intensifier_family"; choice = _hit[1]; toneGuarded = true; shapeTone = true; }
             }
           }
         }
