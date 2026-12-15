@@ -173,7 +173,7 @@ a.ghost{background:var(--card2);color:var(--text);border:1px solid var(--line);p
   <div class="hdline"><h1>محرك تحليل العلاقات — واتساب</h1></div>
   <div class="sub" id="sub">محرك إحصائي + موديل مدرَّب عندنا — مفيش نموذج جاهز في المسار</div>
   <div class="row" id="dlAgentRow" style="margin:10px 0 0">
-    <a class="ghost" id="dlAgent" href="./downloads/wa-agent-1.2.9.js" download="wa-agent-1.2.9.js">تحميل الإيجنت (محرك + موديل)</a>
+    <a class="ghost" id="dlAgent" href="./downloads/wa-agent.js" download="wa-agent.js">تحميل الإيجنت (محرك + موديل)</a>
     <span class="note" id="dlAgentInfo">بجهّز النسخة…</span>
     <a class="ghost" id="dlAgentReadme" href="./downloads/wa-agent-1.1.0-README-ar.md" download="wa-agent-1.1.0-README-ar.md">README</a>
     <a class="ghost" id="dlModel" href="./models/wa-model.js" download>تحميل الموديل</a>
@@ -6946,8 +6946,8 @@ function refreshDlLine() {
   const el = $('dlCombined');
   if (!el) return;
   const line = [
-    window.__dlAgentVersion ? 'الإيجنت ' + window.__dlAgentVersion : '',
     window.__dlModelVersion ? 'الموديل ' + window.__dlModelVersion : '',
+    window.__dlAgentVersion ? 'الإيجنت ' + window.__dlAgentVersion : '',
   ].filter(Boolean).join(' · ');
   el.textContent = line;
 }
