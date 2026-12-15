@@ -2010,7 +2010,7 @@ export class Engine {
           }
           // An insult followed by an affection clause is fond teasing, not disrespect: «انت غبي بس بحبك».
           const AFFECTION_AFTER = /(?:بس|لكن)\s+(?:بحبك|بحبك\s+اوي|بموت\s+فيك|بموت\s+في|ميت\s+عليك|مش\s+قادر\s+استغنى\s+عنك|حبيبي|يا\s+حبيبي)/;
-          if (AFFECTION_AFTER.test(_ai) && !/(?:كسم|شرموط|شراميط|عرص|عرصة|قحب|عاهر|خول|وسخ|حيوان)/.test(_ai)) {
+          if (AFFECTION_AFTER.test(_ai) && !/(?:كسم|شرموط|شراميط|عرص|عرصة|قحب|عاهر|وسخ|حيوان)/.test(_ai)) {
             // «انت غبي بس بموت فيك» is the way he says it: the insult is fond. The disrespect act comes from
             // the lexicon and would pull the tone back through the guard, so it goes with it.
             acts = acts.filter((a) => a !== "disrespect" && a !== "reproach");
@@ -2122,7 +2122,7 @@ export class Engine {
           // A heavy slur never turns warm, whatever follows it: «كسمك بس مش ممكن اسيبك» stays an insult.
           // The owner's line: the soft ones (غبي · عبيط · حقير · تافه · فاشل) can be fond teasing, the heavy
           // ones cannot, because suppressing a real insult is the worst error the engine can make.
-          const HEAVY_SLUR = /(?:كسم|شرموط|شراميط|عرص|عرصة|قحب|عاهر|خول|وسخ|حيوان)/;
+          const HEAVY_SLUR = /(?:كسم|شرموط|شراميط|عرص|عرصة|قحب|عاهر|وسخ|حيوان)/;
           const BUT_WARM = /(?:^|[\s،.:؛!؟\n])(?:بس|لكن)(?![\u0621-\u064A])\s+(?:انت\s+|انتي\s+|انا\s+)?(?:والله\s+)?(?:بحبك|بموت\s*فيك|بعشقك|حبيبي|حبيبتي|حبيبك|حبيبتك|صاحبي|صحبي|صاحبك|قلبي\s+معاك|مش\s+هسيبك|مش\s+(?:بعرف|عارف|قادر|أقدر|اقدر|أعرف)\s+(?:اعيش|أعيش)\s+من\s+غيرك|(?:انت|انتي)\s+كل\s+(?:حاجة|حاجه)\s+عندي|مش\s+(?:ممكن|قادر|قادرة)\s+(?:اسيبك|أسبك|اسبك))(?![\u0621-\u064A])/;
           if (BUT_WARM.test(_ins) && !HEAVY_SLUR.test(_ins)) {
             choice = "دافي"; _rule = "but_warm"; toneGuarded = true; shapeTone = true;
@@ -2204,7 +2204,7 @@ export class Engine {
           const BUT_COMPLAINT = /(?:بس|لكن)\s+(?:انا\s+|انتي\s+)?(?:مش\s+قادر|مش\s+عارف|تعبت|تعبان|زهقت|بتقطع|بتهد)/;
           // A heavy slur in the same line vetoes the declaration: «كسمك بس بحبك» is not warmth, and the
           // card must not read دافي while the four-way filter under it says إهانة.
-          const HEAVY_LV = /(?:كسم|شرموط|شراميط|عرص|عرصة|قحب|عاهر|خول|وسخ|حيوان)/;
+          const HEAVY_LV = /(?:كسم|شرموط|شراميط|عرص|عرصة|قحب|عاهر|وسخ|حيوان)/;
           if (LOVE.test(_lv) && !HEAVY_LV.test(_lv) && (!NEG_LOVE2.test(_lv) || REL_MA2.test(_lv)) && (_lvt.length <= 5 || AFFIRM.test(_lv)) && !BUT_COMPLAINT.test(_lv)) {
             // «ومش بفضل حد قبلك» is not a refusal of the love, it strengthens it: the act guard would
             // otherwise pull the reading back to بارد or متضايق.
@@ -2725,7 +2725,7 @@ function classifyBanter(raw) {
   // The four-way filter reads a warm concession as fondness, not as a slur that survived it:
   // «انت خول بس قلبي معاك» is دلع, the same line the tone rule calls دافي.
   const WARM_C = /(?:^|[\s،.:؛!؟\n])(?:بس|لكن)(?![\u0621-\u064A])\s+(?:انت\s+|انتي\s+|انا\s+)?(?:والله\s+)?(?:بحبك|بموت\s*فيك|بعشقك|حبيبي|حبيبتي|حبيبك|حبيبتك|صاحبي|صحبي|صاحبك|قلبي\s+معاك|مش\s+هسيبك|مش\s+(?:بعرف|عارف|قادر|أقدر|اقدر|أعرف)\s+(?:اعيش|أعيش)\s+من\s+غيرك|(?:انت|انتي)\s+كل\s+(?:حاجة|حاجه)\s+عندي|مش\s+(?:ممكن|قادر|قادرة)\s+(?:اسيبك|أسبك|اسبك))(?![\u0621-\u064A])/;
-  const HEAVY_SLUR_C = /(?:كسم|شرموط|شراميط|عرص|عرصة|قحب|عاهر|خول|وسخ|حيوان)/;
+  const HEAVY_SLUR_C = /(?:كسم|شرموط|شراميط|عرص|عرصة|قحب|عاهر|وسخ|حيوان)/;
   if (ins.length && WARM_C.test(t) && !HEAVY_SLUR_C.test(t)) return { label: 'دلع', why: 'شتيمة بعدها تنازل دافي' };
   if (ins.length) {
     const hard = ins.some((w) => /كسم|شرموط|عرص|خول|متناك|قحب|عاهر|زاني|لبوه|ديوث|قواد|حثال|نياك/.test(w));
