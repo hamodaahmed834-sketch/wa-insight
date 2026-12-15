@@ -6686,13 +6686,15 @@ async function waModelFile() {
       if (v && v.file) return { url: './models/' + v.file + (v.version ? '?v=' + encodeURIComponent(v.version) : ''), version: v.version || null };
     }
   } catch (e) {}
-  return { url: './models/wa-model.js', version: null };
+  return null;
 }
 
 function waLoad() {
   if (WA) return Promise.resolve(WA);
   if (WA_REQ) return WA_REQ;
   WA_REQ = waModelFile().then((f) => new Promise((resolve, reject) => {
+    // مفيش اسم نسخة ثابت في الصفحة: لو models/latest.json مش موجود مفيش تخمين
+    if (!f) { reject(new Error('models/latest.json مش موجود')); return; }
     const s = document.createElement('script');
     s.src = f.url;
     s.onload = () => {
