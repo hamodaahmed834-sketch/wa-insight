@@ -5969,10 +5969,12 @@ function verdictBlock(text) {
     <div class="row" style="gap:8px;margin-bottom:8px">
       ${move ? `<span class="tag" style="font-size:17px;padding:7px 14px;font-weight:600">${esc(move)}</span>` : ''}
       <span class="tag" id="toneTag" style="font-size:14px;padding:6px 12px">${toneShown ? esc(toneShown) : 'مفيش قراءة'}</span>
+      ${(r.banter && r.banter.label) ? `<span class="tag" id="banterTag" style="font-size:14px;padding:6px 12px">حكم الفلتر: ${esc(r.banter.label)}</span>` : ''}
       ${(clarityP === null || isUnclearTone) ? '' : `<span class="tag" id="clarityTag" data-pct="${Math.round(clarityP * 100)}" style="font-size:14px;padding:6px 12px">وضوح القراءة ${rawShare !== null && rawShare >= 0.40 && rawShare < 0.90 ? 'حوالي ' : ''}${Math.round(clarityP * 100)}٪</span>`}
     </div>
     <p style="margin:0;font-size:15px">${plain}</p>
     ${humNote ? `<p class="note" id="humNote" style="margin:8px 0 0">${esc(humNote)}</p>` : ''}
+    ${(r.banter && r.banter.label) ? `<p class="note" id="banterNote" style="margin:8px 0 0">حكم الفلتر على الجملة دي: <b>${esc(r.banter.label)}</b>${r.banter.why ? ' — ' + esc(r.banter.why) : ''}. الحكم ده بيقرا الجذر والاتجاه، مش الكلمة لوحدها: «كسب» فيها حروف «كس» ومش جنس، و«بنت متناكة» إهانة و«متناكتي اوي» مداعبة.</p>` : ''}
     <p class="note" id="toneSrc" style="margin:8px 0 0">${toneSrcInit}</p>
     <details style="margin-top:10px"><summary class="note" style="cursor:pointer">تفاصيل</summary>
       <div class="note" style="margin-top:8px">

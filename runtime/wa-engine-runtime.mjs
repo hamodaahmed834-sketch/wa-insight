@@ -2373,7 +2373,7 @@ export class Engine {
       if (/^خلاص$/.test(_ack)) { toneReported = "بارد"; toneGuarded = true; }
       else if (ACK_SET.has(_ack) && toneReported && toneReported !== "محايد") { toneReported = "محايد"; toneGuarded = true; }
     }
-    return { label, acts, trace, move, move_act: moveAct, move_syntactic: moveSyntactic, tone_reported: toneReported,
+    return { label, acts, trace, move, move_act: moveAct, move_syntactic: moveSyntactic, tone_reported: toneReported, banter: classifyBanter(text),
       phrase: pm ? pm.phrase : null, phrase_guarded: phraseGuarded,
       humour_refused: humourRefused, humour_forced: humourForced, boundary_guarded: boundaryGuarded,
       rule_error: ruleError,
@@ -2589,3 +2589,122 @@ if (typeof process !== "undefined" && process.argv && process.argv[1] && process
   console.log(JSON.stringify(eng.analyzeText(text, { mode }), null, 1));
 }
 
+// ---- the filter verdict: flirt, affection, insult, or plain description ----------------------
+// The method is the one in the roots PDF: strip the prefixes and suffixes people actually write,
+// match the stem against a root list, and let the sentence decide between the roots that share
+// letters («كس» splits; «لبن» is milk; «فشخ» is an intensifier; «متناكتي» praises).
+
+const PREFIX = ['وال', 'بال', 'كال', 'فال', 'ال', 'بت', 'هت', 'يت', 'نت', 'ات', 'است', 'مست', 'منت', 'و', 'ف', 'ب', 'ل', 'ك'];
+const SUFFIX = ['ها', 'هم', 'كم', 'كي', 'كو', 'نا', 'ين', 'ون', 'ات', 'ه', 'ي', 'ك'];
+
+function norm(t) {
+  return String(t || '')
+    .replace(/^\s*\[[^\]]{5,40}\]\s*[^:]{1,40}:\s*/, '')
+    .replace(/^.*?\s-\s[^:]{1,40}:\s/, '')
+    .replace(/\[[^\]]*\]/g, ' ')
+    .replace(/[\u064B-\u0652\u0670\u0640]/g, '')
+    .replace(/[أإآٱ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه')
+    .replace(/[٠-٩]/g, (d) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)))
+    .replace(/[^\u0621-\u064Aa-zA-Z0-9\s،.:؛!؟]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+// The roots of one written word: strip what people attach to the front, then take the longest root
+// that the rest starts with. Suffixes are not stripped first, because the last letter is often part
+// of the root itself («هنيك» ends in the ك of نيك, «كسمين» carries كسم).
+const PRE = ['وال', 'بال', 'كال', 'فال', 'ال', 'بت', 'هت', 'يت', 'نت', 'ات', 'است', 'مست', 'منت', 'و', 'ف', 'ب', 'ل', 'ك', 'ه'];
+const ALL_ROOTS = [];
+function rootsOf(w) {
+  const out = [];
+  for (let i = 0; i < PRE.length; i++) {
+    const p = PRE[i];
+    if (w.length > p.length + 1 && w.startsWith(p)) { out.push(w.slice(p.length)); }
+  }
+  out.push(w);
+  return out;
+}
+
+const SEX_STEMS = new Set(['كس', 'زب', 'زبر', 'طيز', 'خرم', 'بزاز', 'بز', 'لحس', 'مص', 'نيك', 'ناك', 'نياك', 'شفايف', 'شفه', 'شفت', 'كلوت', 'حلم', 'مولع', 'سكس', 'سيكس', 'هايج', 'جنس', 'شهو', 'لبن', 'فلق', 'فلقتين']);
+const INSULT_STEMS = new Set(['كسم', 'شرموط', 'شرموطه', 'عرص', 'خول', 'متناك', 'منيك', 'قحب', 'عاهر', 'زاني', 'لبوه', 'ديوث', 'قواد', 'حثال', 'زبال', 'مجنون', 'وسخ', 'كداب', 'كلب', 'فاشل', 'غبي', 'عبيط', 'عبيطه', 'عبط', 'سافل', 'مقرف', 'خاين', 'حيوان', 'تافه', 'رخيص', 'اهبل', 'حرامي', 'جبان', 'جحش', 'حشر', 'نصاب', 'مختل', 'قذر', 'بهيم', 'معتوه', 'متخلف', 'تيس', 'بقر', 'حمار', 'خنزير', 'مسخ', 'سخيف', 'حقير', 'وقح']);
+// The words whose letters hold a root and whose meaning is elsewhere (the PDF's trap list).
+const TRAP_STEMS = new Set(['كسب', 'كسبان', 'مكسب', 'عكس', 'كسر', 'كسل', 'كسوف', 'كسول', 'توكسك', 'اكس', 'لبناني', 'لبنان', 'بنطلون', 'بنت', 'استنا', 'هستنا', 'مستني', 'هنا', 'هناك', 'هنيك؟', 'هني', 'اغني', 'اغان', 'عين', 'عينيك', 'احساس', 'حساب', 'حسد', 'حسن', 'مصلح', 'مصيب', 'مصر', 'مصري', 'مصمم', 'مصدر', 'عجب', 'مختلف', 'سجاير', 'جعان', 'عزب', 'عرس', 'عزب', 'ظبط', 'ظبظ', 'دخول', 'ادخول', 'اتفرج', 'فطر', 'فطار', 'سخن', 'سخونه', 'بزعل', 'زعل', 'كسف', 'كسفت', 'كسوفه', 'عكسي', 'زباله', 'زبال']);
+
+const DIRECT = /(?:^|[\s،.:؛!؟\n])(?:انت|انتي|انتم|انتو|يا)(?![\u0621-\u064A])/;
+const TOUCH = /(?:^|[\s،.:؛!؟\n])(?:و|ف)?(?:هحط|احط|بحط|حط|همسك|بمسك|ماسك|هبوس|ببوس|بوس|بوسه|هبعبص|هفشخ|هني|هنيك|بنيك|نيك|هلمس|بلمس|لمس|هرفع|برفع|ارفع|هقلع|بقلع|هفك|بفك|هشد|بشد|هحك|بحك|بمص|هحط)(?![\u0621-\u064A])/;
+
+const LONGEST = (set) => [...set].sort((a, b) => b.length - a.length);
+// دلع: warmth aimed at the person in the chat, with no sexual word. Phrases alone miss most of it
+// («انتي ناويه تعملي مصايب تاني» is دلع), so the shape carries it: an affection word pointed at the
+// listener, a heart next to the listener, or a pet name after «يا». A warm word about someone else
+// («حماتى دى سكر») stays description.
+const AFFECTION = /(?:بحبك|بحبكي|بموت\s*فيك|بموت\s*فيكي|بعشقك|عشق|حبيبي|حبيبتي|حبيتها|مشتاقلك|مشتاق\s*لك|وحشتني|اشتقتلك|اشتقت\s*لك|يعسل|عسلي|دايب\s*فيك|دايب\s*فيكي|يمزتي|مزتي|مدلعك|دلعك|ربيكي|مربيكي)/;
+const PET_NAME = /(?:^|[\s،.:؛!؟\n])يا\s+(?:حبيبي|حبيبتي|روحي|قلبي|عيني|حياتي|عمري|غالي|قمر|عسل|نور\s*عيني|حبيبه|حبيبه\s*قلبي)/;
+const HEART = /(?:❤️|♥️|💋|🫂|🥰|😘|😍|💞|💕|🫶)/;
+const ADDRESS = /(?:^|[\s،.:؛!؟\n])(?:انت|انتي|انتم|انتو|يا)(?![\u0621-\u064A])|فيك|فيكي|بيك|بيكي|لك|لكي/;
+const PRAISE_ADJ = /(?:^|[\s،.:؛!؟\n])(?:حلو|حلوه|جميل|جميله|قمر|عسل|غالي|غاليه|شاطر|شاطره|ظريف|ظريفه|لطيف|لطيفه|رقيق|رقيقه|حنين|حنينه|مجنون|مجنونه|مزه|يمز|توب)(?![\u0621-\u064A])/;
+const AFFECTION_WORD = /(?:حب|موت|عشق|قلب|روح|عمر|حيات|وحش|اشتق|مشتاق|دايب|يمز|عسل)/;
+function isDala3(t) {
+  if (AFFECTION.test(t)) return true;
+  if (PET_NAME.test(t)) return true;
+  if (HEART.test(t) && ADDRESS.test(t)) return true;
+  if (ADDRESS.test(t) && PRAISE_ADJ.test(t) && AFFECTION_WORD.test(t)) return true;
+  return false;
+}
+const SEX_LIST = LONGEST(SEX_STEMS), INS_LIST = LONGEST(INSULT_STEMS), TRAP_LIST = LONGEST(TRAP_STEMS);
+const ENDING = /^(?:ك|كي|كم|ها|هم|ه|ي|ات|ين|ون|ان|نا|و|ا)?$/;
+function findRoot(word, list) {
+  for (const v of rootsOf(word)) {
+    for (const r of list) {
+      if (v === r) return r;
+      if (v.startsWith(r) && ENDING.test(v.slice(r.length))) return r;
+      // a long root can carry a verb ending («طيزها»، «بزازك») but never a whole other word
+      if (r.length >= 3 && v.startsWith(r) && v.length - r.length <= 3) return r;
+    }
+  }
+  return null;
+}
+
+function classifyBanter(raw) {
+  const t = norm(raw);
+  const toks = t.split(/[\s،.:؛!؟\n]+/).filter(Boolean);
+  const sex = [], ins = [];
+  const dal = isDala3(t) ? ['دلع'] : [];
+  for (let i = 0; i < toks.length; i++) {
+    const w = toks[i];
+    // A trap word is dropped whole: its letters hold a root and its meaning is elsewhere.
+    if (findRoot(w, TRAP_LIST)) continue;
+    const ir = findRoot(w, INS_LIST);
+    if (ir) {
+      if (ir === 'فشخ') { if (/ك$|كي$/.test(w)) ins.push(w); continue; }
+      const homograph = ['كلب', 'حمار', 'تيس', 'بقر', 'جحش', 'حشر', 'زبال', 'بهيم', 'عبيط', 'عبط'].includes(ir);
+      const aimed = DIRECT.test(t) || /(?:بنت|ابن|ولد|يا)\s*\S*$/.test(t.slice(0, t.indexOf(w) + w.length)) || /ك$|كي$/.test(w);
+      if (!homograph || aimed) { ins.push(w); continue; }
+    }
+    const sr = findRoot(w, SEX_LIST);
+    if (sr) {
+      if (sr === 'لبن' && !/(زبر|زب|نازل|مني)/.test(t)) continue;
+      if (sr === 'شفت' && !/شفايف|شفتيك/.test(t) && !TOUCH.test(t)) continue;
+      sex.push(w);
+    }
+  }
+  if (toks.some((w) => /متناك/.test(w))) {
+    if (/متناكتي|متناكه\s*اوي|متناك\s*اوي/.test(t) && !/(بنت|ابن|يا)/.test(t)) return { label: 'مداعبة', why: 'متناكتي = مدح' };
+  }
+  if (/كسم\s*(حلاوتك|الضحك|ضحكتك|شكلك)/.test(t)) return { label: 'مداعبة', why: 'كسم + كلمة حلوه = مدح' };
+  const aimed = DIRECT.test(t) || sex.some((w) => /ك$|كي$|كم$|ي$/.test(w)) || ins.some((w) => /ك$|كي$|كم$/.test(w));
+  const NEG_DESC = /(?:كسك|كسها|كسو|خرمك|خرمها)\s+(?:نجس|منتن|معفن|قذر)|(?:نجس|منتن|معفن)\s+(?:كسك|خرمك)/;
+  const CURSE = /(?:ينعل|يلعن|يللي|متشتميش|ابن\s*ال|بنت\s*ال|ي\s*شرموط)/;
+  if (sex.length && (NEG_DESC.test(t) || CURSE.test(t))) return { label: 'إهانة', why: 'جنس + وصف عدائي' };
+  if (ins.length) {
+    const hard = ins.some((w) => /كسم|شرموط|عرص|خول|متناك|قحب|عاهر|زاني|لبوه|ديوث|قواد|حثال|نياك/.test(w));
+    if (hard || aimed || sex.length === 0) return { label: 'إهانة', why: hard ? 'شتيمة ثقيلة' : 'شتيمة' };
+  }
+  if (sex.length) {
+    const onlyKs = sex.every((w) => /^كس/.test(w));
+    if (aimed || TOUCH.test(t)) return { label: 'مداعبة', why: onlyKs ? 'كس موجّه' : 'جنس موجّه' };
+    return { label: 'وصف عادي', why: 'جنس مش موجّه' };
+  }
+  if (dal.length) return { label: 'دلع', why: 'مودّة من غير جنس' };
+  return { label: 'وصف عادي', why: 'مفيش جذر' };
+}
