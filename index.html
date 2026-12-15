@@ -6212,8 +6212,8 @@ async function showScenario() {
   const wordCount = paras.reduce((n, p) => n + p.split(/\s+/).filter(Boolean).length, 0);
   const charCount = raw.replace(/\s+/g, '').length;
   const emojiCount = (raw.match(/\p{Extended_Pictographic}/gu) || []).length;
-  const category = (pick.tags || []).filter(Boolean).join(' · ')
-    || [pick.place, pick.level].filter(Boolean).join(' · ') || '—';
+  // الفئة من مكان السيناريو ومستواه: الوسوم نفسها كلمات من نص السيناريو، فمش بتتعرض
+  const category = [pick.place, pick.level].filter(Boolean).join(' · ') || '—';
   const cell = (label, val) => `<div class="stat"><b>${esc(val)}</b><span>${esc(label)}</span></div>`;
   $('scenOut').innerHTML = `<div class="card" style="background:var(--card2);border:1px solid var(--line)">
     <div class="note" style="margin-bottom:10px">بيانات السيناريو بس — النص نفسه مش بيتعرض على الصفحة.</div>
