@@ -6787,16 +6787,17 @@ async function chatSay(raw) {
   bot.textContent = out.reply;
   const eng = engineReadOf(text);
   // الرد المباشر (rule) مش محتاج شيبس النوع: سطر واحد نضيف بيقول إن ده جواب مباشر
-  const chips = (out.source === 'rule' || out.source === 'intent')
+  // قراءة المحرك بتفضل ظاهرة مع أي رد، حتى الرد المباشر: هي اللي بتقول نوع الرسالة ونبرتها
+  const engChip = eng && (eng.type || eng.move)
+    ? `<span class="chip2">المحرك: ${esc([eng.type && eng.alt ? eng.type + ' / ' + eng.alt : eng.type || eng.move, eng.tone].filter(Boolean).join(' · '))}</span>`
+    : '';
+  const chips = ((out.source === 'rule' || out.source === 'intent')
     ? '<span class="chip2 rule">إجابة مباشرة</span>'
     : [
         out.type ? `<span class="chip2">نوع: ${esc(out.type)}${typeof out.confidence === 'number' ? ' ' + pct(out.confidence) : ''}</span>` : '',
         out.tone ? `<span class="chip2">نبرة: ${esc(out.tone)}</span>` : '',
         `<span class="chip2">${esc(SOURCE_AR[out.source] || out.source || '—')}</span>`,
-        eng && (eng.type || eng.move)
-          ? `<span class="chip2">المحرك: ${esc([eng.type && eng.alt ? eng.type + ' / ' + eng.alt : eng.type || eng.move, eng.tone].filter(Boolean).join(' · '))}</span>`
-          : '',
-      ].filter(Boolean).join('');
+      ].filter(Boolean).join('')) + engChip;
   const meta = document.createElement('div');
   meta.className = 'meta';
   meta.innerHTML = chips;
