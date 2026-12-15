@@ -100,6 +100,8 @@ a.ghost{background:var(--card2);color:var(--text);border:1px solid var(--line);p
   body.chat-mode main{padding:0}
   body.chat-mode #activity{display:none}
   #tab-chat{display:flex;flex-direction:column;height:calc(100vh - var(--hdr,140px));height:calc(100dvh - var(--hdr,140px))}
+  /* التاب المخفي لازم يختفي فعلًا: قاعدة الـid بتغلب .hidden لو سيبتها كده */
+  #tab-chat.hidden{display:none}
   .chat-wrap{display:flex;flex-direction:column;flex:1;min-height:0;width:100%;max-width:780px;margin:0 auto;padding:0 12px}
   .chat-stats{background:var(--card);border:1px solid var(--line);border-radius:var(--r-sm);margin:10px 0 0;padding:10px 13px;font-size:13px}
   .chat-stats summary{cursor:pointer;display:flex;gap:10px;align-items:baseline;flex-wrap:wrap;list-style:none}
