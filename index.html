@@ -6736,7 +6736,7 @@ async function loadTrainStats() {
   } catch (e) {}
   // نسخة الموديل وحجمه من models/latest.json لو الملف الإحصائي مش فيهم
   const flat = Object.assign(
-    modelInfo ? flattenStats({ modelBytes: modelInfo.bytes, version: modelInfo.version, date: modelInfo.date }, {}, 0) : {},
+    modelInfo ? flattenStats({ modelBytes: modelInfo.bytes, version: modelInfo.version, date: modelInfo.date, pairs: modelInfo.pairs, labelled: modelInfo.labelled }, {}, 0) : {},
     raw ? flattenStats(raw, {}, 0) : {},
   );
   const rows = STAT_FIELDS.map((f) => {
