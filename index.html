@@ -111,7 +111,7 @@
   <section id="tab-scen">
     <div class="card">
       <div class="row" style="gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px">
-        <button class="go" id="newScen">سيناريو جديد</button>
+        <button class="go" id="newScen">سيناريو جديد</button><button class="go" id="dlAll" style="background:var(--card2);color:var(--ink);border:1px solid var(--line)">تحميل كل السيناريوهات</button><span class="note" id="dlProg"></span>
         <span class="note" id="scenCount">بيحمّل…</span>
       </div>
       <div id="scenOut"></div>
@@ -5878,6 +5878,68 @@ let SCEN_PARTS = [];
 let SCEN_SINGLE = [];
 let scenPass = '';
 const seenScen = new Set();
+
+// ---- download every scenario as one plain text file ---------------------------------------------
+// Reads the same sealed parts the tab reads, one at a time, so the live site is not hammered, and
+// builds the file on the device: nothing is assembled on the server.
+const scenAsText = (s) => {
+  const nm = (x) => (typeof fill === 'function' ? fill(String(x || '')) : String(x || ''));
+  const head = [`# ${s.id || ''}`, s.place, s.position, s.level,
+    s.intensity != null ? `شدة ${s.intensity}` : ''].filter(Boolean).join(' · ');
+  const out = [head];
+  if (Array.isArray(s.stages) && s.stages.length) {
+    for (const st of s.stages) {
+      out.push('');
+      if (st.title) out.push('## ' + nm(st.title));
+      const body = (st.text || '').trim() || (Array.isArray(st.lines) ? st.lines.join('\n') : '');
+      for (const ln of String(body).split(/\n+/)) if (ln.trim()) out.push(nm(ln.trim()));
+    }
+  } else {
+    out.push('');
+    for (const ln of (s.lines || [])) if (String(ln).trim()) out.push(nm(String(ln).trim()));
+  }
+  out.push('');
+  return out.join('\n');
+};
+
+async function downloadAllScenarios() {
+  const btn = $('dlAll'), prog = $('dlProg');
+  if (!btn || btn.disabled) return;
+  btn.disabled = true;
+  const say = (t) => { if (prog) prog.textContent = t; };
+  try {
+    const all = [];
+    if (SCEN_PARTS.length) {
+      const total = SCEN_PARTS.length;
+      for (let i = 0; i < total; i++) {
+        say(`جاري تجميع ${ar(total)} جزء… ${ar(i + 1)}/${ar(total)}`);
+        const data = await loadScenPart(i);
+        if (Array.isArray(data)) all.push(...data);
+        await new Promise((r) => setTimeout(r, 0));
+      }
+    } else {
+      say('جاري تجميع السيناريوهات…');
+      if (!SCEN_SINGLE.length) await loadScenariosWhole(scenPass);
+      all.push(...SCEN_SINGLE);
+    }
+    say(`بكتب الملف… ${ar(all.length)} سيناريو`);
+    const text = all.map(scenAsText).join('\n\n');
+    const blob = new Blob([text], { type: 'text/plain;charset=utf-8' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'wa-insight-scenarios.txt';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+    say(`تم — ${ar(all.length)} سيناريو في الملف`);
+  } catch (e) {
+    say('حصلت مشكلة في التجميع — جرّب تاني.');
+  } finally {
+    btn.disabled = false;
+  }
+}
+document.addEventListener('click', (ev) => { if (ev.target && ev.target.id === 'dlAll') downloadAllScenarios(); });
 
 const scenCounter = () => {
   $('scenCount').textContent = SCEN_META.count
