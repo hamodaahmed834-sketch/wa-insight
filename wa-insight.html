@@ -157,7 +157,7 @@ a.ghost{background:var(--card2);color:var(--text);border:1px solid var(--line);p
   /* الكيبورد مفتوح: الشات والإنبوت بس، وكل الزخرفة تختفي وتترجع لوحدها */
   #chatLog{min-height:120px}
   body.kbd header{padding:5px 12px}
-  body.kbd header .sub,body.kbd #dlAgentRow,body.kbd .tabs,body.kbd #chatEx,body.kbd #chatState,body.kbd #statsCard{display:none!important}
+  body.kbd header .sub,body.kbd #dlAgentRow,body.kbd .tabsbody.kbd #chatState,body.kbd #statsCard{display:none!important}
   body.kbd header h1{font-size:14px}
   body.kbd .composer{padding:6px 0 8px}
   body.kbd #chatLog{min-height:120px;padding-top:6px}
@@ -173,7 +173,7 @@ a.ghost{background:var(--card2);color:var(--text);border:1px solid var(--line);p
   <div class="hdline"><h1>محرك تحليل العلاقات — واتساب</h1></div>
   <div class="sub" id="sub">محرك إحصائي + موديل مدرَّب عندنا — مفيش نموذج جاهز في المسار</div>
   <div class="row" id="dlAgentRow" style="margin:10px 0 0">
-    <a class="ghost" id="dlAgent" href="./downloads/wa-agent-1.2.8.js" download="wa-agent-1.2.8.js">تحميل الإيجنت (محرك + موديل)</a>
+    <a class="ghost" id="dlAgent" href="./downloads/wa-agent-1.2.9.js" download="wa-agent-1.2.9.js">تحميل الإيجنت (محرك + موديل)</a>
     <span class="note" id="dlAgentInfo">بجهّز النسخة…</span>
     <a class="ghost" id="dlAgentReadme" href="./downloads/wa-agent-1.1.0-README-ar.md" download="wa-agent-1.1.0-README-ar.md">README</a>
     <a class="ghost" id="dlModel" href="./models/wa-model.js" download>تحميل الموديل</a>
@@ -206,12 +206,6 @@ a.ghost{background:var(--card2);color:var(--text);border:1px solid var(--line);p
         </div>
       </div>
       <div class="composer">
-        <div class="ex" id="chatEx">
-          <button type="button" data-ex="عامل ايه">عامل ايه</button>
-          <button type="button" data-ex="انت اخبارك ايه">انت اخبارك ايه</button>
-          <button type="button" data-ex="انا مضايق من كلامك">انا مضايق من كلامك</button>
-          <button type="button" data-ex="هتيجي بكرة الساعة كام">هتيجي بكرة الساعة كام</button>
-        </div>
         <div class="crow">
           <input type="text" id="chatIn" name="chat-message" placeholder="اكتب رسالتك…" autocomplete="off" autocorrect="off" autocapitalize="sentences" spellcheck="false" inputmode="text" enterkeyhint="send">
           <button class="go" id="chatSend">ابعت</button>
@@ -6779,8 +6773,6 @@ async function chatSay(raw) {
   const bot = chatBubble('bot', '');
   bot.classList.add('typing');
   bot.innerHTML = '<span class="typing-label">بيكتب…</span><span class="tdots"><i></i><i></i><i></i></span>';
-  const ex = $('chatEx');
-  if (ex) ex.style.display = 'none';
   const t0 = performance.now();
   let out = null, bad = null;
   try {
