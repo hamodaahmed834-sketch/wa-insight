@@ -1,7 +1,7 @@
 {
  "format": "wa-scen-index-1",
- "count": 243495,
- "lines": 12825430,
+ "count": 249302,
+ "lines": 13151401,
  "part_size": 300,
  "parts": [
   {
@@ -4061,8 +4061,108 @@
   },
   {
    "file": "data/scen/part-812.enc.json",
-   "count": 195,
-   "lines": 10920
+   "count": 300,
+   "lines": 16800
+  },
+  {
+   "file": "data/scen/part-813.enc.json",
+   "count": 300,
+   "lines": 16800
+  },
+  {
+   "file": "data/scen/part-814.enc.json",
+   "count": 300,
+   "lines": 16800
+  },
+  {
+   "file": "data/scen/part-815.enc.json",
+   "count": 300,
+   "lines": 16800
+  },
+  {
+   "file": "data/scen/part-816.enc.json",
+   "count": 300,
+   "lines": 16800
+  },
+  {
+   "file": "data/scen/part-817.enc.json",
+   "count": 300,
+   "lines": 16906
+  },
+  {
+   "file": "data/scen/part-818.enc.json",
+   "count": 300,
+   "lines": 16973
+  },
+  {
+   "file": "data/scen/part-819.enc.json",
+   "count": 300,
+   "lines": 16800
+  },
+  {
+   "file": "data/scen/part-820.enc.json",
+   "count": 300,
+   "lines": 16800
+  },
+  {
+   "file": "data/scen/part-821.enc.json",
+   "count": 300,
+   "lines": 16800
+  },
+  {
+   "file": "data/scen/part-822.enc.json",
+   "count": 300,
+   "lines": 16800
+  },
+  {
+   "file": "data/scen/part-823.enc.json",
+   "count": 300,
+   "lines": 16800
+  },
+  {
+   "file": "data/scen/part-824.enc.json",
+   "count": 300,
+   "lines": 16800
+  },
+  {
+   "file": "data/scen/part-825.enc.json",
+   "count": 300,
+   "lines": 16800
+  },
+  {
+   "file": "data/scen/part-826.enc.json",
+   "count": 300,
+   "lines": 16800
+  },
+  {
+   "file": "data/scen/part-827.enc.json",
+   "count": 300,
+   "lines": 16800
+  },
+  {
+   "file": "data/scen/part-828.enc.json",
+   "count": 300,
+   "lines": 16929
+  },
+  {
+   "file": "data/scen/part-829.enc.json",
+   "count": 300,
+   "lines": 17100
+  },
+  {
+   "file": "data/scen/part-830.enc.json",
+   "count": 300,
+   "lines": 16871
+  },
+  {
+   "file": "data/scen/part-831.enc.json",
+   "count": 300,
+   "lines": 16800
+  },
+  {
+   "file": "data/scen/part-832.enc.json",
+   "count": 2,
+   "lines": 112
   }
  ]
 }
