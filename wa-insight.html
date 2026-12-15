@@ -182,6 +182,7 @@ a.ghost{background:var(--card2);color:var(--text);border:1px solid var(--line);p
     <span class="note" id="dlModelInfo"></span>
   </div>
   <div class="verline" id="dlCombined"></div>
+  <div class="verline" id="dlWarn" style="display:none;color:#ff9d9d"></div>
   <div class="tabs">
     <button class="tab on" data-tab="chat">شات</button>
     <button class="tab" data-tab="scen">سيناريوهات</button>
@@ -6626,13 +6627,19 @@ if (location.hash === '#tester') document.querySelector('[data-tab="tester"]').c
     btn.title = info.textContent;
   };
   try {
-    const r = await fetch('./downloads/latest.json', { cache: 'no-store' });
+    const r = await fetch('./downloads/latest.json?t=' + Date.now(), { cache: 'no-store' });
     if (!r.ok) throw new Error('latest ' + r.status);
     const v = await r.json();
-    const head = await fetch('./downloads/' + v.file, { method: 'HEAD', cache: 'no-store' });
+    // نفس فكرة الموديل: لو الاسم اللي في latest.json مش موجود، الاسم الثابت بيفضل شغال
+    let file = v.file;
+    let head = await fetch('./downloads/' + file, { method: 'HEAD', cache: 'no-store' });
+    if (!head.ok) {
+      file = 'wa-agent.js';
+      head = await fetch('./downloads/' + file, { method: 'HEAD', cache: 'no-store' });
+    }
     if (!head.ok) throw new Error('file ' + head.status);
-    btn.href = './downloads/' + v.file;
-    btn.setAttribute('download', v.file);
+    btn.href = './downloads/' + file;
+    btn.setAttribute('download', file);
     show(v);
     window.__dlAgentVersion = v.version || '';
     if (typeof refreshDlLine === 'function') refreshDlLine();
@@ -6691,14 +6698,24 @@ window.addEventListener('orientationchange', measureHeader);
 
 // الملف اللي بيتحمّل بيتحدد من models/latest.json، فنسخة جديدة = ملف جديد + رقم نسخة،
 // من غير ما الصفحة تتعدّل
+// latest.json بيتقرا بكسر كاش (?t=) عشان الصفحة ما تشوفش نسخة قديمة من كاش الصفحات،
+// ولو الملف اللي فيه مش موجود (الكاش لسه بيشاور على نسخة اتشالت) بنجرّب الاسم الثابت.
+async function fileOk(url) {
+  try { const h = await fetch(url, { method: 'HEAD', cache: 'no-store' }); return h.ok; } catch (e) { return false; }
+}
 async function waModelFile() {
+  let v = null;
   try {
-    const r = await fetch('./models/latest.json', { cache: 'no-store' });
-    if (r.ok) {
-      const v = await r.json();
-      if (v && v.file) return { url: './models/' + v.file + (v.version ? '?v=' + encodeURIComponent(v.version) : ''), version: v.version || null };
-    }
+    const r = await fetch('./models/latest.json?t=' + Date.now(), { cache: 'no-store' });
+    if (r.ok) v = await r.json();
   } catch (e) {}
+  if (v && v.file) {
+    const url = './models/' + v.file + '?v=' + encodeURIComponent(v.version || '') + '&t=' + Date.now();
+    if (await fileOk(url)) return { url: url, version: v.version || null };
+  }
+  const alias = './models/wa-model.js?t=' + Date.now();
+  // الاسم الثابت مالهوش رقم نسخة: بنسيب رقم النسخة فاضي بدل ما نعرض رقم من كاش قديم
+  if (await fileOk(alias)) return { url: alias, version: null, fallback: true };
   return null;
 }
 
@@ -6718,7 +6735,11 @@ function waLoad() {
         resolve(WA);
       } catch (e) { reject(e); }
     };
-    s.onerror = () => reject(new Error('ملف الموديل مش موجود على الصفحة'));
+    let triedAlias = false;
+    s.onerror = () => {
+      if (!triedAlias) { triedAlias = true; s.src = './models/wa-model.js?t=' + Date.now(); document.head.appendChild(s); return; }
+      reject(new Error('ملف الموديل مش موجود على الصفحة'));
+    };
     document.head.appendChild(s);
   }));
   return WA_REQ;
@@ -6812,7 +6833,12 @@ function chatBoot() {
   chatBooted = true;
   $('chatState').textContent = 'بحمّل الموديل…';
   waLoad().then(() => { $('chatState').textContent = 'الموديل جاهز — بيشتغل على جهازك.'; })
-    .catch((e) => { $('chatState').textContent = 'الموديل مش راضي يحمّل: ' + (e && e.message ? e.message : e); });
+    .catch((e) => {
+      const msg = 'الموديل مش راضي يحمّل: ' + (e && e.message ? e.message : e);
+      $('chatState').textContent = msg;
+      const warn = $('dlWarn');
+      if (warn) { warn.textContent = 'الموديل مش متحمّل دلوقتي — اضغط ↻ للتحديث.'; warn.style.display = ''; }
+    });
   loadTrainStats();
 }
 
@@ -6942,7 +6968,7 @@ function refreshDlLine() {
   const btn = document.getElementById('dlEngine');
   if (!btn) return;
   try {
-    const r = await fetch('./downloads/engine-latest.json', { cache: 'no-store' });
+    const r = await fetch('./downloads/engine-latest.json?t=' + Date.now(), { cache: 'no-store' });
     if (!r.ok) throw new Error('engine latest ' + r.status);
     const v = await r.json();
     if (!v || !v.file) throw new Error('engine latest empty');
@@ -6960,16 +6986,20 @@ function refreshDlLine() {
   const btn = document.getElementById('dlModel'), info = document.getElementById('dlModelInfo');
   if (!btn || !info) return;
   try {
-    const r = await fetch('./models/latest.json', { cache: 'no-store' });
+    const r = await fetch('./models/latest.json?t=' + Date.now(), { cache: 'no-store' });
     if (!r.ok) throw new Error('latest ' + r.status);
     const v = await r.json();
-    btn.href = './models/' + v.file;
-    btn.setAttribute('download', v.file);
-    window.__dlModelVersion = v.version || '';
+    // نفس الفالباك: لو الاسم اللي في latest.json اتشال، الزر يشاور على الاسم الثابت
+    let file = v.file, version = v.version || '';
+    if (!(await fileOk('./models/' + file))) { file = 'wa-model.js'; version = ''; }
+    if (!(await fileOk('./models/' + file))) throw new Error('model file missing');
+    btn.href = './models/' + file;
+    btn.setAttribute('download', file);
+    window.__dlModelVersion = version;
     if (typeof refreshDlLine === 'function') refreshDlLine();
     const d = v.date ? new Date(v.date + 'T00:00:00').toLocaleDateString('ar-EG', { day: 'numeric', month: 'long', year: 'numeric' }) : '';
     const mb = v.bytes ? (v.bytes / 1048576).toFixed(1) + ' ميجا' : '';
-    info.textContent = [v.version ? 'نسخة ' + v.version : '', d, mb].filter(Boolean).join(' · ');
+    info.textContent = [version ? 'نسخة ' + version : '', d, mb].filter(Boolean).join(' · ');
     btn.title = info.textContent;
   } catch (e) {
     info.textContent = 'النسخة مش متاحة دلوقتي.';
