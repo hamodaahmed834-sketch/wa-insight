@@ -1686,7 +1686,14 @@ export class Engine {
           // carries the sentence («مش زعلان بس تعبان»).
           const CONTRAST_MOOD = /(?:بس|لكن)\s+(?:انا\s+|انتي\s+|انت\s+|أنا\s+)?(?:تعبان|تعبانه|تعبانة|زهقت|زهقانه|مخنوق|مخنوقه|مش\s+قادر|وجعان|وجعاني|حزين|حزينه|مضايق|متضايق)/;
           const _cm = _n.match(CONTRAST_MOOD);
-          if (_negUnease) { choice = "قلق"; _rule = "negated_unease"; toneGuarded = true; shapeTone = true; }
+          // A double negation is positive: «مفيش حاجه مش تمام» is everything is fine, and the lexicon
+          // reading «مش تمام» inside it as a complaint is exactly the reassurance sentence people write.
+          // Word boundaries keep «مشكلة» and «مشغول» from reading as a negator, the length limit keeps the
+          // rule out of a long sentence, and a contrast after it («بس انا زعلان») cancels the positivity.
+          const DOUBLE_NEG = /(?:مفيش|مافيش)\s+(?:حاجه|حاجة|اي\s+حاجه|أي\s+حاجه)\s+(?:مش(?![\u0621-\u064A])|وحش(?:ه|ة)?(?![\u0621-\u064A]))/;
+          const _dblToks = _n.split(/[\s،.:؛!؟\n]+/).filter(Boolean);
+          if (DOUBLE_NEG.test(_n) && _dblToks.length <= 4 && !/(?:بس|لكن)/.test(_n)) { choice = "محايد"; _rule = "double_negation"; toneGuarded = true; shapeTone = true; }
+          else if (_negUnease) { choice = "قلق"; _rule = "negated_unease"; toneGuarded = true; shapeTone = true; }
           else if (_negPos) { choice = "متضايق"; _rule = "negated_positive_feeling"; toneGuarded = true; shapeTone = true; }
           else if (_cm && _negFeel && _toks.length <= 8) {
             choice = /(?:تعبان|تعبانه|حزين|حزينه|مخنوق|وجعان|وجعاني)/.test(_cm[0]) ? "حزين" : "متضايق";
