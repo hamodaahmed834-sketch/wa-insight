@@ -85,6 +85,7 @@
   <h1>محرك تحليل العلاقات — واتساب</h1>
   <div class="sub" id="sub">١٢ محرك إحصائي على الرسايل · مفيش نموذج لغوي في المسار</div>
   <div class="tabs">
+    <button class="tab" data-tab="scen">سيناريوهات</button>
     <button class="tab on" data-tab="report">التقرير</button>
     <button class="tab" data-tab="tester">اختبر جملة</button>
     <button class="tab" data-tab="log">السجل</button>
@@ -107,6 +108,15 @@
     <p class="note" id="lockMsg"></p>
   </section>
 
+  <section id="tab-scen" class="hidden">
+    <div class="card">
+      <div class="row" style="gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px">
+        <button class="go" id="newScen">سيناريو جديد</button>
+        <span class="note" id="scenCount">بيحمّل…</span>
+      </div>
+      <div id="scenOut"></div>
+    </div>
+  </section>
   <section id="tab-report">
   <section id="queueCard" class="card">
     <div class="row" style="justify-content:space-between;align-items:baseline">
@@ -171,15 +181,7 @@
     <div id="ticker" class="note">بيحمّل السجل…</div>
   </section>
 
-  <section id="scenCard" class="card hidden">
-    <h2>سيناريوهات</h2>
-    <p class="note">السيناريوهات مشفّرة في ملف لوحده، وبتتقرا بكلمة السر. الدفعات الجديدة بتتضاف للملف من غير ما الصفحة تتبني تاني.</p>
-    <div class="row" style="gap:8px;flex-wrap:wrap;align-items:center">
-      <button class="go" id="newScen">سيناريو جديد</button>
-      <span class="note" id="scenCount"></span>
-    </div>
-    <div id="scenOut" style="margin-top:12px"></div>
-  </section>
+
   <section id="changeCard" class="card hidden">
     <h2>كلمة السر</h2>
     <p class="note">كلمة السر بتفتح الملف المشفّر اللي فيه الجمل. مفيش نص مقروء على السيرفر، فلو الكلمة اتنسيت الملف ملوش قيمة لحد.</p>
@@ -5013,6 +5015,13 @@ for (const tab of document.querySelectorAll('.tab')) {
     const modelTab = $('tab-model');
     if (modelTab) modelTab.classList.toggle('hidden', tab.dataset.tab !== 'model');
     $('tab-log').classList.toggle('hidden', tab.dataset.tab !== 'log');
+    const scenTab = $('tab-scen');
+    if (scenTab) {
+      const on = tab.dataset.tab === 'scen';
+      scenTab.classList.toggle('hidden', !on);
+      // opening the tab shows a scenario at once, in place: the page never jumps
+      if (on && !$('scenOut').innerHTML.trim()) showScenario();
+    }
   };
 }
 
@@ -5867,7 +5876,6 @@ async function loadScenarios(pass) {
     const sealed = await r.json();
     const data = await openSealed(sealed, pass);
     SCENARIOS = Array.isArray(data) ? data : (data.scenarios || []);
-    $('scenCard').classList.remove('hidden');
     $('scenCount').textContent = SCENARIOS.length ? `${ar(SCENARIOS.length)} سيناريو · ${ar(SCENARIOS.reduce((n, x) => n + ((x.lines || []).length || 1), 0))} سطر` : 'لسه مفيش سيناريوهات';
   } catch (e) { SCENARIOS = []; }
 }
