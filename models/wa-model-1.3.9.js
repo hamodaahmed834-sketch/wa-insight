@@ -585,7 +585,14 @@ globalThis.WA_INTENT = {"classes": ["اعتذار", "اقتراح ميعاد", "
     return best ? { reply: best.r, score: bestScore } : null;
   }
 
-  const INTENT_MIN = 0.45;
+  const INTENT_MIN = 0.65;
+  const UNSURE = "مش فاهم، قولها بطريقة تانية.";
+  const INTENT_MIN_FOR = { "تأكيد/رفض": 0.35, "شكوى احساس": 0.5, "وجع جسدي": 0.5,
+                           "تحية": 0.5, "شكر": 0.5, "عتاب": 0.45, "شكوى بسبب": 0.5 };
+  const FILLERS = ["بقلك", "بقولك", "بص", "اسمع", "شوف", "يعني", "طيب", "تمام",
+                   "ماشي", "خلاص", "اه", "ايه", "لا", "اوك", "اوكي", "أوك", "حاضر"];
+  const ASK_FILLERS = ["بقلك", "بقولك", "بص", "اسمع", "شوف", "يعني", "طيب"];
+  const ACTION = /هبعتلك|هبعت|هعمل|هحجز|هأكد|هاكد|هبلغ|هجيب|هكلم|هساعدك|هجهز|هحول/;
   const VALUE_INTENTS = ["سؤال وقت", "سؤال تاريخ", "سؤال تاريخ بكرة"];
 
   function valueAnswer(intent, now) {
@@ -604,13 +611,19 @@ globalThis.WA_INTENT = {"classes": ["اعتذار", "اقتراح ميعاد", "
 
   function direct(text, now) {
     now = now || new Date();
-    if (!tokenize(text).length) return null;
+    const rawTokens = tokenize(text);
+    if (!rawTokens.length) return null;
+    if (rawTokens.every((w) => FILLERS.indexOf(w) !== -1)) {
+      const asks = rawTokens.some((w) => ASK_FILLERS.indexOf(w) !== -1);
+      return { reply: asks ? "نعم؟" : "ماشي", kind: "filler", type: "عادي", tone: "محايد" };
+    }
     const dated = dateAnswer(text, now);
     if (dated) return { reply: dated.reply, kind: dated.kind, type: "سؤال", tone: "محايد",
                         intent: "سؤال تاريخ", confidence: 1 };
 
     const guess = intentPredict(text);
-    if (!guess || guess.confidence < INTENT_MIN) return null;
+    if (!guess) return null;
+    if (guess.confidence < (INTENT_MIN_FOR[guess.intent] || INTENT_MIN)) return null;
 
     // two questions in one line: answer every value the sentence asks for
     const parts = splitClauses(text);
@@ -647,6 +660,7 @@ globalThis.WA_INTENT = {"classes": ["اعتذار", "اقتراح ميعاد", "
 
     const picked = intentReply(text, guess);
     if (!picked) return null;
+    if (ACTION.test(picked.reply)) return null;
     const out = { reply: picked.reply, kind: "intent", intent: guess.intent,
                   confidence: guess.confidence, score: picked.score };
     if (guess.intent === "عتاب") { out.type = "عتاب"; out.tone = "متضايق"; }
@@ -703,10 +717,14 @@ globalThis.WA_INTENT = {"classes": ["اعتذار", "اقتراح ميعاد", "
                intent_confidence: Math.round((ruled.confidence || 0) * 1000) / 1000,
                score: Math.round((ruled.score || 0) * 1000) / 1000, type_by_rule: !!ruled.type };
     }
+    if (!info.confidence || info.confidence < 0.55) {
+      return { type: info.type, tone: info.tone, confidence: info.confidence,
+               reply: UNSURE, source: "unsure", score: 0 };
+    }
     const hit = this.retrieve(text);
     if (hit) {
       return { type: info.type, tone: info.tone, confidence: info.confidence,
-               reply: scrubNames(hit.reply, text), source: "retrieval", score: Math.round(hit.score * 1000) / 1000 };
+               reply: ACTION.test(hit.reply) ? UNSURE : scrubNames(hit.reply, text), source: "retrieval", score: Math.round(hit.score * 1000) / 1000 };
     }
     const generated = this.generate(info.type, seed, 0.9, null);
     return { type: info.type, tone: info.tone, confidence: info.confidence,
