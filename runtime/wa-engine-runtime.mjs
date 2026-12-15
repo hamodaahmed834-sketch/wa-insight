@@ -1121,8 +1121,9 @@ export class Engine {
         }
         if (/(مش\s*ممكن|مش\s*هقدر|مستحيل|مش\s*اقدر)\s+(اقول|أقول)/.test(text || "")
             && /(مش\s*بحبك|مش\s*بحبك)/.test(text || "")) { choice = "دافي"; _rule = "love_affirm_negation"; toneGuarded = true; }
-        // A reproach after the reassurance keeps the reproach: «انا معاك ومش هسيبك … بس ساعات بحس انك
-        // بعيد وده اللي مضايقني». The act wins and the turn must not disappear with it.
+        // A reproach after the reassurance keeps the reproach: the first half soothes, then a «بس» turns
+        // the line into a complaint, and the complaint is what the card must read. The act wins and the
+        // turn must not disappear with it.
         if (decisive === "reassurance" && /(^|\s)بس(\s|$)/.test(text || "")
             && /(مضايقني|بتضايقني|زعلان|زعلانة|وجعني|مش بتلاقيني|مش بترد)/.test(text || "")) {
           choice = "متضايق"; _rule = "hurt_person"; toneGuarded = true;
@@ -1689,7 +1690,7 @@ export class Engine {
             if (UNEASE_FEEL.has(_toks[i + 1])) { _negUnease = true; break; }
           }
           const HURT_AFTER = /(وجعتني|وجعتنى|وجعني|زعلتني|جرحتني|كسرتني|ضايقني|تعبتني|هتعبني|كسرت\s+قلبي)/;
-          // A negated feeling aimed at the listener is reassurance, not neutrality: «مش متضايق منك» tells
+          // A negated feeling aimed at the listener is reassurance, not neutrality: «مش متضايق خالص» tells
           // him he is not the reason, and that is warmth. A negation that points at nobody («مش زعلان خالص»)
           // stays محايد.
           const REASSURE = /(?:مش|ما|مب|مبت)\s+(?:زعلان|زعلانه|زعلانة|متضايق|متضايقه|متضايقة|مضايق|مضايقه|مضايقة|مخنوق|مخنوقه|مخنوقة|زهقان|زهقانه|زهقانة)\s+(?:منك|منكم|منكو|منكوا)(?![\u0621-\u064A])/;
@@ -1704,7 +1705,7 @@ export class Engine {
           // A double negation is positive: «مفيش حاجه مش تمام» is everything is fine, and the lexicon
           // reading «مش تمام» inside it as a complaint is exactly the reassurance sentence people write.
           // Word boundaries keep «مشكلة» and «مشغول» from reading as a negator, the length limit keeps the
-          // rule out of a long sentence, and a contrast after it («بس انا متضايق») cancels the positivity.
+          // rule out of a long sentence, and a contrast after it («بس انا مش مرتاح») cancels the positivity.
           const DOUBLE_NEG = /(?:مفيش|مافيش)\s+(?:حاجه|حاجة|اي\s+حاجه|أي\s+حاجه)\s+(?:مش(?![\u0621-\u064A])|وحش(?:ه|ة)?(?![\u0621-\u064A]))/;
           const _dblToks = _n.split(/[\s،.:؛!؟\n]+/).filter(Boolean);
           if (DOUBLE_NEG.test(_n) && _dblToks.length <= 6 && !/(?:بس|لكن)/.test(_n)) { choice = "محايد"; _rule = "double_negation"; toneGuarded = true; shapeTone = true; }
@@ -1915,7 +1916,7 @@ export class Engine {
           const HEART_HARM = /(?:^|[\s،.:؛!؟\n])(?:قلبي|قلبى|قلبها|قلبه|قلبك)\s+(?:وجعني|وجعنى|بيوجعني|توجعني|تعبني|كسرني|مكسور|ضايقني|حزين|اتكسر|انكسر|موجوع|بيوجع|تعبان)(?![\u0621-\u064A])|(?:كسرت|وجعت|جرحت|ضايقت|كسر|وجع|جرح|ضايق)\s+(?:قلبي|قلبى)(?![\u0621-\u064A])/;
           // A negated heart is not a broken one: «مش قلبي مكسور» / «قلبي مش مكسور».
           const HEART_NEG = /(?:مش|ما|لا|مب|مبت)\s+(?:قلبي|قلبى|قلبك|قلبها|قلبه)|(?:قلبي|قلبى|قلبك|قلبها|قلبه)\s+(?:مش|ما|مب|مبت)/;
-          // A joy cause wins: «قلبي وجعني من الضحك»، «قلبي مكسور من كتر الضحك»، «من كتر ما بحبك». The heart
+          // A joy cause wins: «قلبي وجعني من الضحك»، «قلبي مكسور من كتر الضحك»، «من كتر ما بحب القعده». The heart
           // is the cause of the joy, not its object, so the sad shape does not apply and the sentence keeps
           // the reading it had.
           // A joy cause wins — laughter, a happy occasion — but a love cause is not a joy cause: «قلبي
@@ -1951,7 +1952,7 @@ export class Engine {
           const _tc = String(text || "");
           const PUTDOWN_CMP = /(?:أحلى|احلى|أحلي|احلي|أحلا|احلا|أجمل|اجمل|أجمل|أذكى|اذكى|أذكي|اذكي|أذكا|اذكا|أشطر|اشطر|أحسن|احسن|أفضل|افضل|أشيك|اشيك|أرقى|ارقى|أرقي|ارقي|ألطف|الطف|أظرف|اظرف|أجمد|اجمد|أكبر|اكبر|أطول|اطول|أغنى|اغنى|أقوى|اقوى)\s+من(?:ك|كم|كو|كوا)(?![\u0621-\u064A])/;
           const HUMOUR_CUE = /(😂|🤣|😅|😆|ههه|بهزر|بهرز|هزار|اوي|خالص|بجد|يا\s*عم)/;
-          // «مفيش أجمل منك» is the opposite of a jab: the comparison is denied, so the listener is on top.
+          // «مفيش أحسن من كده» is the opposite of a jab: the comparison is denied, so the listener is on top.
           const NEG_PRAISE = /(مفيش|مافيش|مش\s+فيه)/;
           // «عشان أبقى أسرع منك» is a boast about a future, and it reads as banter, not a put-down.
           const BANTER = /(ابقى|ابقا|هبقى|هبقا|عشان|علشان|هكون|هطلع)/;
@@ -2177,7 +2178,7 @@ export class Engine {
           const NEG_LOVE = /(?:^|[\s،.:؛!؟\n])(?:و|ف)?(?:مش|ما|مب|مبت|لا)\s+(?:بحبك|بحبكش|بعشقك|بحبكم)(?![\u0621-\u064A])/;
           // A nested negation affirms the love: «مش ممكن أقول إني مش بحبك» means «I do love you».
           const META_NEG = /(مش\s+ممكن|مستحيل|مينفعش|مقدرش|ماقدرش|عمرك\s+تقول|مش\s+هقدر\s+اقول)/;
-          // «كتر ما» و«قد ما» are relative particles, not negation: «من كتر ما بحبك» is a love sentence.
+          // «كتر ما» و«قد ما» are relative particles, not negation: «من كتر ما بحب القعده» is a love sentence.
           const REL_MA = /(?:كتر|كل|بعد|قبل|لحد|وقت)\s+ما/;
           if (NEG_LOVE.test(_nl) && !META_NEG.test(_nl) && !REL_MA.test(_nl)) {
             const BLAME = /(تبقى|تبقي|عشان|علشان|زعلان|زعلانه|انت\s+اللي|انتي\s+اللي|عليك|بس)/;
@@ -2213,7 +2214,7 @@ export class Engine {
           }
         }
         // ---- a negative emoji vetoes warmth -------------------------------------------------------------
-        // 180 errors on the trainer's run, the largest group by count: «بجد يا احمد 🙄» and «قلبك اسود😒» read
+        // 180 errors on the trainer's run, the largest group by count: «بجد يا فلان 🙄» and «قلبك اسود😒» read
         // دافي. The emoji map only spoke when the emoji was the whole message; in a short message the words
         // won. A negative emoji does not share the tone — it blocks دافي and مرح and names its own family.
         {
@@ -2335,7 +2336,7 @@ export class Engine {
             choice = "قلق"; _rule = "insist_contact"; toneGuarded = true; shapeTone = true;
           }
         }
-        // ---- «معلش نسيت اني …» is a reproach, not an apology ------------------------------------------
+        // ---- «معلش» + «نسيت» + a clause about the self is a reproach, not an apology --------------------
         // The shape is «معلش» + «نسيت» + a clause about the self («ماشي معلش نسيت اني اتأخرت»), said in a
         // fight. The sincere apology next to it is «اه معلش نسيت ارد»: no «اني/انك» after it.
         // So the clause that judges the self is the marker, not «معلش» and not «نسيت» alone. No row in the

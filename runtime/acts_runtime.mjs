@@ -316,7 +316,7 @@ function futureForm(tok) {
 // «انا هقتلك من الضحك يا وله 😂» is not a threat. A laughing marker in the words or an emoji in the
 // message suppresses the threat and betrayal acts outright — the cheapest correct rule in the system.
 // Present-tense accusation: a betrayal said to someone's face has no future verb and no rival noun.
-// «بتخوني»، «بتكلمي حد تاني»، «بتكدبي عليا»، «انت مع مين»، «شفتك مع حد». The labeller's 120 rows are
+// «بتخوني»، «بتكلمي حد تاني»، «بتكدبي في الكلام»، «انت مع مين»، «شفتك مع حد». The labeller's 120 rows are
 // full of these and most are present tense, so the future-only detector missed the commonest form.
 const ACCUSE_RE = /(بتخون|بتكذب|بتكدب|بتكلمي?\s+(?:حد|واحد|بنت)|بتكلم\s+حد|مع\s+مين|شفتك\s+مع|بتضحكي?\s+عليا|خنتيني)/;
 // إهمال: neglect, the quiet grievance. Measured on the labeller's 120 accusation rows — 23 of 28 caught
