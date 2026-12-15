@@ -5890,7 +5890,7 @@ function showScenario() {
   // the lines are one continuous scene: the order is the meaning, so it is never shuffled
   const lines = Array.isArray(pick.lines) && pick.lines.length ? pick.lines : (pick.text ? [pick.text] : []);
   const tags = (pick.tags || []).map((t) => `<span class="tag" style="font-size:13px">${esc(t)}</span>`).join(' ');
-  const head = [pick.place, pick.position, pick.intensity ? `شدّة ${pick.intensity}` : ''].filter(Boolean).join(' · ');
+  const head = [pick.place, pick.position, pick.level ? pick.level : '', pick.intensity ? `شدّة ${pick.intensity}` : ''].filter(Boolean).join(' · ');
   $('scenOut').innerHTML = `<div class="card" style="background:var(--card2);border:1px solid var(--line)">
     ${head ? `<div class="note" style="margin-bottom:10px">${esc(head)}</div>` : ''}
     ${lines.map((l, i) => `<p style="margin:0 0 ${i === lines.length - 1 ? '12px' : (lines.length > 10 ? '12px' : '7px')};font-size:16px;line-height:1.9;max-height:none;overflow:visible">${esc(l)}</p>`).join('')}
