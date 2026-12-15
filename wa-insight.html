@@ -268,6 +268,9 @@
         <input type="text" id="probe" placeholder="مثال: مش زعلان بس كلامك وجعني" style="flex:1;min-width:220px">
         <button class="go" id="probeGo">اقرأ الجملة</button>
       </div>
+      <div class="row" style="margin:0 0 10px">
+        <input type="text" id="probePrev" placeholder="الرسالة اللي قبلها (اختياري) — بتفرق في المدح بعد جرح" style="flex:1;min-width:220px">
+      </div>
       <div id="probeOut"></div>
     </div>
   </section>
@@ -5914,14 +5917,29 @@ async function downloadAllScenarios() {
     let done = 0;
     if (SCEN_PARTS.length) {
       const total = SCEN_PARTS.length;
+      const want = SCEN_PARTS.reduce((n, p) => n + p.count, 0);
       for (let i = 0; i < total; i++) {
         say(`جاري تجميع ${ar(total)} جزء… ${ar(i + 1)}/${ar(total)}`);
-        const data = await loadScenPart(i);
-        if (Array.isArray(data) && data.length) {
-          chunks.push(new Blob([data.map(scenAsText).join('\n\n') + '\n\n'], { type: 'text/plain;charset=utf-8' }));
-          done += data.length;
+        let data = await loadScenPart(i);
+        // one retry before giving up: a single dropped part used to make a short file with no warning
+        if (!Array.isArray(data) || data.length !== SCEN_PARTS[i].count) {
+          SCEN_PARTS[i].data = null;
+          data = await loadScenPart(i);
         }
+        if (!Array.isArray(data) || data.length !== SCEN_PARTS[i].count) {
+          const got = Array.isArray(data) ? data.length : 0;
+          say(`وقف التحميل: الجزء ${ar(i + 1)} من ${ar(total)} ناقص — وصل ${ar(got)} من ${ar(SCEN_PARTS[i].count)} سيناريو. جرّب تاني.`);
+          return;
+        }
+        chunks.push(new Blob([data.map(scenAsText).join('\n\n') + '\n\n'], { type: 'text/plain;charset=utf-8' }));
+        done += data.length;
+        // let the decoded part go: keeping every part in memory crashed the tab at eighty thousand
+        SCEN_PARTS[i].data = null;
         await new Promise((r) => setTimeout(r, 0));
+      }
+      if (done !== want) {
+        say(`وقف التحميل: الملف طلع ${ar(done)} سيناريو بدل ${ar(want)}. جرّب تاني.`);
+        return;
       }
     } else {
       say('جاري تجميع السيناريوهات…');
@@ -6203,9 +6221,9 @@ function readMessage(text, previousText) {
   }
 }
 
-function verdictBlock(text) {
+function verdictBlock(text, previousText) {
   if (!ENGINE) return `<div class="card" style="background:var(--card2)"><h2 style="font-size:15px">قراءة المحرك</h2><p class="note">المحرك لسه بيحمّل…</p></div>`;
-  const r = readMessage(text);
+  const r = readMessage(text, previousText);
   if (!r) return `<div class="card" style="background:var(--card2);border:1px solid var(--line)">
     <h2 style="font-size:15px;margin-bottom:8px">قراءة المحرك</h2>
     <p class="note" style="margin:0">القراءة مش راضية تطلع على الجملة دي. جرّب صيغة تانية.</p>
@@ -6389,6 +6407,8 @@ function semanticBlock(text) {
 function probe() {
   const text = $('probe').value.trim();
   if (!text) return;
+  // the line before it, when the reader pastes one: it decides praise from sarcasm
+  const prevLine = ($('probePrev') && $('probePrev').value ? $('probePrev').value : '').trim();
   const cls = classifyMessage(text);
   const f = featuresOf(text);
   const tokens = tokenize(text);
@@ -6406,7 +6426,7 @@ function probe() {
 
   const safe = (fn, fallback) => { try { return fn(); } catch (e) { return fallback; } };
   $('probeOut').innerHTML = `
-    ${safe(() => verdictBlock(text), '<div class="card" style="background:var(--card2)"><p class="note" style="margin:0">القراءة مش راضية تطلع على الجملة دي. جرّب صيغة تانية.</p></div>')}
+    ${safe(() => verdictBlock(text, prevLine), '<div class="card" style="background:var(--card2)"><p class="note" style="margin:0">القراءة مش راضية تطلع على الجملة دي. جرّب صيغة تانية.</p></div>')}
     <details><summary class="note" style="cursor:pointer;padding:8px 4px">تفاصيل تقنية: القواعد، الكلمات المطبَّعة، الطبقات، التفصيص</summary>
     <div class="card" style="background:var(--card2)">
       <h2 style="font-size:15px">قراءة القواعد (ثانوية)</h2>

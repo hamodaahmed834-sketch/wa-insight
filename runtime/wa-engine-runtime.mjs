@@ -2399,6 +2399,24 @@ export class Engine {
       if (/^خلاص$/.test(_ack)) { toneReported = "بارد"; toneGuarded = true; }
       else if (ACK_SET.has(_ack) && toneReported && toneReported !== "محايد") { toneReported = "محايد"; toneGuarded = true; }
     }
+    // ---- praise that follows a hurt is sarcasm, not warmth -------------------------------------------
+    // The words of a compliment are the same either way; what separates them is the line before it. When
+    // the other side just apologised for the same fault, refused to make time, took a decision over him,
+    // or said something meant to sting, the praise reads cold — that is the sarcasm the hard suite pins.
+    // It only fires when a previous line is actually passed in, so a single sentence on its own is never
+    // touched, and a heart in the line keeps it warm.
+    if (prev) {
+      const _pt = String(text || "");
+      const _pp = String(prev || "");
+      const PRAISE_LINE = /(شكرا|عظيم|الله ينور|برافو|محترم|بجد|تسلم|حضرتك|جميل اوي)/;
+      const HURT_BEFORE = /(مش فاضي|اسف|آسف|غلطت|الغلط|عايز ايه|مش راجع|قرار بدالك|وانت اسمع|تزعل منها|مش رديت|قلتلك قبل كده|مش هرجع|مش هتكلم)/;
+      if (PRAISE_LINE.test(_pt) && HURT_BEFORE.test(_pp) && !/(❤️|🥰|😍|🫂|💗)/.test(_pt) && toneReported !== "غاضب") {
+        toneReported = "بارد";
+        _rule = "sarcasm_after_hurt";
+        trace.unshift({ word: null, function: null, is_act: false, polarity: -1, gloss: "",
+          effect: "مدح بعد جرح: الكلام الحلو بعد اللي حصل بيتقرا برود مش دفء" });
+      }
+    }
     return { label, acts, trace, move, move_act: moveAct, move_syntactic: moveSyntactic, tone_reported: toneReported, banter: classifyBanter(text),
       phrase: pm ? pm.phrase : null, phrase_guarded: phraseGuarded,
       humour_refused: humourRefused, humour_forced: humourForced, boundary_guarded: boundaryGuarded,
