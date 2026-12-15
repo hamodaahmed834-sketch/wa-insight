@@ -2021,20 +2021,80 @@ export class Engine {
             choice = "متضايق"; _rule = "aimed_insult"; toneGuarded = true; shapeTone = true;
           }
         }
+        // ---- a hard verb of harm aimed at the listener is a threat --------------------------------------
+        // «هغرس صباعي في عينك» and «هعضك» read مرح and محايد; aimed at a person they are threats. The target
+        // is what makes it one: «هكسر البيضه» and «هضرب مثال بسيط» break a thing, and «هكسر البيضه من الضحك»
+        // is a joke, so none of them may fire. A body part named out loud keeps the angrier reading
+        // («هكسر عضمك» stays غاضب); a bare «هكسرك» is the milder متضايق, which is how he reads it.
+        {
+          const _th = String(text || "");
+          const SEX_ANY = /(?:^|[\s،.:؛!؟\n])(?:كس|كسك|طيز|طيزك|خرم|خرمك|زب|زبري|زبك|بزاز|بزازك|بزك|شفايف|كلوت|نيك|لحس|مص)(?![\u0621-\u064A])/;
+          const HUMOUR_CUE = /(?:من\s+الضحك|هزار|بهزر|بهرز|بمزح|بمزاح|😂|🤣|😹|😆)/;
+          const HARM_VERB = /(?:^|[\s،.:؛!؟\n])(?:و|ف)?(?:هغرس|اغرس|أغرس|هعض|هعضك|اعض|أعض|هكسر|هكسرك|اكسر|أكسر|هقطع|هقطعك|اقطع|أقطع|هزق|هزقك|اهزق|أهزق|هضرب|هضربك|اضرب|أضرب|هموت|هموتك|هقتل|هقتلك|هذبح|هذبحك)(?![\u0621-\u064A])/;
+          const BODY_TARGET = /(?:^|[\s،.:؛!؟\n])(?:عينك|عيونك|راسك|عضمك|عضمي|وشك|وشّك|رقبتك|سنك|سنّك|ضلعك|ضلوعك|ايدك|إيدك|رجلك|جسمك|كرشك|بطنك)(?![\u0621-\u064A])/;
+          const KILL_VERB = /(?:هموت|هقتل|هذبح)/;
+          const m = _th.match(HARM_VERB);
+          if (m && !SEX_ANY.test(_th) && !HUMOUR_CUE.test(_th)) {
+            const tok = m[0].trim();
+            const aimedAtYou = /ك$|كي$/.test(tok);
+            const bodyNamed = BODY_TARGET.test(_th);
+            if (aimedAtYou || bodyNamed) {
+              if (!acts.includes("threat")) acts = acts.concat(["threat"]);
+              moveAct = "threat"; move = ACT_AR["threat"] || "تهديد";
+              const grave = bodyNamed || KILL_VERB.test(tok);
+              if (["محايد", "دافي", "مرح", "بارد"].includes(choice)) { choice = "متضايق"; _rule = "harm_verb_threat"; toneGuarded = true; shapeTone = true; }
+              else if (choice === "غاضب" && !grave) { choice = "متضايق"; _rule = "harm_verb_threat"; toneGuarded = true; shapeTone = true; }
+              else if (choice === "غاضب" && grave) { _rule = "harm_verb_threat"; toneGuarded = true; shapeTone = true; }
+            }
+          }
+        }
         // ---- explicit sexual talk with an affection mark is teasing, not a threat ----------------------
         // «همسك طيزك وألحس خرمك لحد ما يومر من اللحس 🍆» read تهديد · متضايق because «همسك» tripped the
         // threat shape, while the same register with a heart reads مرح. The mark is what separates them, and
         // a hard verb of harm with no mark stays where it is.
         {
           const _sx = String(text || "");
-          const SEX_W = /(?:^|[\s،.:؛!؟\n])(?:كس|كسك|كسها|طيز|طيزك|خرم|خرمك|كلوت|كلوتك|زب|زبك|زبري|لحس|الحس|نيك|بزاز|بزازك|ورك|شفرات|فتحة|هيجان|ملبن|مبلول|غرقان)(?![\u0621-\u064A])/;
-          const AFF_MARK = /(?:😍|😘|❤️|♥️|🥰|💋|😂|🤣|🍆|💦|ههه)/;
+          // The explicit words carry the frame on their own; «بوس» and «حضن» are affection and only count next
+          // to an explicit word, so «واديكي بوسه واخد في حضني» stays warmth and never becomes مداعبة.
+          const SEX_W = /(?:^|[\s،.:؛!؟\n])(?:و|ف)?(?:كس|كسك|كسها|طيز|طيزك|خرم|خرمك|كلوت|كلوتك|زب|زبك|زبري|لحس|الحس|نيك|بزاز|بزازك|بزك|حلمة|حلمات|شفايف|شفايفك|شفتك|شفتيك|ورك|فلقتين|فلقة|مص|مصها|امص|أمص|هرضع|رضع|رضاع|هيجان|ملبن|مبلول|غرقان|شفرات|فتحة|فاشخ|فاشخه|فاشخة|اهات|أهات|اهاتك|أهاتك|مزه|مزة|فجرك|فشخ)(?![\u0621-\u064A])/;
+          const AFF_MARK = /(?:😍|😘|❤️|♥️|🥰|💋|😂|🤣|🍆|💦|🫦|🥺|🥵|🤤|🔥|ههه)/;
+          // The word after the verb is what separates «همسك تليفونك» from «همسك طيزك»: a future action on the
+          // listener's own body is teasing even without an emoji («بعدها هرفع تيشيرتك… على بزازك»).
+          const BODY_OF_ADDRESSEE = /(?:كسك|طيزك|خرمك|بزازك|بزك|شفايفك|شفتك|رقبتك|كلوتك|ورك|فلقتين)/;
+          const FUTURE_SELF = /(?:^|[\s،.:؛!؟\n])(?:ه|هـ|ح)[\u0621-\u064A]{2,}/;
           const HARD_HARM = /(?:هقطعك|هزقك|هكسرك|هموتك|هقتلك|هضربك|هفشخك)/;
-          if (SEX_W.test(_sx) && AFF_MARK.test(_sx) && !HARD_HARM.test(_sx)) {
+          const INSULT_IN = /(?:^|[\s،.:؛!؟\n])(?:كسمك|كسمكم|كس\s+امك|متناك|شرموط|شرموطة|عرص|قحبة|لبوة|معرص)(?![\u0621-\u064A])/;
+          const BODY_AS_INSULT = /(?:^|[\s،.:؛!؟\n])(?:يا|انت|انتي|أنت|أنتي)\s+(?:زب|كس|طيز|فاشخ|فاشخه|فاشخة)(?![\u0621-\u064A])/;
+          if (BODY_AS_INSULT.test(_sx)) {
+            if (!acts.includes("disrespect")) acts = acts.concat(["disrespect"]);
+            moveAct = "disrespect"; move = ACT_AR["disrespect"] || "عدم احترام";
+            if (["محايد", "دافي", "مرح", "بارد"].includes(choice)) { choice = "متضايق"; _rule = "body_as_insult"; toneGuarded = true; shapeTone = true; }
+          }
+          const BODY_ONLY = /(?:^|[\s،.:؛!؟\n])(?:رقبتك|شفايفك|شفتك|شفتيك|بزازك|بزك|حلماتك|حلمتك|طيزك|كسك|خرمك|وركك|فلقتين)(?![\u0621-\u064A])/;
+          if ((SEX_W.test(_sx) || (BODY_ONLY.test(_sx) && AFF_MARK.test(_sx))) && !HARD_HARM.test(_sx) && !INSULT_IN.test(_sx) && !BODY_AS_INSULT.test(_sx)
+              && (AFF_MARK.test(_sx) || (BODY_OF_ADDRESSEE.test(_sx) && FUTURE_SELF.test(_sx)))) {
             acts = acts.filter((a) => a !== "threat" && a !== "warning" && a !== "provocation" && a !== "disrespect");
             moveAct = "flirt"; move = ACT_AR["flirt"] || "مداعبة";
+            // The card prints the trace under the act, and «همسك» kept its threat label after the act was
+            // cleared: «همسك طيزك وألحس خرمك 🍆» read «مداعبة · مرح» with ««همسك» تهديد» written under it.
+            {
+              const _hvM = String(text || "").match(/(?:^|[\s،.:؛!؟\n])(?:ه|هـ|ح)?(?:همسك|هغرس|هعضك|هكسرك|هقطعك|هزقك|هضربك)(?![\u0621-\u064A])/);
+              const _hv = _hvM ? _hvM[0].trim() : "";
+              trace = (trace || []).filter((e) => !(e && (e.function === "تهديد" || e.function === "threat")));
+              trace.unshift({ word: _hv || null, function: null, is_act: true,
+                effect: _hv ? "«" + _hv + "» لوحدها تهديد، ومع كلام جنسي بتبقى مداعبة" : "الفعل ده مع كلام جنسي بيبقى مداعبة مش تهديد",
+                gloss: "", polarity: 1 });
+            }
             if (["متضايق", "غاضب", "بارد", "حزين", "قلق"].includes(choice)) {
-              choice = "مرح"; _rule = "flirt_teasing"; toneGuarded = true; shapeTone = true;
+              // A line already reading hostile only turns teasing with a mark on it: «بس وانتي بتدخلي
+              // البتنجانه في خرمك…» has none, and its owner reads it warm.
+              if (AFF_MARK.test(_sx)) { choice = "مرح"; _rule = "flirt_teasing"; toneGuarded = true; shapeTone = true; }
+            } else if (choice === "محايد") {
+              // A teasing line with no feeling word reads warm, or banter when it describes an act:
+              // «هاخدك في حضني… أعض على شفتك 🫦» is warm, «أول ما صباعي بيلمس خرم طيزك…» is banter.
+              const ACT_VERB = /(?:بيلمس|يلمس|لمس|بيدخل|يدخل|ادخل|أدخل|بيمص|يمص|امص|أمص|بيحك|يحك|بفرك|يفرك|افرك|أفرك|بيغرس|يغرس|اغرس|أغرس|بلحس|يلحس|الحس|ألحس)/;
+              choice = ACT_VERB.test(_sx) ? "مرح" : "دافي";
+              _rule = "flirt_warm"; toneGuarded = true; shapeTone = true;
             }
           }
         }
