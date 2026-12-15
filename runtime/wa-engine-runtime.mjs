@@ -576,16 +576,25 @@ function messageType(text, acts, moveAct, banterLabel) {
   if (/(نتقابل|نلتقي|تعالى|تعال|اقابلك|أقابلك|ميعاد|ميعادنا|نروح\s*سوا|الساعه\s*كام)/.test(t)) return "ترتيب موعد";
   // المدح قبل المداعبة: «انت عسل وقمور» مدح، و«بهزر معاكي كوتي» مداعبة.
   if (/(شكرا|شكراً|تسلم|تسلمي|برافو|عاش|ما\s*شاء\s*الله|الله\s*ينور|ميرسي|شطور|نضج|توحفه|تحفه|عسل|قمور|تستحق|جامد|مبدع|بطل|محترم|جميل|احسن\s*حد|افضل\s*حد)/.test(t)) return "مدح";
+  // Praise aimed at the listener: a second-person pronoun plus a positive adjective is a compliment even when
+  // none of the praise words above appear.
+  if (/(^|\s)(انت|انتي|أنت|أنتي|حضرتك)\s+\S*\s*(احسن|أحسن|اطيب|أطيب|اجمل|أجمل|احلى|أحلى|اشطر|أشطر|شطور|جامد|تحفه|تحفة|عسل|قمور|ذكي|ذكى|عبقري|محترم|جميل|حلو)/.test(t)) return "مدح";
   if (banterLabel === "إهانة") return "شتيمة";
-  const FLIRT = /(كوتي|حبيبي|حبيبتي|يا\s*قلبي|حضن|بوس|اخطب|دلع|قمر|بموت\s*فيك|بحبك|ميحرمنيش|يحرمنيش|❤️|♥️|🥰|😍|💋|🥺|كس|طيز|نيك|لحس|مص|شفايف|جسمك|ملمس|هيجان|اتفرج\s*عليها)/;
+  const FLIRT = /(كوتي|حبيبي|حبيبتي|يا\s*قلبي|حضن|بوس|اخطب|دلع|قمر|بموت\s*فيك|بحبك|ميحرمنيش|يحرمنيش|❤️|♥️|🥰|😍|💋|🥺|كس|طيز|نيك|لحس|مص|شفايف|جسمك|ملمس|هيجان|اتفرج\s*عليها|بزاز|زب|خرم|رعشه|منتعش|شهوه|الرعشه)/;
   // A line is teasing when the affection is in the words, or when the banter filter says دلع on a short line.
   if (FLIRT.test(t) && !/(^|\s)(مش|ما)\s*بحبك/.test(t)) return "مداعبة";
-  if ((banterLabel === "دلع" || banterLabel === "مداعبة") && n <= 8) return "مداعبة";
+  // A warm banter label plus a person-addressed affection marker is teasing at any length; without the marker
+  // it needs a short line, or a long sentence that merely mentions a warm word reads as flirt.
+  if ((banterLabel === "دلع" || banterLabel === "مداعبة")
+      && (n <= 8 || /(حبيبي|حبيبتي|يا\s*حياتي|يا\s*روحي|بحبك|بموت\s*فيك|كوكي|كوتي|حبي|❤️|♥️|🥰|😍|🫂)/.test(t))) return "مداعبة";
   // ---- الاتفاق والطلب والسؤال -----------------------------------------------------------------
   // Agreement is the whole line, not a line that opens with it.
   if (n <= 3 && /^(تمام|ماشي|حاضر|اوك|أوك|اوكي|موافق|اتفقنا|خلاص|اكيد|أكيد|مظبوط|ايوا|ايوه|اه|اممم|طيب)(\s|$)/.test(t)) return "اتفاق";
   if (n <= 8 && /^(و\s*)?(ما|مت|متح|متب)\s*\S*ش(\s|$)/.test(t)) return "طلب";
   if (/^(و\s*)?(ابعت|ابعتلي|قول|قولي|قوللي|صور|نزل|خد|سيب|اعمل|اعملي|روح|تعالى|تعال|كلم|كلمني|شوف|بص|استنى|احجز|اشغل|ركز|خلي|خلى|اقعد|واعد)(\s|$)/.test(t)) return "طلب";
+  // A request can be phrased as a question: «ينفع تسمعني دقيقه» and «ممكن تجيبلي» are asks, not questions.
+  // Only an ask that names an action: «ممكن تجيبلي» yes, «ممكن علشان الشخص متعود» is not a request.
+  if (n <= 8 && /(^|\s)(ينفع|ممكن|تقدر|تقدري)\s+(تجيب|تقول|تبعت|تيجي|تعمل|تساعد|تسمع|تستنى|ترد|تشوف|تاخد|تجيبلي|توصلي)/.test(t)) return "طلب";
   if (moveAct === "request" || has("request")) return n <= 10 ? "طلب" : "كلام عادي";
   if (moveAct === "question" || has("question") || /[؟?]/.test(t)) return "سؤال";
   // A question word anywhere in a short line makes it a question: «بتروحي فين بقى» and «عندك كام سنة» carry

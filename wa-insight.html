@@ -139,8 +139,9 @@ a.ghost{background:var(--card2);color:var(--text);border:1px solid var(--line);p
   <h1>محرك تحليل العلاقات — واتساب</h1>
   <div class="sub" id="sub">محرك إحصائي + موديل مدرَّب عندنا — مفيش نموذج جاهز في المسار</div>
   <div class="row" id="dlAgentRow" style="margin:10px 0 0">
-    <a class="ghost" id="dlAgent" href="./downloads/wa-engine-v13-2026-12-15.mjs" download="wa-engine-v13-2026-12-15.mjs">تحميل الإيجنت</a>
+    <a class="ghost" id="dlAgent" href="./downloads/wa-agent-1.1.0.js" download="wa-agent-1.1.0.js">تحميل الإيجنت (محرك + موديل)</a>
     <span class="note" id="dlAgentInfo">بجهّز النسخة…</span>
+    <a class="ghost" id="dlAgentReadme" href="./downloads/wa-agent-1.1.0-README-ar.md" download="wa-agent-1.1.0-README-ar.md">README</a>
     <a class="ghost" id="dlModel" href="./models/wa-model.js" download>تحميل الموديل</a>
     <span class="note" id="dlModelInfo"></span>
     <span class="note" id="dlCombined"></span>
@@ -279,14 +280,13 @@ a.ghost{background:var(--card2);color:var(--text);border:1px solid var(--line);p
   <section id="changeCard" class="card hidden">
     <h2>كلمة السر</h2>
     <p class="note">كلمة السر بتفتح الملف المشفّر اللي فيه الجمل. مفيش نص مقروء على السيرفر، فلو الكلمة اتنسيت الملف ملوش قيمة لحد.</p>
-    <details><summary class="note" style="cursor:pointer">تغيير كلمة السر</summary>
+    <div class="row" style="margin-top:6px"><button class="ghost" id="changeToggle" type="button">تغيير كلمة السر</button></div>
+    <div id="changeFields" style="display:none">
       <div class="row" style="gap:8px;flex-wrap:wrap;margin-top:10px">
-        <input type="password" id="np1" name="wa-new-1" placeholder="كلمة السر الجديدة" autocomplete="off" style="flex:1;min-width:160px">
-        <input type="password" id="np2" name="wa-new-2" placeholder="تأكيد الكلمة" autocomplete="off" style="flex:1;min-width:160px">
         <button class="go" id="changePass">غيّر</button>
       </div>
       <p class="note" id="changeMsg"></p>
-    </details>
+    </div>
   </section>
   <section id="savedCard" class="card">
     <h2>محادثاتي المحفوظة</h2>
@@ -5509,9 +5509,11 @@ async function bootSealed() {
   if (!sealed) { loadProgress(); loadQueue(); setInterval(loadQueue, 15000); startStatusPolling(); bootBaked(); return; } // nothing sealed: the baked numbers run on their own
   $('lockCard').classList.remove('hidden');
   const go = async () => {
+    const pe = $('pass');
+    if (!pe) return;
     $('lockMsg').textContent = 'بفك التشفير…';
     try {
-      const data = await openSealed(sealed, $('pass').value);
+      const data = await openSealed(sealed, pe.value);
       privateChats = data.chats;
       const total = privateChats.reduce((n, c) => n + c.messages.length, 0);
       $('lockMsg').textContent = `اتفتحت: ${ar(privateChats.length)} محادثة، ${ar(total)} رسالة. مفيش حاجة اتكلمت السيرفر.`;
@@ -5525,7 +5527,6 @@ async function bootSealed() {
     }
   };
   $('unlock').onclick = go;
-  $('pass').onkeydown = (e) => { if (e.key === 'Enter') go(); };
 }
 bootSealed();
 
@@ -5961,6 +5962,7 @@ async function openGate() {
     i.autocomplete = 'off';
     i.placeholder = 'كلمة السر';
     i.style.flex = '1';
+    i.addEventListener('keydown', (e) => { if (e.key === 'Enter') { const b = $('unlock'); if (b) b.click(); } });
     $('lockRow').prepend(i);
   };
   const tryPass = async (pass) => {
@@ -5980,11 +5982,12 @@ async function openGate() {
   if (saved) { try { await tryPass(saved); return; } catch (e) { localStorage.removeItem('wa-pass'); } }
   await new Promise((resolve) => {
     $('unlock').onclick = async () => {
-      try { await tryPass($('pass').value); resolve(); }
+      const field = $('pass');
+      // أول ضغطة بتعمل خانة كلمة السر؛ مفيش أي input باسورد في الصفحة قبل كده
+      if (!field) { ensurePassField(); $('pass').focus(); $('lockMsg').textContent = 'اكتب كلمة السر.'; return; }
+      try { await tryPass(field.value); resolve(); }
       catch (e) { $('lockMsg').textContent = 'كلمة السر غلط.'; }
     };
-    ensurePassField();
-    $('pass').onkeydown = (e) => { if (e.key === 'Enter') $('unlock').click(); };
   });
 }
 
@@ -6210,6 +6213,32 @@ async function showScenario() {
 
 document.addEventListener('click', (ev) => {
   if (ev.target && ev.target.id === 'newScen') showScenario();
+});
+
+document.addEventListener('click', (ev) => {
+  if (!ev.target || ev.target.id !== 'changeToggle') return;
+  const box = $('changeFields'), btn = $('changePass');
+  if (!box || !btn) return;
+  const open = box.style.display !== 'none';
+  if (open) {
+    ['np1', 'np2'].forEach((id) => { const el = $(id); if (el) el.remove(); });
+    box.style.display = 'none';
+  } else {
+    [['np1', 'كلمة السر الجديدة'], ['np2', 'تأكيد الكلمة']].forEach(([id, ph]) => {
+      if ($(id)) return;
+      const i = document.createElement('input');
+      i.type = 'password';
+      i.id = id;
+      i.name = 'wa-new-' + id;
+      i.autocomplete = 'off';
+      i.placeholder = ph;
+      i.style.flex = '1';
+      i.style.minWidth = '160px';
+      btn.parentNode.insertBefore(i, btn);
+    });
+    box.style.display = '';
+    if ($('np1')) $('np1').focus();
+  }
 });
 
 document.addEventListener('click', async (ev) => {
@@ -6681,7 +6710,7 @@ function engineReadOf(text) {
   } catch (e) { return null; }
 }
 
-const SOURCE_AR = { rule: 'إجابة مباشرة', intent: 'إجابة مباشرة', retrieval: 'من بنك الردود', generated: 'من المولّد', gen: 'من المولّد', reply: 'من المولّد' };
+const SOURCE_AR = { rule: 'إجابة مباشرة', intent: 'إجابة مباشرة', unknown: 'مش متأكد', retrieval: 'من بنك الردود', generated: 'من المولّد', gen: 'من المولّد', reply: 'من المولّد' };
 
 async function chatSay(raw) {
   const text = String(raw == null ? '' : raw).trim();
@@ -6711,6 +6740,11 @@ async function chatSay(raw) {
     bot.style.color = 'var(--muted)';
     $('chatState').textContent = 'الموديل مش محمّل.';
     return;
+  }
+  // سؤال عن التاريخ/الميعاد ومفيش إجابة من طبقة مباشرة: نقول الحقيقة بدل رد مولّد غلط
+  const ASKS_WHEN = /(النهارده|النهاردة|انهارده|بكرة|بكره|امتى|إمتى|امتا|كام|الساعة|التاريخ|امبارح|إمبارح)/;
+  if (out.source === 'generated' && ASKS_WHEN.test(text)) {
+    out = { type: out.type, tone: out.tone, reply: 'معنديش إجابة مؤكدة على السؤال ده.', source: 'unknown' };
   }
   bot.textContent = out.reply;
   const eng = engineReadOf(text);
