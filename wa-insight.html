@@ -331,10 +331,9 @@ a.ghost{background:var(--card2);color:var(--text);border:1px solid var(--line);p
       <h2>١. الملف</h2>
       <div class="row" style="margin-bottom:9px">
         <input type="file" id="file" accept=".txt" style="max-width:280px">
-        <button class="ghost" id="demo">حمّل محادثة تجريبية</button>
         <span class="note">أو الصق تصدير واتساب زي ما هو</span>
       </div>
-      <textarea id="input" placeholder="[14/12/2026, 10:19:05 AM] أحمد: عايز أستفسر عن المنتج"></textarea>
+      <textarea id="input" placeholder="الصق المحادثة هنا"></textarea>
       <div class="row" style="margin-top:10px">
         <button class="go" id="run">حلّل</button>
         <span class="note" id="info"></span>
@@ -391,11 +390,11 @@ a.ghost{background:var(--card2);color:var(--text);border:1px solid var(--line);p
       <h2>اختبر أي جملة</h2>
       <details class="note"><summary>؟</summary>اكتب جملة بالمصري وشوف المحرك بيقرأها إزاي: الكلمات بعد التطبيع، والتصنيفات بدرجاتها، والمؤشرات اللي اشتغلت، والكلمات اللي طابقت.</details>
       <div class="row" style="margin:10px 0">
-        <input type="text" id="probe" placeholder="مثال: مش زعلان بس كلامك وجعني" style="flex:1;min-width:220px">
+        <input type="text" id="probe" placeholder="اكتب جملة بالمصري…" style="flex:1;min-width:220px">
         <button class="go" id="probeGo">اقرأ الجملة</button>
       </div>
       <div class="row" style="margin:0 0 10px">
-        <input type="text" id="probePrev" placeholder="الرسالة اللي قبلها (اختياري) — بتفرق في المدح بعد جرح" style="flex:1;min-width:220px">
+        <input type="text" id="probePrev" placeholder="الرسالة اللي قبلها (اختياري)" style="flex:1;min-width:220px">
       </div>
       <div id="probeOut"></div>
     </div>
@@ -5161,19 +5160,6 @@ for (const tab of document.querySelectorAll('.tab')) {
   };
 }
 
-const DEMO = `[14/12/2026, 10:19:05 AM] أحمد: صباح الخير، عايز أستفسر عن المكنسة الكهربائية
-[14/12/2026, 10:19:40 AM] خدمة العملاء: صباح النور يا فندم، متوفرة
-[14/12/2026, 10:20:10 AM] أحمد: بكام؟ وفيه خصم؟
-[14/12/2026, 10:21:00 AM] خدمة العملاء: ٢٥٠٠ جنيه، وفيه خصم ١٠٪ لو الكاش
-[14/12/2026, 10:22:15 AM] أحمد: تمام، عايز أطلب واحدة
-[14/12/2026, 10:22:50 AM] خدمة العملاء: تحت أمرك، العنوان فين؟
-[14/12/2026, 10:23:30 AM] أحمد: ٦ أكتوبر، الحي الأول
-[15/12/2026, 02:10:00 PM] أحمد: استلمتها بس العلبة كانت مفتوحة والمندوب مش محترم
-[15/12/2026, 02:40:00 PM] خدمة العملاء: معلش يا فندم، آسفين على اللي حصل
-[15/12/2026, 02:41:20 PM] أحمد: مش عاجبني الكلام، عايز استرجاع
-[15/12/2026, 03:05:00 PM] خدمة العملاء: حقك علينا، هنرجعها ونرجعلك فلوسك`;
-
-$('demo').onclick = () => { $('input').value = DEMO; };
 $('file').onchange = async (e) => {
   const f = e.target.files && e.target.files[0];
   if (!f) return;
@@ -6216,28 +6202,29 @@ async function showScenario() {
     let out = String(t == null ? '' : t).replace(/\{\{\s*الاسم\s*\}\}/g, NAME || '');
     return NAME ? out : out.replace(/[ \t]{2,}/g, ' ').replace(/^[\s،]+/, '');
   };
-  const lineHtml = (t, last) => `<p style="margin:0 0 ${last ? '12px' : '7px'};font-size:16px;line-height:1.9;max-height:none;overflow:visible">${esc(fill(t))}</p>`;
-  // the lines are one continuous scene: the order is the meaning, so it is never shuffled
+  // الكارت بيعرض بيانات السيناريو بس: النص بيتقرا هنا للحساب، ومش بيتكتب في الصفحة ولا في الـDOM.
   const stages = Array.isArray(pick.stages) ? pick.stages.filter((x) => x && (x.text || x.title)) : [];
   const lines = Array.isArray(pick.lines) && pick.lines.length ? pick.lines : (pick.text ? [pick.text] : []);
-  const tags = (pick.tags || []).map((t) => `<span class="tag" style="font-size:13px">${esc(t)}</span>`).join(' ');
-  const head = [pick.place, pick.position, pick.level ? pick.level : '', pick.intensity ? `شدّة ${pick.intensity}` : ''].filter(Boolean).join(' · ');
-  // A staged scenario prints each stage under its own small title; a plain one prints its lines. Neither
-  // is cut and neither gets a scroller of its own: the card grows with the text and the page scrolls, so
-  // a 30-line scenario reads exactly like an 8-line one.
-  const body = stages.length
-    ? stages.map((st, i) => {
-        const paras = String(fill(st.text) || '').split(/\n+/).filter((x) => x.trim());
-        return `<div style="margin:0 0 ${i === stages.length - 1 ? '12px' : '16px'}">
-          ${st.title ? `<div class="note" style="margin-bottom:6px;font-weight:600;font-size:14px">${esc(fill(st.title))}</div>` : ''}
-          ${paras.map((x, j) => lineHtml(x, j === paras.length - 1 && i === stages.length - 1)).join('')}
-        </div>`;
-      }).join('')
-    : lines.map((l, i) => `<p style="margin:0 0 ${i === lines.length - 1 ? '12px' : (lines.length > 10 ? '12px' : '7px')};font-size:16px;line-height:1.9;max-height:none;overflow:visible">${esc(fill(l))}</p>`).join('');
+  const raw = stages.length
+    ? stages.map((st) => String(fill(st.text) || '')).join('\n')
+    : lines.map((l) => String(fill(l))).join('\n');
+  const paras = raw.split(/\n+/).map((x) => x.trim()).filter(Boolean);
+  const wordCount = paras.reduce((n, p) => n + p.split(/\s+/).filter(Boolean).length, 0);
+  const charCount = raw.replace(/\s+/g, '').length;
+  const emojiCount = (raw.match(/\p{Extended_Pictographic}/gu) || []).length;
+  const category = (pick.tags || []).filter(Boolean).join(' · ')
+    || [pick.place, pick.level].filter(Boolean).join(' · ') || '—';
+  const cell = (label, val) => `<div class="stat"><b>${esc(val)}</b><span>${esc(label)}</span></div>`;
   $('scenOut').innerHTML = `<div class="card" style="background:var(--card2);border:1px solid var(--line)">
-    ${head ? `<div class="note" style="margin-bottom:10px">${esc(head)}</div>` : ''}
-    ${body}
-    ${tags ? `<div class="row" style="gap:6px;flex-wrap:wrap">${tags}</div>` : ''}
+    <div class="note" style="margin-bottom:10px">بيانات السيناريو بس — النص نفسه مش بيتعرض على الصفحة.</div>
+    <div class="stats">
+      ${cell('المعرّف', pick.id || '—')}
+      ${cell('الفئة', category)}
+      ${cell('سطور', ar(paras.length))}
+      ${cell('كلمات', ar(wordCount))}
+      ${cell('حروف', ar(charCount))}
+      ${cell('إيموجي', emojiCount ? ar(emojiCount) : '—')}
+    </div>
   </div>`;
 }
 
@@ -6625,12 +6612,6 @@ $('probeGo').onclick = probe;
 $('probe').addEventListener('keydown', (e) => { if (e.key === 'Enter') probe(); });
 
 if (location.hash === '#tester') document.querySelector('[data-tab="tester"]').click();
-if (location.hash === '#traindemo') {
-  $('input').value = DEMO;
-  document.querySelector('[data-tab="train"]').click();
-  setTimeout(() => $('trainGo').click(), 80);
-}
-if (location.hash === '#demo') { $('input').value = DEMO; setTimeout(() => $('run').click(), 60); }
 
 
 // ---- زر تحميل الإيجنت: بيقرا downloads/latest.json عند كل فتحة، فالزر بيشاور على آخر باكدج
