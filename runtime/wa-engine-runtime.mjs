@@ -1801,7 +1801,10 @@ export class Engine {
           const _qt = _q.split(/[\s،.:؛!؟\n]+/).filter(Boolean);
           const QWORD = /^(?:ليه|لي|امال|أمال|ايه|إيه|ازاي|إزاي|فين|مين|كام|اشمعنا|اشمعنى|يعني|طب|عشان ايه|ايه السبب|إيه السبب)(?![\u0621-\u064A])/;
           const MOOD_IN_Q = /(زعلان|زعلانه|متضايق|مضايق|حزين|تعبان|زهقت|مخنوق|قلقان|خايف|غاضب|غضبان|كره|قرف)/;
-          if (QWORD.test(_q) && _qt.length <= 2 && !MOOD_IN_Q.test(_q)
+          // «انت فين» is the same kind of bare question: a two-word whereabouts question, no mood word,
+          // and nothing in it to be annoyed at. «ليه كده» stays out — that one is a complaint.
+          const WHERE_Q = /^(?:انت|انتي|أنت|أنتي|انتم|أنتم)\s+(?:فين|فينك|فينكي|فينكم|فينكوا)(?:\s+(?:بقى|بقي|يعني|دلوقتي|كده|كدا|بقالك|فتره|فترة))?$/;
+          if (((QWORD.test(_q) && _qt.length <= 2) || WHERE_Q.test(_q)) && !MOOD_IN_Q.test(_q)
               && ["متضايق", "غاضب", "بارد", "حزين", "قلق"].includes(choice)) {
             choice = "محايد"; _rule = "bare_question"; toneGuarded = true; shapeTone = true;
           }
