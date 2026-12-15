@@ -2073,8 +2073,10 @@ export class Engine {
           const BODY_ONLY = /(?:^|[\s،.:؛!؟\n])(?:رقبتك|شفايفك|شفتيك|بزازك|بزك|حلماتك|حلمتك|طيزك|كسك|خرمك|وركك|فلقتين)(?![\u0621-\u064A])/;
           // A body part on its own is not an act: «مقصرش رقبتك 😂» is a promise, not teasing. The line has
           // to do something to it — «بنزل على رقبتك بوس» — and that verb is what carries the act.
-          const TOUCH_VERB = /(?:^|[\s،.:؛!؟\n])(?:و|ف)?(?:بنزل|هنزل|نزل|ماسك|همسك|بمسك|بوس|بوسه|ببوس|هبوس|بلمس|هلمس|لمس|بعض|هعض|عض|بحط|هحط|حط|بفك|هفك|فك|بقلع|هقلع|بشد|هشد|برفع|هرفع|برضع|بمص|بشفط|بلم|بلف)(?![\u0621-\u064A])/;
-          if ((SEX_W.test(_sx) || (BODY_ONLY.test(_sx) && TOUCH_VERB.test(_sx))) && !HARD_HARM.test(_sx) && !INSULT_IN.test(_sx) && !BODY_AS_INSULT.test(_sx)
+          const TOUCH_VERB = /(?:^|[\s،.:؛!؟\n])(?:و|ف)?(?:بنزل|هنزل|نزل|ماسك|همسك|بمسك|بوس|بوسه|ببوس|هبوس|بلمس|هلمس|لمس|بعض|هعض|عض|أعض|اعض|بحط|هحط|حط|أحط|احط|بفك|هفك|فك|بقلع|هقلع|بشد|هشد|برفع|هرفع|برضع|بمص|بشفط|بلم|بلف|أمسك|امسك|أبوس|ابوس|ألمس|المس|أرفع|ارفع)(?![\u0621-\u064A])/;
+          if (// «شفتك» is «I saw you» on its own and «your lips» next to a touch verb: «أعض على شفتك» is
+          // teasing, «لو شفتك في البيت» is not.
+          ((SEX_W.test(_sx) || (/شفتك/.test(_sx) && TOUCH_VERB.test(_sx))) || (BODY_ONLY.test(_sx) && TOUCH_VERB.test(_sx))) && !HARD_HARM.test(_sx) && !INSULT_IN.test(_sx) && !BODY_AS_INSULT.test(_sx)
               && (AFF_MARK.test(_sx) || (BODY_OF_ADDRESSEE.test(_sx) && FUTURE_SELF.test(_sx)))) {
             acts = acts.filter((a) => a !== "threat" && a !== "warning" && a !== "provocation" && a !== "disrespect");
             moveAct = "flirt"; move = ACT_AR["flirt"] || "مداعبة";
