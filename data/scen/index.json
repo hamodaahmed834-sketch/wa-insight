@@ -1,7 +1,7 @@
 {
  "format": "wa-scen-index-1",
- "count": 199697,
- "lines": 10531153,
+ "count": 205697,
+ "lines": 10843162,
  "part_size": 300,
  "parts": [
   {
@@ -3331,6 +3331,106 @@
   },
   {
    "file": "data/scen/part-666.enc.json",
+   "count": 300,
+   "lines": 15976
+  },
+  {
+   "file": "data/scen/part-667.enc.json",
+   "count": 300,
+   "lines": 14400
+  },
+  {
+   "file": "data/scen/part-668.enc.json",
+   "count": 300,
+   "lines": 14400
+  },
+  {
+   "file": "data/scen/part-669.enc.json",
+   "count": 300,
+   "lines": 14400
+  },
+  {
+   "file": "data/scen/part-670.enc.json",
+   "count": 300,
+   "lines": 14400
+  },
+  {
+   "file": "data/scen/part-671.enc.json",
+   "count": 300,
+   "lines": 15232
+  },
+  {
+   "file": "data/scen/part-672.enc.json",
+   "count": 300,
+   "lines": 16800
+  },
+  {
+   "file": "data/scen/part-673.enc.json",
+   "count": 300,
+   "lines": 16800
+  },
+  {
+   "file": "data/scen/part-674.enc.json",
+   "count": 300,
+   "lines": 16800
+  },
+  {
+   "file": "data/scen/part-675.enc.json",
+   "count": 300,
+   "lines": 16800
+  },
+  {
+   "file": "data/scen/part-676.enc.json",
+   "count": 300,
+   "lines": 15977
+  },
+  {
+   "file": "data/scen/part-677.enc.json",
+   "count": 300,
+   "lines": 14400
+  },
+  {
+   "file": "data/scen/part-678.enc.json",
+   "count": 300,
+   "lines": 14400
+  },
+  {
+   "file": "data/scen/part-679.enc.json",
+   "count": 300,
+   "lines": 14400
+  },
+  {
+   "file": "data/scen/part-680.enc.json",
+   "count": 300,
+   "lines": 14400
+  },
+  {
+   "file": "data/scen/part-681.enc.json",
+   "count": 300,
+   "lines": 15224
+  },
+  {
+   "file": "data/scen/part-682.enc.json",
+   "count": 300,
+   "lines": 16800
+  },
+  {
+   "file": "data/scen/part-683.enc.json",
+   "count": 300,
+   "lines": 16800
+  },
+  {
+   "file": "data/scen/part-684.enc.json",
+   "count": 300,
+   "lines": 16800
+  },
+  {
+   "file": "data/scen/part-685.enc.json",
+   "count": 300,
+   "lines": 16800
+  },
+  {
+   "file": "data/scen/part-686.enc.json",
    "count": 197,
    "lines": 11032
   }
