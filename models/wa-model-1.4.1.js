@@ -496,6 +496,77 @@ globalThis.WA_INTENT = {"classes": ["اعتذار", "اقتراح ميعاد", "
       + MONTHS[date.getMonth()] + " " + arabicDigits(date.getFullYear());
   }
 
+  const UNITS = [
+    [/^(ساعتين)$/, 120], [/^(ساعه|ساعة|ساعات)$/, 60],
+    [/^(نص ساعه|نص ساعة)$/, 30], [/^(ربع ساعه|ربع ساعة)$/, 15],
+    [/^(دقيقه|دقيقة|دقايق|دقائق)$/, 1],
+    [/^(يومين)$/, 1440], [/^(يوم|ايام|أيام)$/, 1440],
+    [/^(اسبوعين|أسبوعين)$/, 20160], [/^(اسبوع|أسبوع|اسابيع|أسابيع)$/, 10080],
+    [/^(شهرين)$/, 86400 * 60], [/^(شهر|شهور)$/, 86400 * 30],
+    [/^(سنتين)$/, 86400 * 730], [/^(سنه|سنة|سنين)$/, 86400 * 365],
+  ];
+
+  function durationMinutes(tokens) {
+    let total = 0, found = false;
+    for (let i = 0; i < tokens.length; i++) {
+      let count = null;
+      if (/^\d+$/.test(tokens[i])) count = Number(tokens[i]);
+      if (tokens[i] === "نص") { total += 30; found = true; continue; }
+      if (tokens[i] === "ربع") { total += 15; found = true; continue; }
+      const unit = tokens[i + 1] || "";
+      const questionAfter = ["ايه", "كام", "اي"].indexOf(tokens[i + 2] || "") !== -1;
+      if (questionAfter) { i += 1; continue; }
+      for (const pair of UNITS) {
+        if (!pair[0].test(unit)) continue;
+        total += (count === null ? 1 : count) * pair[1];
+        found = true;
+        if (count !== null) i += 1;
+        break;
+      }
+    }
+    return found ? total : 0;
+  }
+
+  function hhmm(date) {
+    const h = date.getHours(), m = date.getMinutes();
+    const hour12 = h % 12 === 0 ? 12 : h % 12;
+    const part = h < 12 ? "الصبح" : (h < 18 ? "بعد الضهر" : "بالليل");
+    return arabicDigits(hour12) + ":" + arabicDigits(String(m).padStart(2, "0")) + " " + part;
+  }
+
+  function relativeAnswer(text, now) {
+    const t = foldDigits(normText(text));
+    if (!/(بعد|قبل|فاضل|باقي)/.test(t)) return null;
+    const tokens = tokenize(t);
+    const until = t.match(/(فاضل|باقي)\s+كام\s*(?:ساعه|ساعة|وقت)?\s*(?:علي|على)\s*(\d{1,2})/);
+    if (until) {
+      const next = new Date(now.getTime());
+      let hour = Number(until[2]);
+      if (hour === 12) hour = 0;
+      else if (now.getHours() >= 12 && hour < 12) hour += 12;
+      next.setHours(hour, 0, 0, 0);
+      if (next <= now) next.setDate(next.getDate() + 1);
+      const mins = Math.round((next - now) / 60000);
+      const h = Math.floor(mins / 60), m = mins % 60;
+      const parts = [];
+      if (h) parts.push(h === 1 ? "ساعة" : arabicDigits(h) + " ساعات");
+      if (m) parts.push(m === 1 ? "دقيقة" : arabicDigits(m) + " دقايق");
+      return { reply: parts.join(" و") + ".", kind: "value:relative" };
+    }
+    const minutes = durationMinutes(tokens);
+    if (!minutes) return null;
+    const back = /قبل/.test(t) && !/بعد/.test(t);
+    const when = new Date(now.getTime() + (back ? -1 : 1) * minutes * 60000);
+    if (/(يوم ايه|يوافق|تاريخ|يوم كام)/.test(t)) {
+      return { reply: fullDate(when), kind: "value:relative-date" };
+    }
+    let reply = hhmm(when);
+    if (when.getDate() !== now.getDate()) {
+      reply += "، " + (when > now ? "بكرة " : "امبارح ") + DAYS[when.getDay()];
+    }
+    return { reply: reply, kind: "value:relative-time" };
+  }
+
   function dateAnswer(text, now) {
     const target = explicitDate(text, now);
     if (!target) return null;
@@ -705,6 +776,9 @@ globalThis.WA_INTENT = {"classes": ["اعتذار", "اقتراح ميعاد", "
       const asks = rawTokens.some((w) => ASK_FILLERS.indexOf(w) !== -1);
       return { reply: asks ? "نعم؟" : "ماشي", kind: "filler", type: "عادي", tone: "محايد" };
     }
+    const relative = relativeAnswer(text, now);
+    if (relative) return { reply: relative.reply, kind: relative.kind, type: "سؤال",
+                           tone: "محايد", intent: "سؤال وقت", confidence: 1 };
     const dated = dateAnswer(text, now);
     if (dated) return { reply: dated.reply, kind: dated.kind, type: "سؤال", tone: "محايد",
                         intent: "سؤال تاريخ", confidence: 1 };
