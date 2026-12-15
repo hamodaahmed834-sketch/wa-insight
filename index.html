@@ -95,7 +95,39 @@ a.ghost{background:var(--card2);color:var(--text);border:1px solid var(--line);p
   .ex{display:flex;gap:6px;flex-wrap:wrap;margin:12px 0 0}
   .ex button{background:var(--card2);border:1px solid var(--line);color:var(--text);border-radius:999px;padding:7px 12px;font-size:12.5px;font-family:var(--f);cursor:pointer}
   .ex button:hover{border-color:var(--tint)}
+  /* ---- تاب الشات واخد الصفحة: عمود واحد، الرسايل بتتمرّر، ومربع الكتابة ثابت تحت ---- */
+  body.chat-mode main{padding:0}
+  body.chat-mode #activity{display:none}
+  #tab-chat{display:flex;flex-direction:column;height:calc(100vh - var(--hdr,140px));height:calc(100dvh - var(--hdr,140px))}
+  .chat-wrap{display:flex;flex-direction:column;flex:1;min-height:0;width:100%;max-width:780px;margin:0 auto;padding:0 12px}
+  .chat-stats{background:var(--card);border:1px solid var(--line);border-radius:var(--r-sm);margin:10px 0 0;padding:10px 13px;font-size:13px}
+  .chat-stats summary{cursor:pointer;display:flex;gap:10px;align-items:baseline;flex-wrap:wrap;list-style:none}
+  .chat-stats summary::-webkit-details-marker{display:none}
+  .chat-stats summary .lbl{font-weight:600}
+  .chat-stats summary .sum{color:var(--muted);font-size:12px}
+  .chat-stats[open] summary{margin-bottom:2px}
+  #chatLog{flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:10px;padding:14px 2px 6px}
+  .chat-empty{margin:auto;text-align:center;max-width:430px;padding:24px 8px}
+  .chat-empty h2{font-size:21px;margin:0 0 8px}
+  .chat-empty .note{font-size:13.5px;line-height:1.6}
+  .composer{border-top:1px solid var(--line);padding:10px 0 12px;background:var(--bg)}
+  .crow{display:flex;gap:8px;align-items:center}
+  .crow input{flex:1;min-width:0}
+  .crow .go{flex:none;padding:12px 18px}
+  .typing-label{color:var(--muted);font-size:13px;margin-inline-end:8px}
   .stats{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:9px;margin-top:12px}
+  #dlCombined{display:none}
+  @media (max-width:560px){
+    header{padding:12px 14px 0}
+    header h1{font-size:19px}
+    header .sub{font-size:12px;margin-top:1px}
+    #dlAgentRow{margin-top:8px;gap:6px;flex-wrap:wrap;align-items:center}
+    #dlAgentRow .ghost{padding:7px 11px;font-size:12.5px}
+    #dlAgentInfo,#dlModelInfo{display:none}
+    #dlCombined{display:inline;font-size:11.5px}
+    .tabs{margin:9px 0 9px}
+    #chatLog{padding-bottom:14px}
+  }
   .stat{background:var(--card2);border-radius:var(--r-sm);padding:11px 12px}
   .stat b{display:block;font-size:17px;letter-spacing:-.02em;line-height:1.3}
   .stat span{font-size:11.5px;color:var(--muted)}
@@ -104,12 +136,13 @@ a.ghost{background:var(--card2);color:var(--text);border:1px solid var(--line);p
 <body>
 <header>
   <h1>محرك تحليل العلاقات — واتساب</h1>
-  <div class="sub" id="sub">١٢ محرك إحصائي على الرسايل · مفيش نموذج لغوي في المسار</div>
+  <div class="sub" id="sub">محرك إحصائي + موديل مدرَّب عندنا — مفيش نموذج جاهز في المسار</div>
   <div class="row" id="dlAgentRow" style="margin:10px 0 0">
     <a class="ghost" id="dlAgent" href="./downloads/wa-engine-v13-2026-12-15.mjs" download="wa-engine-v13-2026-12-15.mjs">تحميل الإيجنت</a>
     <span class="note" id="dlAgentInfo">بجهّز النسخة…</span>
     <a class="ghost" id="dlModel" href="./models/wa-model.js" download>تحميل الموديل</a>
     <span class="note" id="dlModelInfo"></span>
+    <span class="note" id="dlCombined"></span>
   </div>
   <div class="tabs">
     <button class="tab on" data-tab="chat">شات</button>
@@ -127,29 +160,34 @@ a.ghost{background:var(--card2);color:var(--text);border:1px solid var(--line);p
 <main>
 
   <section id="tab-chat">
-    <div class="card">
-      <h2>اتكلم مع الإيجنت</h2>
-      <details class="note"><summary>؟</summary>الرد بيطلع من الموديل اللي اتدرب على السيناريوهات وأزواج الحوار: بيقرا نوع الرسالة ونبرتها الأول، وبعدين يرد — إما من بنك الردود اللي اتبنى من التدريب، أو من المولّد. كل حاجة بتحصل جوّه المتصفح: مفيش سيرفر ومفيش رسالة بتطلع من جهازك. تحت كل رد مكتوب اللي الموديل قراه ومصدر الرد.</details>
-      <div id="chatLog"></div>
-      <div class="ex" id="chatEx">
-        <button type="button" data-ex="عامل ايه">عامل ايه</button>
-        <button type="button" data-ex="انت اخبارك ايه">انت اخبارك ايه</button>
-        <button type="button" data-ex="انا مضايق من كلامك">انا مضايق من كلامك</button>
-        <button type="button" data-ex="هتيجي بكرة الساعة كام">هتيجي بكرة الساعة كام</button>
+    <div class="chat-wrap">
+      <details class="chat-stats" id="statsCard">
+        <summary><span class="lbl">تفاصيل التدريب</span><span class="sum" id="statsSummary">بيحمّل…</span></summary>
+        <div class="stats" id="statsGrid"></div>
+        <div class="note" id="statsNote" style="margin-top:10px">بقرأ الأرقام من agent-stats.json…</div>
+        <div class="row" style="margin:12px 0 0">
+          <button class="go" id="dlAllChat" style="background:var(--card2);color:var(--text);border:1px solid var(--line)">تحميل كل السيناريوهات</button>
+          <span class="note" id="dlProgChat">الملف الكامل بيتجمّع في المتصفح من الأجزاء المشفّرة.</span>
+        </div>
+      </details>
+      <div id="chatLog">
+        <div class="chat-empty" id="chatEmpty">
+          <h2>اتكلم مع الإيجنت</h2>
+          <p class="note">الرد من الموديل اللي اتدرب عندنا، وبيشتغل جوّه المتصفح: مفيش سيرفر ومفيش رسالة بتطلع من جهازك. تحت كل رد مكتوب نوع الرسالة ونبرتها ومصدر الرد، ومعاهم قراءة المحرك.</p>
+        </div>
       </div>
-      <div class="row" style="margin:12px 0 0">
-        <input type="text" id="chatIn" placeholder="اكتب رسالتك…" style="flex:1;min-width:200px" autocomplete="off">
-        <button class="go" id="chatSend">ابعت</button>
-      </div>
-      <div class="note" id="chatState" style="margin-top:9px">الموديل بيحمّل أول ما تفتح التاب.</div>
-    </div>
-    <div class="card" id="statsCard">
-      <h2>تفاصيل التدريب</h2>
-      <div class="note" id="statsNote">بقرأ الأرقام من agent-stats.json…</div>
-      <div class="stats" id="statsGrid"></div>
-      <div class="row" style="margin:14px 0 0">
-        <button class="go" id="dlAllChat" style="background:var(--card2);color:var(--text);border:1px solid var(--line)">تحميل كل السيناريوهات</button>
-        <span class="note" id="dlProgChat">الملف الكامل بيتجمّع في المتصفح من الأجزاء المشفّرة.</span>
+      <div class="composer">
+        <div class="ex" id="chatEx">
+          <button type="button" data-ex="عامل ايه">عامل ايه</button>
+          <button type="button" data-ex="انت اخبارك ايه">انت اخبارك ايه</button>
+          <button type="button" data-ex="انا مضايق من كلامك">انا مضايق من كلامك</button>
+          <button type="button" data-ex="هتيجي بكرة الساعة كام">هتيجي بكرة الساعة كام</button>
+        </div>
+        <div class="crow">
+          <input type="text" id="chatIn" placeholder="اكتب رسالتك…" autocomplete="off">
+          <button class="go" id="chatSend">ابعت</button>
+        </div>
+        <div class="note" id="chatState">الموديل بيحمّل…</div>
       </div>
     </div>
   </section>
@@ -5078,6 +5116,7 @@ for (const tab of document.querySelectorAll('.tab')) {
     if (chatTab) {
       const onChat = tab.dataset.tab === 'chat';
       chatTab.classList.toggle('hidden', !onChat);
+      setChatMode(onChat);
       if (onChat) chatBoot();
     }
     const scenTab = $('tab-scen');
@@ -6536,6 +6575,8 @@ if (location.hash === '#demo') { $('input').value = DEMO; setTimeout(() => $('ru
     btn.href = './downloads/' + v.file;
     btn.setAttribute('download', v.file);
     show(v);
+    window.__dlAgentVersion = v.version || '';
+    if (typeof refreshDlLine === 'function') refreshDlLine();
   } catch (e) {
     if (info.textContent === 'بجهّز النسخة…') info.textContent = 'النسخة مش متاحة دلوقتي.';
   }
@@ -6549,6 +6590,8 @@ let chatBooted = false;
 
 function chatBubble(who, text) {
   const log = $('chatLog');
+  const empty = $('chatEmpty');
+  if (empty) empty.remove();
   const el = document.createElement('div');
   el.className = 'bub ' + (who === 'me' ? 'me' : 'bot');
   el.textContent = text;
@@ -6556,6 +6599,18 @@ function chatBubble(who, text) {
   log.scrollTop = log.scrollHeight;
   return el;
 }
+
+// الصفحة كلها للشات: الارتفاع بيتقاس من الهيدر نفسه، فمربع الكتابة يفضل ثابت تحت
+function measureHeader() {
+  const h = document.querySelector('header');
+  if (h) document.documentElement.style.setProperty('--hdr', h.offsetHeight + 'px');
+}
+function setChatMode(on) {
+  document.body.classList.toggle('chat-mode', on);
+  if (on) measureHeader();
+}
+window.addEventListener('resize', measureHeader);
+window.addEventListener('orientationchange', measureHeader);
 
 // الملف اللي بيتحمّل بيتحدد من models/latest.json، فنسخة جديدة = ملف جديد + رقم نسخة،
 // من غير ما الصفحة تتعدّل
@@ -6617,7 +6672,9 @@ async function chatSay(raw) {
   chatBubble('me', text);
   const bot = chatBubble('bot', '');
   bot.classList.add('typing');
-  bot.innerHTML = '<span class="tdots"><i></i><i></i><i></i></span>';
+  bot.innerHTML = '<span class="typing-label">بيكتب…</span><span class="tdots"><i></i><i></i><i></i></span>';
+  const ex = $('chatEx');
+  if (ex) ex.style.display = 'none';
   const t0 = performance.now();
   let out = null, bad = null;
   try {
@@ -6745,13 +6802,28 @@ async function loadTrainStats() {
     return `<div class="stat"><b>${fmtStat(flat[k], f)}</b><span>${f.label}</span></div>`;
   }).join('');
   box.innerHTML = rows;
+  const pick = (f) => { const k = f.keys.map(normKey).find((x) => x in flat); return k === undefined ? null : fmtStat(flat[k], f); };
+  const bits = [pick(STAT_FIELDS[0]) && pick(STAT_FIELDS[0]) + ' سيناريو', pick(STAT_FIELDS[1]) && pick(STAT_FIELDS[1]) + ' سطر', pick(STAT_FIELDS[5]) && pick(STAT_FIELDS[5]) + ' زوج حوار'].filter(Boolean);
+  const sum = $('statsSummary');
+  if (sum) sum.textContent = bits.join(' · ') || 'لسه ما وصلتش';
   if (raw) note.textContent = raw.updated ? 'آخر تحديث: ' + fmtStat(raw.updated, {}) : 'الأرقام دي متولّدة من خط التدريب والنشر.';
   else if (rows) note.textContent = 'أرقام المخزون لسه ما وصلتش (agent-stats.json مش منشور) — اللي فوق من ملف نسخة الموديل.';
   else note.textContent = 'أرقام التدريب لسه ما وصلتش.';
 }
 
 // الشات هو التاب اللي الصفحة بتفتح عليه، فالموديل يبدأ يحمّل من أول فتحة
+setChatMode(true);
 chatBoot();
+
+// سطر واحد بالنسختين على الموبايل، عشان الهيدر يفضل قصير والشات واخد الصفحة
+function refreshDlLine() {
+  const el = $('dlCombined');
+  if (!el) return;
+  el.textContent = [
+    window.__dlAgentVersion ? 'الإيجنت ' + window.__dlAgentVersion : '',
+    window.__dlModelVersion ? 'الموديل ' + window.__dlModelVersion : '',
+  ].filter(Boolean).join(' · ');
+}
 
 // ---- زر تحميل الموديل: بيقرا models/latest.json عشان الزر يشاور على آخر نسخة ----
 (async () => {
@@ -6763,6 +6835,8 @@ chatBoot();
     const v = await r.json();
     btn.href = './models/' + v.file;
     btn.setAttribute('download', v.file);
+    window.__dlModelVersion = v.version || '';
+    if (typeof refreshDlLine === 'function') refreshDlLine();
     const d = v.date ? new Date(v.date + 'T00:00:00').toLocaleDateString('ar-EG', { day: 'numeric', month: 'long', year: 'numeric' }) : '';
     const mb = v.bytes ? (v.bytes / 1048576).toFixed(1) + ' ميجا' : '';
     info.textContent = [v.version ? 'نسخة ' + v.version : '', d, mb].filter(Boolean).join(' · ');

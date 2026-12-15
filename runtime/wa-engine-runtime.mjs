@@ -543,7 +543,7 @@ function messageTypeAlt(text, acts, moveAct, banterLabel) {
   if (/(شكرا|شكراً|تسلم|برافو|عاش|ما\s*شاء\s*الله|الله\s*ينور|شطور|نضج|توحفه|تحفه|عسل|قمور|تستحق|جامد|مبدع|بطل|محترم|جميل)/.test(t)) return "مدح";
   if (/(كوتي|حبيبي|حبيبتي|يا\s*قلبي|حضن|بوس|اخطب|دلع|قمر|بموت\s*فيك|بحبك|❤️|♥️|🥰|😍|💋|🥺|ميحرمنيش)/.test(t)) return "مداعبة";
   if (n <= 5 && /(^|\s)(تمام|ماشي|حاضر|اوك|أوك|موافق|اتفقنا|خلاص|اكيد|أكيد|مظبوط|ايوا|ايوه|اه)(\s|$)/.test(t)) return "اتفاق";
-  if (n <= 8 && /^(و\s*)?(ما|مت|متح|متب|لا)\s*\S*ش(\s|$)/.test(t)) return "طلب";
+  if (n <= 8 && /^(و\s*)?(ما|مت|متح|متب)\s*\S*ش(\s|$)/.test(t)) return "طلب";
   if (moveAct === "request" || has("request")) return "طلب";
   if (/[؟?]/.test(t) || (n <= 8 && /(^|\s)(ايه|إيه|فين|امتى|امتي|ليه|ازاي|إزاي|كام|مين|هل)(\s|$)/.test(t))) return "سؤال";
   if (/(بتزعليني|ضايقوني|ضايقني|مضايقني|بتتكلم\s*عليا|بتتبلي\s*عليا|مفتريه)/.test(t)) return "عتاب";
@@ -584,16 +584,21 @@ function messageType(text, acts, moveAct, banterLabel) {
   // ---- الاتفاق والطلب والسؤال -----------------------------------------------------------------
   // Agreement is the whole line, not a line that opens with it.
   if (n <= 3 && /^(تمام|ماشي|حاضر|اوك|أوك|اوكي|موافق|اتفقنا|خلاص|اكيد|أكيد|مظبوط|ايوا|ايوه|اه|اممم|طيب)(\s|$)/.test(t)) return "اتفاق";
-  if (n <= 8 && /^(و\s*)?(ما|مت|متح|متب|لا)\s*\S*ش(\s|$)/.test(t)) return "طلب";
+  if (n <= 8 && /^(و\s*)?(ما|مت|متح|متب)\s*\S*ش(\s|$)/.test(t)) return "طلب";
   if (/^(و\s*)?(ابعت|ابعتلي|قول|قولي|قوللي|صور|نزل|خد|سيب|اعمل|اعملي|روح|تعالى|تعال|كلم|كلمني|شوف|بص|استنى|احجز|اشغل|ركز|خلي|خلى|اقعد|واعد)(\s|$)/.test(t)) return "طلب";
   if (moveAct === "request" || has("request")) return n <= 10 ? "طلب" : "كلام عادي";
   if (moveAct === "question" || has("question") || /[؟?]/.test(t)) return "سؤال";
-  if (n <= 6 && /^(هو|هي|ايه|إيه|فين|امتى|امتي|ليه|ازاي|إزاي|كام|مين|هل)(\s|$)/.test(t)) return "سؤال";
+  // A question word anywhere in a short line makes it a question: «بتروحي فين بقى» and «عندك كام سنة» carry
+  // their question in the middle, not at the start, and six of eleven questions were lost on that.
+  if (n <= 10 && /(^|\s)(فين|كام|ليه|إزاي|ازاي|امتى|إمتى|مين|هل|ايه|إيه|اي|أي|بقى\s*فين)(\s|$)/.test(t)) return "سؤال";
+  if (n <= 9 && /(بتاع\s*مين|من\s*مين|مين\s*اللي)/.test(t)) return "سؤال";
   // الشكوى بعد العتاب: «تصرفاتك ضايقوني» عتاب، و«…» شكوى.
   // A complaint aimed at the other side is عتاب even when the act layer named no act.
   if (/(بتزعليني|ضايقوني|ضايقني|مضايقني|بتتكلم\s*عليا|بتتبلي\s*عليا|مفتريه)/.test(t)) return "عتاب";
   if (/(مشكله|مشكلة|زهقت|تعبان|مش\s*قادر|😩|😔)/.test(t)) return "شكوى";
-  if (moveAct === "closing" || has("closing")) return "إقفال";
+  // Closing needs an explicit closing word on a short line; the act layer raises إقفال on «خلاص» inside
+  // ordinary sentences, which made five neutral lines read as a door being shut.
+  if (n <= 6 && /(^|\s)(خلاص|كفايه|كفاية|سيبك|بلاش|مش\s*دلوقتي|بعدين|مفيش\s*داعي|قافل)(\s|$)/.test(t)) return "إقفال";
   return "كلام عادي";
 }
 
@@ -2672,6 +2677,30 @@ export class Engine {
         trace.unshift({ word: null, function: null, is_act: false, polarity: -1, gloss: "",
           effect: "صيغة مدح + الفعل اللي بيمدحه: المدح هنا سخرية" });
       }
+    }
+    // ---- disbelief and dismissive irony: praise that arrives as a question or a shrug ------------------
+    // Four shapes his red team put in the sarcasm family that carry their own signal, so no previous line is
+    // needed: «بجد كده؟» before a compliment is disbelief, «ايه الكلام الكبير ده» is a shrug, a tag «صح» after a
+    // claim asks the other side to agree with an obvious lie, and «زي كل مره» turns a promise into irony.
+    {
+      const _sv = String(text || "");
+      const SV_PRAISE = /(عظيم|جامد|تحفه|حلو|جميل|ممتاز|برافو|شكرا|تسلم|محترم|ذكي|عبقري|احسن)/;
+      const _disbelief = /(^|\s)بجد\s*(كده|كدا)?\s*[؟?]/.test(_sv) && SV_PRAISE.test(_sv);
+      const _shrug = /(ايه\s*الكلام\s*الكبير|ايه\s*الكلام\s*ده\s*بقا)/.test(_sv);
+      const _tag = /(مش\s*بنسى\s*صح|مش\s*بنسي\s*صح)/.test(_sv);
+      const _sameAsEver = /زي\s*كل\s*مره/.test(_sv) && /(هوصل|هاجي|هبعت|ثق\s*فيا|اكيد|مش\s*هتأخر)/.test(_sv);
+      if ((_disbelief || _shrug || _tag || _sameAsEver) && !/(❤️|🥰|😍|🫂|💗)/.test(_sv) && !/😂|🤣/.test(_sv)) {
+        toneReported = "متضايق";
+        _rule = "sarcasm_disbelief";
+        trace.unshift({ word: null, function: null, is_act: false, polarity: -1, gloss: "",
+          effect: "مدح في صيغة سؤال أو هزّ كتف: ده سخرية مش مدح" });
+      }
+    }
+    // ---- praise about a self-absorbed habit is a dig, not a compliment ---------------------------------
+    // «…» praises the person for a trait the sentence then names as the fault.
+    if (/(محترم|جميل|حلو|عظيم|ذكي)\S*\s*(لما|وانت)\s*(بتحكي\s*عن\s*نفسك|بتتكلم\s*عن\s*نفسك|بتفتي)/.test(String(text || ""))
+        && !/(❤️|🥰|😍|🫂|💗)/.test(String(text || ""))) {
+      toneReported = "متضايق"; _rule = "sarcasm_selfabsorbed";
     }
     // ---- praise that carries its own contradiction is sarcasm ---------------------------------------
     // The compliment and the wound sit in the same line: «…»، «…»، «…». The praise word is real, so the engine read it دافي; the
