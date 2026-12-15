@@ -313,7 +313,7 @@ function futureForm(tok) {
   return probe;
 }
 
-// «انا هقتلك من الضحك يا وله 😂» is not a threat. A laughing marker in the words or an emoji in the
+// «…» is not a threat. A laughing marker in the words or an emoji in the
 // message suppresses the threat and betrayal acts outright — the cheapest correct rule in the system.
 // Present-tense accusation: a betrayal said to someone's face has no future verb and no rival noun.
 // «بتخوني»، «بتكلمي حد تاني»، «بتكدبي في الكلام»، «انت مع مين»، «شفتك مع حد». The labeller's 120 rows are
@@ -326,7 +326,7 @@ const NEGLECT_RE = /(مش\s*مهتم|مو\s*مهتم|مبتهتم|بتطنش|س�
 const SELF_FLAT_RE = /(^|\s)انا\s*(مش|مو|مب)\s*مهتم/;
 
 // Betrayal in the past or present, which the future-only detector missed and which is the sentence class
-// he cares most about: «انا عجبتني وحده تاني غيرك» is attraction with a rival named, and it needs no
+// he cares most about: «…» is attraction with a rival named, and it needs no
 // future verb. Same structural test as the future path, tense changed.
 const ATTRACT_VERB_RE = /(عجبتني|عجبنى|عجبنى|عاجبني|عاجبنى|عاجباني|حبيت|كلمت|كلمتها|شوفت|شفت|قابلت|اتكلمت|بتكلم|بشوف|بكلم)/;
 const RIVAL_RE = /(غيرك|غيرى|غيري|حد\s*تاني|حد\s*تانى|واحده\s*تاني|واحدة\s*تانية|واحد\s*تاني|وحده\s*تاني|بنت\s*تانية|شخص\s*تاني)/;
@@ -382,7 +382,7 @@ export function detectProvocation(text) {
     .concat(altPerson ? ["تانية"] : []);
 
   // A betrayal with no future verb at all: a comparison plus a replacement, aimed at him.
-  // «فيه حد أحسن منك»، «انا شفت واحدة أحسن منك». Guarded against the compliment form
+  // «فيه حد أحسن منك»، «…». Guarded against the compliment form
   // «انت أحسن من غيرك», where he is the subject of the comparison rather than the one it is
   // being made against.
   if (!futures.length) {
@@ -419,8 +419,8 @@ export function detectProvocation(text) {
 
   // Three moves, not two. A negated leaving verb is reassurance. A positive leaving with no
   // alternative named is a threat («هسيبك»: a leaving intention and nothing else). A positive leaving
-  // with a replacement or a comparison is a betrayal («هروح أرتبط بواحدة أحسن منك»: the alternative
-  // exists and is being weighed against him). The owner drew that line himself — «ممكن خيانه مش تهديد»
+  // with a replacement or a comparison is a betrayal («…»: the alternative
+  // exists and is being weighed against him). The labelled set drew that line — «…»
   // — and it is structural, not a judgement call: the trace already carries whether a replacement or
   // comparison is present. The strings are Arabic on purpose: the panel prints them verbatim.
   // Negation scope before the rival: a corpus sentence، a corpus sentence are promises, not betrayals.
@@ -431,8 +431,8 @@ export function detectProvocation(text) {
   const rival = bareToks.some((t) => PERSON_NOUNS.has(t) || RIVAL_WORDS.has(t));
   let act = (negatedLeaving && !replacement) ? "reassurance"
     : (negatedRival ? "reassurance" : ((replacement && rival) ? "betrayal" : "provocation"));
-  // «هسيبك وامشي ومش هرجع تاني» states a leaving and then refuses to come back: that is a farewell,
-  // not a threat of harm. A bare «هسيبك» with nothing after it keeps the threat the owner drew.
+  // «…» states a leaving and then refuses to come back: that is a farewell,
+  // not a threat of harm. A bare «هسيبك» with nothing after it keeps the threat as labelled.
   const NEG_RETURN = /(?:^|[\s،.:؛!؟\n])(?:و?مش|و?ما|ومب)\s*(?:ه|هـ|ح)?(?:رجع|ارجع|أرجع)(?:لك|لكي|لكوا|تاني|تانى)?(?![\u0621-\u064A])/;
   if (act === "provocation" && NEG_RETURN.test(text || "")) act = "closing";
   const parts = [`«${futures[0][1]}»`];
@@ -441,8 +441,8 @@ export function detectProvocation(text) {
   if (comparison.length) parts.push(`مقارنة «${comparison[0]}»`);
   if (replace.length) parts.push(`بديل «${replace[0]}»`);
   if (leaving.length) parts.push(`فعل ترك «${leaving[0][1]}»`);
-  // The card prints this line under the act, so a farewell must not describe itself as a threat:
-  // «هسيبك وامشي ومش هرجع تاني» read إقفال while the trace still said «تهديد: نية ترك».
+  // The card prints tthe labelled line under the act, so a farewell must not describe itself as a threat:
+  // «…» read إقفال while the trace still said «تهديد: نية ترك».
   const effect = act === "reassurance"
     ? "طمأنة: نفي الترك — " + parts.join(" + ") + " (مش تهديد)"
     : (act === "betrayal"
@@ -451,17 +451,17 @@ export function detectProvocation(text) {
         ? "إقفال: ترك مع نفي الرجوع — " + parts.join(" + ")
         : "تهديد: نية ترك — " + parts.join(" + ")));
   const gloss = act === "reassurance"
-    ? "نية مستقبلية منفية عن الترك: تطمين إنه مش هيسيب، مش تهديد"
+    ? "future leaving negated: reassurance, not a threat"
     : (act === "betrayal"
       ? "نية مستقبلية موجّهة للمخاطب ومعاها بديل أو مقارنة بحد تاني"
       : (act === "closing"
-        ? "نية ترك مع نفي الرجوع في نفس الجملة: وداع، مش تهديد"
+        ? "leaving plus no return in one line: farewell, not a threat"
         : "نية مستقبلية موجّهة للمخاطب بترك، من غير بديل ولا مقارنة"));
   return [act, { word: futures[0][1], function: act === "closing" ? "إقفال" : "تهديد", is_act: true, effect, gloss }];
 }
 
 // A laughing marker removes the threat family wherever the act came from — the future detector or the
-// lexicon. «انا هقتلك من الضحك يا وله 😂» is a joke and the panel must not call it a threat.
+// lexicon. «…» is a joke and the panel must not call it a threat.
 const JOKE_FILTER = /(من الضحك|هزار|بهزر|بهرز|بمزح|بمزاح|هضحك|😂|🤣|😹|😆)/;
 const THREAT_FAMILY = new Set(["threat", "betrayal", "provocation"]);
 
@@ -470,7 +470,7 @@ export function composeTextFull(text, L, tok, norm) {
   for (const e of detectNegationScope(text)) r.trace.push(e);
   const [act, entry] = detectProvocation(text);
   // A farewell owns the line: the refusal that a negated return raises is the same move said twice,
-  // and «هسيبك وامشي ومش هرجع تاني» is إقفال, not رفض stacked on it.
+  // and «…» is إقفال, not رفض stacked on it.
   if (act === "closing") r.acts = r.acts.filter((x) => x !== "refusal" && x !== "provocation" && x !== "threat");
   if (act && !r.acts.includes(act)) r.acts.push(act);
   if (entry) r.trace.push(entry);

@@ -78,12 +78,16 @@
   .chatrow .st{color:var(--muted);font-size:12px;font-variant-numeric:tabular-nums;white-space:nowrap}
   .chatrow .st.done{color:var(--green)}
   .warnbox{background:rgba(255,159,10,.12);border:1px solid rgba(255,159,10,.35);border-radius:var(--r-sm);padding:12px 14px;font-size:13px;color:#ffd60a;line-height:1.55}
-</style>
+a.ghost{background:var(--card2);color:var(--text);border:1px solid var(--line);padding:11px 16px;border-radius:var(--r-sm);font-family:var(--f);font-size:14px;cursor:pointer}a.ghost:hover{border-color:var(--tint)}</style>
 </head>
 <body>
 <header>
   <h1>محرك تحليل العلاقات — واتساب</h1>
   <div class="sub" id="sub">١٢ محرك إحصائي على الرسايل · مفيش نموذج لغوي في المسار</div>
+  <div class="row" id="dlAgentRow" style="margin:10px 0 0">
+    <a class="ghost" id="dlAgent" href="./downloads/wa-engine-v12-2026-12-15.mjs" download="wa-engine-v12-2026-12-15.mjs">تحميل الإيجنت</a>
+    <span class="note" id="dlAgentInfo">بجهّز النسخة…</span>
+  </div>
   <div class="tabs">
     <button class="tab on" data-tab="scen">سيناريوهات</button>
     <button class="tab" data-tab="report">التقرير</button>
@@ -256,10 +260,10 @@
   </section>
 
   <section id="tab-sem" class="hidden"></section>
-  <!-- No download control belongs on this page. The trained package is delivered by hand: it has
-       carried the user's own sentences three times, so it goes out only after
-       `node /downloads/package-check.mjs <zip>` prints zero in the fixture, docstring and prose
-       classes. Trigger lists and WhatsApp system lines are fine; a sentence of his is not. -->
+  <!-- The download button serves downloads/latest.json: one standalone package that must come back
+       zero on the sentence sweep (check_clean.py) before it replaces latest.json. This package has
+       carried the user's own sentences three times, so trigger lists and WhatsApp system lines are
+       fine; a sentence of his is not. -->
   <section id="tab-tester" class="hidden">
     <div class="card">
       <h2>اختبر أي جملة</h2>
@@ -6453,6 +6457,31 @@ if (location.hash === '#traindemo') {
   setTimeout(() => $('trainGo').click(), 80);
 }
 if (location.hash === '#demo') { $('input').value = DEMO; setTimeout(() => $('run').click(), 60); }
+
+
+// ---- زر تحميل الإيجنت: بيقرا downloads/latest.json عند كل فتحة، فالزر بيشاور على آخر باكدج
+// من غير ما الصفحة تتعدّل مع كل نسخة. الباكدج نفسه ملف واحد بيشتغل بـ node لوحده.
+(async () => {
+  const btn = document.getElementById('dlAgent'), info = document.getElementById('dlAgentInfo');
+  if (!btn || !info) return;
+  const show = (v) => {
+    const d = v.date ? new Date(v.date + 'T00:00:00').toLocaleDateString('ar-EG', { day: 'numeric', month: 'long', year: 'numeric' }) : '';
+    const mb = v.bytes ? (v.bytes / 1048576).toFixed(1) + ' ميجا' : '';
+    info.textContent = [v.version ? 'نسخة ' + v.version : '', d, mb].filter(Boolean).join(' · ');
+  };
+  try {
+    const r = await fetch('./downloads/latest.json', { cache: 'no-store' });
+    if (!r.ok) throw new Error('latest ' + r.status);
+    const v = await r.json();
+    const head = await fetch('./downloads/' + v.file, { method: 'HEAD', cache: 'no-store' });
+    if (!head.ok) throw new Error('file ' + head.status);
+    btn.href = './downloads/' + v.file;
+    btn.setAttribute('download', v.file);
+    show(v);
+  } catch (e) {
+    if (info.textContent === 'بجهّز النسخة…') info.textContent = 'النسخة مش متاحة دلوقتي.';
+  }
+})();
 
 </script>
 </body>
