@@ -1781,6 +1781,18 @@ export class Engine {
             choice = "قلق"; _rule = "cant_sleep"; toneGuarded = true; shapeTone = true;
           }
         }
+        // ---- an agreement phrase of two words is agreement, not warmth --------------------------------
+        // «اكيد طبعا» و«تمام والله» و«لا طبعا» و«اه اوووووي» read دافي: two-word agreements carry no feeling,
+        // the same way a one-word acknowledgement does not. Three-word phrases stay out.
+        {
+          const _ap = String(text || "").trim().replace(/[.،!؟?]+$/g, "").trim();
+          const _apt = _ap.split(/[\s،.:؛!؟\n]+/).filter(Boolean);
+          const AGREE_LEAD = new Set(["تمام","اكيد","أكيد","لا","لأ","اه","آه","ماشي","ماشى","طبعا","حاضر","اوك","أوك","نعم"]);
+          const AGREE_TAIL = new Set(["طبعا","والله","اكيد","أكيد","تمام","اووووي","اوووووي","اوي","أوي","يعني","كده","كدا"]);
+          if (_apt.length === 2 && AGREE_LEAD.has(_apt[0]) && AGREE_TAIL.has(_apt[1]) && choice === "دافي") {
+            choice = "محايد"; _rule = "agreement_phrase"; toneGuarded = true; shapeTone = true;
+          }
+        }
         // ---- a bare question word is a question, not blame -------------------------------------------
         // «ليه» on its own read متضايق six times in the trainer's rows, and «امال» and «ايه هم» too: the
         // interrogative is the whole message, so there is nothing to be annoyed at.
