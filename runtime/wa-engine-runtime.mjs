@@ -1692,7 +1692,7 @@ export class Engine {
           // rule out of a long sentence, and a contrast after it («بس انا زعلان») cancels the positivity.
           const DOUBLE_NEG = /(?:مفيش|مافيش)\s+(?:حاجه|حاجة|اي\s+حاجه|أي\s+حاجه)\s+(?:مش(?![\u0621-\u064A])|وحش(?:ه|ة)?(?![\u0621-\u064A]))/;
           const _dblToks = _n.split(/[\s،.:؛!؟\n]+/).filter(Boolean);
-          if (DOUBLE_NEG.test(_n) && _dblToks.length <= 4 && !/(?:بس|لكن)/.test(_n)) { choice = "محايد"; _rule = "double_negation"; toneGuarded = true; shapeTone = true; }
+          if (DOUBLE_NEG.test(_n) && _dblToks.length <= 6 && !/(?:بس|لكن)/.test(_n)) { choice = "محايد"; _rule = "double_negation"; toneGuarded = true; shapeTone = true; }
           else if (_negUnease) { choice = "قلق"; _rule = "negated_unease"; toneGuarded = true; shapeTone = true; }
           else if (_negPos) { choice = "متضايق"; _rule = "negated_positive_feeling"; toneGuarded = true; shapeTone = true; }
           else if (_cm && _negFeel && _toks.length <= 8) {
