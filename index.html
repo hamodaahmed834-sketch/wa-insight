@@ -6681,7 +6681,7 @@ function engineReadOf(text) {
   } catch (e) { return null; }
 }
 
-const SOURCE_AR = { rule: 'إجابة مباشرة', retrieval: 'من بنك الردود', generated: 'من المولّد', gen: 'من المولّد', reply: 'من المولّد' };
+const SOURCE_AR = { rule: 'إجابة مباشرة', intent: 'إجابة مباشرة', retrieval: 'من بنك الردود', generated: 'من المولّد', gen: 'من المولّد', reply: 'من المولّد' };
 
 async function chatSay(raw) {
   const text = String(raw == null ? '' : raw).trim();
@@ -6715,7 +6715,7 @@ async function chatSay(raw) {
   bot.textContent = out.reply;
   const eng = engineReadOf(text);
   // الرد المباشر (rule) مش محتاج شيبس النوع: سطر واحد نضيف بيقول إن ده جواب مباشر
-  const chips = out.source === 'rule'
+  const chips = (out.source === 'rule' || out.source === 'intent')
     ? '<span class="chip2 rule">إجابة مباشرة</span>'
     : [
         out.type ? `<span class="chip2">نوع: ${esc(out.type)}${typeof out.confidence === 'number' ? ' ' + pct(out.confidence) : ''}</span>` : '',
