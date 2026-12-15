@@ -148,7 +148,7 @@ const WARM_TONES = ["دافي", "مرح", "محايد"];
 // What counts as evidence of humour: a laughing emoji, laughter in the words, or an explicit joke marker.
 // The withdrawal and boundary family: these are never warm. Kept separate from the humour guard so the
 // two can be measured apart.
-const ACK_SET = new Set(["ماشي","ماشى","تمام","اوك","أوك","اوكي","أوكي","حاضر","طيب","طب","خلاص","ايوه","أيوه","ايوة","اه","آه","لا","لأ","نعم","اكيد","أكيد","بس","يعني"]);
+const ACK_SET = new Set(["ماشي","ماشى","تمام","اوك","أوك","اوكي","أوكي","حاضر","طيب","طب","ايوه","أيوه","ايوة","اه","آه","لا","لأ","نعم","اكيد","أكيد","بس","يعني"]);
 const WITHDRAWAL_FAMILY_RE = /(سيبني\s*في\s*حالي|سييبيني\s*في\s*حالي|سيبني\s*لوحدي|ابعد\s*عني|ابعدني\s*عنك|متكلمنيش|متكلمني|ملكش\s*دعوة\s*بيا|ملكش\s*دعوه\s*بيا|اخرج\s*من\s*حياتي|خلصت\s*الكلام\s*معاك|مش\s*عايز\s*اتكلم)/;
 // The other half of the humour guard. The layer never produces مرح from laughter: «😂😂» alone came back
 // محايد 23% and «ههههههه» alone is not a joke it recognises. So a marker has to force the reading, not
@@ -2114,8 +2114,8 @@ export class Engine {
     // it fixes 32 neutral rows that read as a feeling and breaks none.
     {
       const _ack = String(text || "").trim().replace(/[.،!؟?]+$/g, "").trim();
-      // «خلاص» alone is a dismissal, not agreement: the acknowledgement rule swallowed the cold reading
-      // the closing act had already earned.
+      // «خلاص» is not an acknowledgement at all: «ماشي» is agreement, «خلاص» is كفاية/بقى كده — a closing
+      // with surrender in it, so it is cold and it is not in the list.
       if (/^خلاص$/.test(_ack)) { toneReported = "بارد"; toneGuarded = true; }
       else if (ACK_SET.has(_ack) && toneReported && toneReported !== "محايد") { toneReported = "محايد"; toneGuarded = true; }
     }
