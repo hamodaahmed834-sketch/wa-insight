@@ -78,7 +78,28 @@
   .chatrow .st{color:var(--muted);font-size:12px;font-variant-numeric:tabular-nums;white-space:nowrap}
   .chatrow .st.done{color:var(--green)}
   .warnbox{background:rgba(255,159,10,.12);border:1px solid rgba(255,159,10,.35);border-radius:var(--r-sm);padding:12px 14px;font-size:13px;color:#ffd60a;line-height:1.55}
-a.ghost{background:var(--card2);color:var(--text);border:1px solid var(--line);padding:11px 16px;border-radius:var(--r-sm);font-family:var(--f);font-size:14px;cursor:pointer}a.ghost:hover{border-color:var(--tint)}</style>
+a.ghost{background:var(--card2);color:var(--text);border:1px solid var(--line);padding:11px 16px;border-radius:var(--r-sm);font-family:var(--f);font-size:14px;cursor:pointer}a.ghost:hover{border-color:var(--tint)}
+  /* ---- الشات: الموديل المدرَّب بيرد جوّه الصفحة ---- */
+  #chatLog{display:flex;flex-direction:column;gap:10px;margin:14px 0 2px;max-height:58vh;overflow-y:auto;padding:2px;scroll-behavior:smooth}
+  #chatLog:empty{display:none}
+  .bub{max-width:88%;padding:11px 14px;border-radius:18px;font-size:15.5px;line-height:1.65;white-space:pre-wrap;word-break:break-word;animation:rise .22s ease both}
+  .bub.me{align-self:flex-start;background:var(--tint);color:#fff;border-end-start-radius:6px}
+  .bub.bot{align-self:flex-end;background:var(--card2);border:1px solid var(--line);border-end-end-radius:6px}
+  .bub.bot.typing{padding:14px 16px}
+  .tdots{display:inline-flex;gap:5px;align-items:center}
+  .tdots i{width:7px;height:7px;border-radius:50%;background:var(--muted);display:block;animation:blink 1s infinite}
+  .tdots i:nth-child(2){animation-delay:.15s}.tdots i:nth-child(3){animation-delay:.3s}
+  @keyframes blink{0%,60%,100%{opacity:.25;transform:translateY(0)}30%{opacity:1;transform:translateY(-2px)}}
+  .meta{font-size:11.5px;color:var(--muted);margin-top:9px;display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+  .chip2{background:rgba(255,255,255,.07);border:1px solid var(--line);border-radius:999px;padding:2px 9px;font-size:11.5px;white-space:nowrap}
+  .ex{display:flex;gap:6px;flex-wrap:wrap;margin:12px 0 0}
+  .ex button{background:var(--card2);border:1px solid var(--line);color:var(--text);border-radius:999px;padding:7px 12px;font-size:12.5px;font-family:var(--f);cursor:pointer}
+  .ex button:hover{border-color:var(--tint)}
+  .stats{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:9px;margin-top:12px}
+  .stat{background:var(--card2);border-radius:var(--r-sm);padding:11px 12px}
+  .stat b{display:block;font-size:17px;letter-spacing:-.02em;line-height:1.3}
+  .stat span{font-size:11.5px;color:var(--muted)}
+</style>
 </head>
 <body>
 <header>
@@ -87,9 +108,12 @@ a.ghost{background:var(--card2);color:var(--text);border:1px solid var(--line);p
   <div class="row" id="dlAgentRow" style="margin:10px 0 0">
     <a class="ghost" id="dlAgent" href="./downloads/wa-engine-v13-2026-12-15.mjs" download="wa-engine-v13-2026-12-15.mjs">تحميل الإيجنت</a>
     <span class="note" id="dlAgentInfo">بجهّز النسخة…</span>
+    <a class="ghost" id="dlModel" href="./models/wa-model.js" download>تحميل الموديل</a>
+    <span class="note" id="dlModelInfo"></span>
   </div>
   <div class="tabs">
-    <button class="tab on" data-tab="scen">سيناريوهات</button>
+    <button class="tab on" data-tab="chat">شات</button>
+    <button class="tab" data-tab="scen">سيناريوهات</button>
     <button class="tab" data-tab="report">التقرير</button>
     <button class="tab" data-tab="tester">اختبر جملة</button>
     <button class="tab" data-tab="log">السجل</button>
@@ -102,6 +126,34 @@ a.ghost{background:var(--card2);color:var(--text);border:1px solid var(--line);p
 </header>
 <main>
 
+  <section id="tab-chat">
+    <div class="card">
+      <h2>اتكلم مع الإيجنت</h2>
+      <details class="note"><summary>؟</summary>الرد بيطلع من الموديل اللي اتدرب على السيناريوهات وأزواج الحوار: بيقرا نوع الرسالة ونبرتها الأول، وبعدين يرد — إما من بنك الردود اللي اتبنى من التدريب، أو من المولّد. كل حاجة بتحصل جوّه المتصفح: مفيش سيرفر ومفيش رسالة بتطلع من جهازك. تحت كل رد مكتوب اللي الموديل قراه ومصدر الرد.</details>
+      <div id="chatLog"></div>
+      <div class="ex" id="chatEx">
+        <button type="button" data-ex="عامل ايه">عامل ايه</button>
+        <button type="button" data-ex="انت اخبارك ايه">انت اخبارك ايه</button>
+        <button type="button" data-ex="انا مضايق من كلامك">انا مضايق من كلامك</button>
+        <button type="button" data-ex="هتيجي بكرة الساعة كام">هتيجي بكرة الساعة كام</button>
+      </div>
+      <div class="row" style="margin:12px 0 0">
+        <input type="text" id="chatIn" placeholder="اكتب رسالتك…" style="flex:1;min-width:200px" autocomplete="off">
+        <button class="go" id="chatSend">ابعت</button>
+      </div>
+      <div class="note" id="chatState" style="margin-top:9px">الموديل بيحمّل أول ما تفتح التاب.</div>
+    </div>
+    <div class="card" id="trainCard">
+      <h2>تفاصيل التدريب</h2>
+      <div class="note" id="trainNote">بقرأ الأرقام من agent-stats.json…</div>
+      <div class="stats" id="trainStats"></div>
+      <div class="row" style="margin:14px 0 0">
+        <button class="go" id="dlAllChat" style="background:var(--card2);color:var(--text);border:1px solid var(--line)">تحميل كل السيناريوهات</button>
+        <span class="note" id="dlProgChat">الملف الكامل بيتجمّع في المتصفح من الأجزاء المشفّرة.</span>
+      </div>
+    </div>
+  </section>
+
   <section id="lockCard" class="card hidden">
     <h2>محادثاتي — مقفولة</h2>
     <details class="note"><summary>؟</summary>المحادثات الحقيقية متشفّرة (AES-256-GCM، مفتاح من كلمة السر بـPBKDF2). مفيش أي نص مقروء في الصفحة ولا في المستودع. اكتب كلمة السر، وفك التشفير بيحصل هنا على جهازك — كلمة السر نفسها مش بتتبعت لأي حتة.</details>
@@ -112,7 +164,7 @@ a.ghost{background:var(--card2);color:var(--text);border:1px solid var(--line);p
     <p class="note" id="lockMsg"></p>
   </section>
 
-  <section id="tab-scen">
+  <section id="tab-scen" class="hidden">
     <div class="card">
       <div class="row" style="gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px">
         <button class="go" id="newScen">سيناريو جديد</button><button class="go" id="dlAll" style="background:var(--card2);color:var(--ink);border:1px solid var(--line)">تحميل كل السيناريوهات</button><span class="note" id="dlProg"></span>
@@ -121,7 +173,7 @@ a.ghost{background:var(--card2);color:var(--text);border:1px solid var(--line);p
       <div id="scenOut"></div>
     </div>
   </section>
-  <section id="tab-report">
+  <section id="tab-report" class="hidden">
   <section id="queueCard" class="card">
     <div class="row" style="justify-content:space-between;align-items:baseline">
       <h2 style="margin:0">طابور الوسوم</h2>
@@ -5022,6 +5074,12 @@ for (const tab of document.querySelectorAll('.tab')) {
     const modelTab = $('tab-model');
     if (modelTab) modelTab.classList.toggle('hidden', tab.dataset.tab !== 'model');
     $('tab-log').classList.toggle('hidden', tab.dataset.tab !== 'log');
+    const chatTab = $('tab-chat');
+    if (chatTab) {
+      const onChat = tab.dataset.tab === 'chat';
+      chatTab.classList.toggle('hidden', !onChat);
+      if (onChat) chatBoot();
+    }
     const scenTab = $('tab-scen');
     if (scenTab) {
       const on = tab.dataset.tab === 'scen';
@@ -6480,6 +6538,227 @@ if (location.hash === '#demo') { $('input').value = DEMO; setTimeout(() => $('ru
     show(v);
   } catch (e) {
     if (info.textContent === 'بجهّز النسخة…') info.textContent = 'النسخة مش متاحة دلوقتي.';
+  }
+})();
+
+// ---- الشات: الموديل المدرَّب، شغال في المتصفح من غير سيرفر ----------------------
+// models/wa-model.js بيتحمّل أول ما تفتح تاب الشات، مش مع الصفحة.
+let WA = null;
+let WA_REQ = null;
+let chatBooted = false;
+
+function chatBubble(who, text) {
+  const log = $('chatLog');
+  const el = document.createElement('div');
+  el.className = 'bub ' + (who === 'me' ? 'me' : 'bot');
+  el.textContent = text;
+  log.appendChild(el);
+  log.scrollTop = log.scrollHeight;
+  return el;
+}
+
+// الملف اللي بيتحمّل بيتحدد من models/latest.json، فنسخة جديدة = ملف جديد + رقم نسخة،
+// من غير ما الصفحة تتعدّل
+async function waModelFile() {
+  try {
+    const r = await fetch('./models/latest.json', { cache: 'no-store' });
+    if (r.ok) {
+      const v = await r.json();
+      if (v && v.file) return { url: './models/' + v.file + (v.version ? '?v=' + encodeURIComponent(v.version) : ''), version: v.version || null };
+    }
+  } catch (e) {}
+  return { url: './models/wa-model.js', version: null };
+}
+
+function waLoad() {
+  if (WA) return Promise.resolve(WA);
+  if (WA_REQ) return WA_REQ;
+  WA_REQ = waModelFile().then((f) => new Promise((resolve, reject) => {
+    const s = document.createElement('script');
+    s.src = f.url;
+    s.onload = () => {
+      try {
+        const M = window.WaModel || window.waModel || window.WA_MODEL;
+        if (!M) throw new Error('الملف محمّل بس مفيش واجهة waModel');
+        WA = (typeof M.load === 'function') ? M.load() : M;
+        resolve(WA);
+      } catch (e) { reject(e); }
+    };
+    s.onerror = () => reject(new Error('ملف الموديل مش موجود على الصفحة'));
+    document.head.appendChild(s);
+  }));
+  return WA_REQ;
+}
+
+// قراءة محرك الصفحة جنب قراءة الموديل: الاتنين بيقروا الرسالة، وده اللي بيخلي
+// الشات مربوط بالمحرك مش بس بالموديل
+function engineReadOf(text) {
+  if (!ENGINE) return null;
+  try {
+    const r = readMessage(text);
+    if (!r) return null;
+    const move = (typeof r.move === 'string' && r.move.trim()) ? r.move.trim() : null;
+    const ml = r.model_labels || {};
+    const tone = (ml.tone && ml.tone.label) || (typeof r.tone_reported === 'string' ? r.tone_reported : null);
+    return { move, tone };
+  } catch (e) { return null; }
+}
+
+const SOURCE_AR = { retrieval: 'من بنك الردود', generated: 'من المولّد', gen: 'من المولّد', reply: 'من المولّد' };
+
+async function chatSay(raw) {
+  const text = String(raw == null ? '' : raw).trim();
+  if (!text) return;
+  $('chatIn').value = '';
+  chatBubble('me', text);
+  const bot = chatBubble('bot', '');
+  bot.classList.add('typing');
+  bot.innerHTML = '<span class="tdots"><i></i><i></i><i></i></span>';
+  const t0 = performance.now();
+  let out = null, bad = null;
+  try {
+    const m = await waLoad();
+    out = m.reply(text);
+    if (!out || !out.reply) {
+      const c = (m.classify ? m.classify(text) : null) || {};
+      out = { type: c.type, tone: c.tone, reply: '', source: '—' };
+    }
+  } catch (e) { bad = e; }
+  const wait = 260 - (performance.now() - t0);
+  if (wait > 0) await new Promise((r) => setTimeout(r, wait));
+  bot.classList.remove('typing');
+  if (bad || !out || !out.reply) {
+    bot.textContent = 'مش قادر أرد دلوقتي' + (bad && bad.message ? ' — ' + bad.message : '') + '.';
+    bot.style.color = 'var(--muted)';
+    $('chatState').textContent = 'الموديل مش محمّل.';
+    return;
+  }
+  bot.textContent = out.reply;
+  const eng = engineReadOf(text);
+  const chips = [
+    out.type ? `<span class="chip2">نوع: ${esc(out.type)}${typeof out.confidence === 'number' ? ' ' + pct(out.confidence) : ''}</span>` : '',
+    out.tone ? `<span class="chip2">نبرة: ${esc(out.tone)}</span>` : '',
+    `<span class="chip2">${esc(SOURCE_AR[out.source] || out.source || '—')}</span>`,
+    eng && eng.move ? `<span class="chip2">المحرك: ${esc(eng.move)}</span>` : '',
+  ].filter(Boolean).join('');
+  const meta = document.createElement('div');
+  meta.className = 'meta';
+  meta.innerHTML = chips;
+  bot.appendChild(meta);
+  $('chatLog').scrollTop = $('chatLog').scrollHeight;
+  $('chatState').textContent = 'الموديل جاهز — بيشتغل على جهازك.';
+  if (document.activeElement && document.activeElement.id !== 'chatIn') $('chatIn').focus();
+}
+
+function chatBoot() {
+  if (chatBooted) return;
+  chatBooted = true;
+  $('chatState').textContent = 'بحمّل الموديل…';
+  waLoad().then(() => { $('chatState').textContent = 'الموديل جاهز — بيشتغل على جهازك.'; })
+    .catch((e) => { $('chatState').textContent = 'الموديل مش راضي يحمّل: ' + (e && e.message ? e.message : e); });
+  loadTrainStats();
+}
+
+document.addEventListener('click', (ev) => {
+  const b = ev.target;
+  if (b && b.id === 'chatSend') chatSay($('chatIn').value);
+  if (b && b.dataset && b.dataset.ex) chatSay(b.dataset.ex);
+});
+document.addEventListener('keydown', (ev) => {
+  if (ev.target && ev.target.id === 'chatIn' && ev.key === 'Enter') { ev.preventDefault(); chatSay($('chatIn').value); }
+});
+
+// زر التحميل الكامل في تاب الشات بيشغّل نفس مسار تاب السيناريوهات، والتقدم بيتنسخ هنا
+document.addEventListener('click', (ev) => {
+  if (ev.target && ev.target.id === 'dlAllChat') { const b = $('dlAll'); if (b) b.click(); }
+});
+(() => {
+  const src = $('dlProg'), dst = $('dlProgChat');
+  if (!src || !dst || !window.MutationObserver) return;
+  new MutationObserver(() => { dst.textContent = src.textContent; }).observe(src, { childList: true, characterData: true, subtree: true });
+})();
+
+// ---- تفاصيل التدريب: الأرقام بتتقرا من agent-stats.json في جذر الموقع ----------
+// مفيش رقم ثابت في الصفحة: الملف بيتغيّر مع كل دفعة، والصفحة بتعرض اللي فيه.
+const STAT_FIELDS = [
+  { label: 'سيناريوهات', keys: ['scenarios', 'scenario', 'scenarioCount', 'scen'] },
+  { label: 'سطور', keys: ['lines', 'lineCount', 'totalLines'] },
+  { label: 'كلمات', keys: ['words', 'wordCount', 'totalWords', 'tokens'] },
+  { label: 'كلمات مختلفة', keys: ['uniqueWords', 'distinctWords', 'uniqWords', 'vocabulary', 'vocab', 'vocabSize'] },
+  { label: 'أجزاء', keys: ['parts', 'partCount', 'chunks'] },
+  { label: 'أزواج حوار', keys: ['pairs', 'dialoguePairs', 'dialogPairs', 'dlgPairs', 'pairCount'] },
+  { label: 'رسائل مسمّاة', keys: ['labelled', 'labeled', 'labelledMessages', 'labeledMessages', 'annotated', 'labels'] },
+  { label: 'حجم الموديل', keys: ['modelSize', 'modelBytes', 'size', 'bytes', 'modelSizeMb'], bytes: true },
+  { label: 'النسخة', keys: ['version', 'modelVersion'] },
+  { label: 'التاريخ', keys: ['date', 'updated', 'generatedAt', 'updatedAt', 'ts'] },
+];
+const normKey = (k) => String(k).toLowerCase().replace(/[^a-z0-9\u0600-\u06FF]/g, '');
+function flattenStats(o, out, depth) {
+  if (!o || typeof o !== 'object' || depth > 2) return out;
+  for (const [k, v] of Object.entries(o)) {
+    if (v && typeof v === 'object' && !Array.isArray(v)) flattenStats(v, out, depth + 1);
+    else out[normKey(k)] = v;
+  }
+  return out;
+}
+function fmtStat(v, field) {
+  if (v === null || v === undefined || v === '') return '—';
+  if (field.bytes) {
+    const n = Number(v);
+    if (!isFinite(n)) return esc(String(v));
+    return n > 1024 * 1024 ? (n / 1048576).toFixed(1) + ' ميجا' : Math.round(n / 1024) + ' كيلو';
+  }
+  if (typeof v === 'number') return ar(v);
+  const s = String(v);
+  const d = new Date(s);
+  if (/^\d{4}-\d{2}-\d{2}/.test(s) && !isNaN(d)) {
+    return d.toLocaleDateString('ar-EG', { day: 'numeric', month: 'long', year: 'numeric' });
+  }
+  return esc(s);
+}
+async function loadTrainStats() {
+  const box = $('trainStats'), note = $('trainNote');
+  if (!box || !note) return;
+  try {
+    const [r, modelInfo] = await Promise.all([
+      fetch('./agent-stats.json', { cache: 'no-store' }),
+      fetch('./models/latest.json', { cache: 'no-store' }).then((x) => (x.ok ? x.json() : null)).catch(() => null),
+    ]);
+    if (!r.ok) throw new Error('stats ' + r.status);
+    const raw = await r.json();
+    // نسخة الموديل وحجمه من models/latest.json لو الملف الإحصائي مش فيهم
+    const flat = Object.assign(modelInfo ? flattenStats({ modelBytes: modelInfo.bytes, version: modelInfo.version, date: modelInfo.date }, {}, 0) : {}, flattenStats(raw, {}, 0));
+    const rows = STAT_FIELDS.map((f) => {
+      const k = f.keys.map(normKey).find((x) => x in flat);
+      if (k === undefined) return '';
+      return `<div class="stat"><b>${fmtStat(flat[k], f)}</b><span>${f.label}</span></div>`;
+    }).join('');
+    box.innerHTML = rows || '<div class="note">الملف موجود بس مفيش أرقام أعرفها.</div>';
+    note.textContent = raw.updated ? 'آخر تحديث: ' + fmtStat(raw.updated, {}) : 'الأرقام دي متولّدة من خط التدريب والنشر.';
+  } catch (e) {
+    box.innerHTML = '';
+    note.textContent = 'أرقام التدريب لسه ما وصلتش — الملف agent-stats.json مش منشور.';
+  }
+}
+
+// الشات هو التاب اللي الصفحة بتفتح عليه، فالموديل يبدأ يحمّل من أول فتحة
+chatBoot();
+
+// ---- زر تحميل الموديل: بيقرا models/latest.json عشان الزر يشاور على آخر نسخة ----
+(async () => {
+  const btn = document.getElementById('dlModel'), info = document.getElementById('dlModelInfo');
+  if (!btn || !info) return;
+  try {
+    const r = await fetch('./models/latest.json', { cache: 'no-store' });
+    if (!r.ok) throw new Error('latest ' + r.status);
+    const v = await r.json();
+    btn.href = './models/' + v.file;
+    btn.setAttribute('download', v.file);
+    const d = v.date ? new Date(v.date + 'T00:00:00').toLocaleDateString('ar-EG', { day: 'numeric', month: 'long', year: 'numeric' }) : '';
+    const mb = v.bytes ? (v.bytes / 1048576).toFixed(1) + ' ميجا' : '';
+    info.textContent = [v.version ? 'نسخة ' + v.version : '', d, mb].filter(Boolean).join(' · ');
+  } catch (e) {
+    info.textContent = 'النسخة مش متاحة دلوقتي.';
   }
 })();
 
