@@ -160,7 +160,7 @@ a.ghost{background:var(--card2);color:var(--text);border:1px solid var(--line);p
   body.kbd .composer{padding:6px 0 8px}
   body.kbd #chatLog{min-height:120px;padding-top:6px}
   /* مؤشر السحب للتحديث */
-  #ptr{position:fixed;top:0;left:50%;transform:translate(-50%,-40px);z-index:60;background:var(--card);border:1px solid var(--line);color:var(--text);border-radius:999px;padding:6px 14px;font-size:12.5px;opacity:0;transition:opacity .15s ease,transform .1s ease;pointer-events:none;white-space:nowrap}
+  #ptr{position:fixed;top:calc(var(--hdr,120px) + 10px);left:50%;transform:translate(-50%,-46px);z-index:60;background:var(--card);border:1px solid var(--line);color:var(--text);border-radius:999px;padding:6px 14px;font-size:12.5px;opacity:0;transition:opacity .15s ease,transform .1s ease;pointer-events:none;white-space:nowrap}
   #ptr.on{opacity:1}
   /* كارت القفل بيطلع شريط أسود تحت الإنبوت في تاب الشات — بيتشال منه وبيفضل في باقي التابات */
   body.chat-mode #lockCard{display:none}
@@ -171,7 +171,7 @@ a.ghost{background:var(--card2);color:var(--text);border:1px solid var(--line);p
   <div class="hdline"><h1>محرك تحليل العلاقات — واتساب</h1></div>
   <div class="sub" id="sub">محرك إحصائي + موديل مدرَّب عندنا — مفيش نموذج جاهز في المسار</div>
   <div class="row" id="dlAgentRow" style="margin:10px 0 0">
-    <a class="ghost" id="dlAgent" href="./downloads/wa-agent-1.1.0.js" download="wa-agent-1.1.0.js">تحميل الإيجنت (محرك + موديل)</a>
+    <a class="ghost" id="dlAgent" href="./downloads/wa-agent-1.2.0.js" download="wa-agent-1.2.0.js">تحميل الإيجنت (محرك + موديل)</a>
     <span class="note" id="dlAgentInfo">بجهّز النسخة…</span>
     <a class="ghost" id="dlAgentReadme" href="./downloads/wa-agent-1.1.0-README-ar.md" download="wa-agent-1.1.0-README-ar.md">README</a>
     <a class="ghost" id="dlModel" href="./models/wa-model.js" download>تحميل الموديل</a>
@@ -6974,7 +6974,7 @@ function refreshDlLine() {
   let startY = 0, dy = 0, active = false;
   const host = () => document.querySelector('body.chat-mode #chatLog') || document.scrollingElement || document.body;
   const typing = () => { const a = document.activeElement; return !!a && (a.tagName === 'INPUT' || a.tagName === 'TEXTAREA' || a.isContentEditable); };
-  const hide = () => { ind.classList.remove('on'); ind.style.transform = 'translate(-50%,-40px)'; ind.style.opacity = '0'; };
+  const hide = () => { ind.classList.remove('on'); ind.style.transform = 'translate(-50%,-46px)'; ind.style.opacity = '0'; };
   document.addEventListener('touchstart', (e) => {
     if (typing() || e.touches.length !== 1) return;
     const h = host();
@@ -6990,7 +6990,7 @@ function refreshDlLine() {
     const d = Math.min(dy, 140);
     ind.classList.add('on');
     ind.style.opacity = String(Math.min(1, d / 60));
-    ind.style.transform = 'translate(-50%,' + Math.round(d - 44) + 'px)';
+    ind.style.transform = 'translate(-50%,' + Math.round(d - 50) + 'px)';
     ind.textContent = d >= THRESH ? 'سيب للتحديث' : 'اسحب للتحديث';
   }, { passive: true });
   document.addEventListener('touchend', () => {
