@@ -1078,7 +1078,7 @@ export class Engine {
           const _gt = String(text || "");
           const _gtoks = _gt.trim().split(/[\s،.:؛!؟\n]+/).filter(Boolean).length;
           const GREET_OPEN = /^\s*(?:اهلا|أهلا|هلا|هاي|سلام|صباح|صباحو|مساء|ازيك|إزيك|ازيكم|عامل|عامله|عاملة|عاملين|وحشني|وحشتيني|يسعد)/;
-          const WARM_MARK = /(وحشتني|وحشني|وحشتيني|حبيبي|حبيبتي|بحبك|تحبك|بيحبك|عايزك|عايزاك|قلبي|روحي|🥹|❤️|🥰|😍|🌹)/;
+          const WARM_MARK = /(وحشتني|وحشني|وحشتيني|حبيبي|حبيبتي|بحبك|تحبك|بيحبك|عايزك|عايزاك|قلبي|روحي|عزيزي|عزيزتي|🥹|❤️|🥰|😍|🌹)/;
           if (greeting && !hostile && (_gtoks <= 6 || GREET_OPEN.test(_gt) || WARM_MARK.test(_gt))) { choice = "دافي"; _rule = "greeting_warm"; toneGuarded = true; }
         }
         // Laughter forces the reading. Measured on the shipped build: the layer produced مرح on 2 of the
@@ -1779,6 +1779,19 @@ export class Engine {
           const _stoks = _sl.split(/[\s،.:؛!؟\n]+/).filter(Boolean);
           if (_stoks.length <= 6 && /(?:^|[\s،.:؛!؟\n])(?:و|ف)?مش\s+(?:عارف|عارفه|قادر)(?:ه|ة)?\s+(?:انام|أنام|انم)(?![\u0621-\u064A])/.test(_sl)) {
             choice = "قلق"; _rule = "cant_sleep"; toneGuarded = true; shapeTone = true;
+          }
+        }
+        // ---- a bare question word is a question, not blame -------------------------------------------
+        // «ليه» on its own read متضايق six times in the trainer's rows, and «امال» and «ايه هم» too: the
+        // interrogative is the whole message, so there is nothing to be annoyed at.
+        {
+          const _q = String(text || "").trim().replace(/[.،!؟?]+$/g, "").trim();
+          const _qt = _q.split(/[\s،.:؛!؟\n]+/).filter(Boolean);
+          const QWORD = /^(?:ليه|لي|امال|أمال|ايه|إيه|ازاي|إزاي|فين|مين|كام|اشمعنا|اشمعنى|يعني|طب|عشان ايه|ايه السبب|إيه السبب)(?![\u0621-\u064A])/;
+          const MOOD_IN_Q = /(زعلان|زعلانه|متضايق|مضايق|حزين|تعبان|زهقت|مخنوق|قلقان|خايف|غاضب|غضبان|كره|قرف)/;
+          if (QWORD.test(_q) && _qt.length <= 2 && !MOOD_IN_Q.test(_q)
+              && ["متضايق", "غاضب", "بارد", "حزين", "قلق"].includes(choice)) {
+            choice = "محايد"; _rule = "bare_question"; toneGuarded = true; shapeTone = true;
           }
         }
         // ---- a mood word with «خلاص» keeps its feeling ------------------------------------------------
