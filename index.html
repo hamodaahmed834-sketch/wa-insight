@@ -6744,6 +6744,10 @@ function engineReadOf(text) {
 
 const SOURCE_AR = { rule: 'إجابة مباشرة', intent: 'إجابة مباشرة', unknown: 'مش متأكد', retrieval: 'من بنك الردود', generated: 'من المولّد', gen: 'من المولّد', reply: 'من المولّد' };
 
+// ذاكرة المحادثة: آخر ٤ رسايل من المستخدم بتتمرر مع كل نداء، ونفس instance الموديل بيفضل عايش
+// (waLoad بترجّع نفس النسخة)، فالحالة الداخلية مش بتتصفّر مع كل رسالة.
+const CHAT_HISTORY = [];
+
 async function chatSay(raw) {
   const text = String(raw == null ? '' : raw).trim();
   if (!text) return;
@@ -6758,7 +6762,9 @@ async function chatSay(raw) {
   let out = null, bad = null;
   try {
     const m = await waLoad();
-    out = m.reply(text);
+    out = m.reply(text, null, CHAT_HISTORY.slice(-4));
+    CHAT_HISTORY.push(text);
+    while (CHAT_HISTORY.length > 4) CHAT_HISTORY.shift();
     if (!out || !out.reply) {
       const c = (m.classify ? m.classify(text) : null) || {};
       out = { type: c.type, tone: c.tone, reply: '', source: '—' };
