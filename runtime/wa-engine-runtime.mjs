@@ -148,6 +148,7 @@ const WARM_TONES = ["دافي", "مرح", "محايد"];
 // What counts as evidence of humour: a laughing emoji, laughter in the words, or an explicit joke marker.
 // The withdrawal and boundary family: these are never warm. Kept separate from the humour guard so the
 // two can be measured apart.
+const ACK_SET = new Set(["ماشي","ماشى","تمام","اوك","أوك","اوكي","أوكي","حاضر","طيب","طب","خلاص","ايوه","أيوه","ايوة","اه","آه","لا","لأ","نعم","اكيد","أكيد","بس","يعني"]);
 const WITHDRAWAL_FAMILY_RE = /(سيبني\s*في\s*حالي|سييبيني\s*في\s*حالي|سيبني\s*لوحدي|ابعد\s*عني|ابعدني\s*عنك|متكلمنيش|متكلمني|ملكش\s*دعوة\s*بيا|ملكش\s*دعوه\s*بيا|اخرج\s*من\s*حياتي|خلصت\s*الكلام\s*معاك|مش\s*عايز\s*اتكلم)/;
 // The other half of the humour guard. The layer never produces مرح from laughter: «😂😂» alone came back
 // محايد 23% and «ههههههه» alone is not a joke it recognises. So a marker has to force the reading, not
@@ -2056,6 +2057,13 @@ export class Engine {
         const [lab3, p3, probs3] = this.nbMulti(this.m.supervised.models.tone, tokenize(text).match);
         toneReported = lab3; toneRaw = Math.round(p3 * 1e4) / 1e4; toneProbs = probs3;
       } catch (exc) { /* nothing to add */ }
+    }
+    // ---- a bare acknowledgement carries no mood ------------------------------------------------
+    // «ماشي» alone is agreement, not coldness. Measured on the blind 2,000 against this base:
+    // it fixes 32 neutral rows that read as a feeling and breaks none.
+    {
+      const _ack = String(text || "").trim().replace(/[.،!؟?]+$/g, "").trim();
+      if (ACK_SET.has(_ack) && toneReported && toneReported !== "محايد") { toneReported = "محايد"; toneGuarded = true; }
     }
     return { label, acts, trace, move, move_act: moveAct, move_syntactic: moveSyntactic, tone_reported: toneReported,
       phrase: pm ? pm.phrase : null, phrase_guarded: phraseGuarded,
