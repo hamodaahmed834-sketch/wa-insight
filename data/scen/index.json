@@ -1,7 +1,7 @@
 {
  "format": "wa-scen-index-1",
- "count": 149552,
- "lines": 7920358,
+ "count": 155561,
+ "lines": 8232782,
  "part_size": 300,
  "parts": [
   {
@@ -2496,8 +2496,108 @@
   },
   {
    "file": "data/scen/part-499.enc.json",
-   "count": 152,
-   "lines": 8512
+   "count": 300,
+   "lines": 15616
+  },
+  {
+   "file": "data/scen/part-500.enc.json",
+   "count": 300,
+   "lines": 14400
+  },
+  {
+   "file": "data/scen/part-501.enc.json",
+   "count": 300,
+   "lines": 14400
+  },
+  {
+   "file": "data/scen/part-502.enc.json",
+   "count": 300,
+   "lines": 14400
+  },
+  {
+   "file": "data/scen/part-503.enc.json",
+   "count": 300,
+   "lines": 14400
+  },
+  {
+   "file": "data/scen/part-504.enc.json",
+   "count": 300,
+   "lines": 15552
+  },
+  {
+   "file": "data/scen/part-505.enc.json",
+   "count": 300,
+   "lines": 16800
+  },
+  {
+   "file": "data/scen/part-506.enc.json",
+   "count": 300,
+   "lines": 16800
+  },
+  {
+   "file": "data/scen/part-507.enc.json",
+   "count": 300,
+   "lines": 16800
+  },
+  {
+   "file": "data/scen/part-508.enc.json",
+   "count": 300,
+   "lines": 16800
+  },
+  {
+   "file": "data/scen/part-509.enc.json",
+   "count": 300,
+   "lines": 15640
+  },
+  {
+   "file": "data/scen/part-510.enc.json",
+   "count": 300,
+   "lines": 14400
+  },
+  {
+   "file": "data/scen/part-511.enc.json",
+   "count": 300,
+   "lines": 14400
+  },
+  {
+   "file": "data/scen/part-512.enc.json",
+   "count": 300,
+   "lines": 14400
+  },
+  {
+   "file": "data/scen/part-513.enc.json",
+   "count": 300,
+   "lines": 14400
+  },
+  {
+   "file": "data/scen/part-514.enc.json",
+   "count": 300,
+   "lines": 15536
+  },
+  {
+   "file": "data/scen/part-515.enc.json",
+   "count": 300,
+   "lines": 16800
+  },
+  {
+   "file": "data/scen/part-516.enc.json",
+   "count": 300,
+   "lines": 16800
+  },
+  {
+   "file": "data/scen/part-517.enc.json",
+   "count": 300,
+   "lines": 16800
+  },
+  {
+   "file": "data/scen/part-518.enc.json",
+   "count": 300,
+   "lines": 16800
+  },
+  {
+   "file": "data/scen/part-519.enc.json",
+   "count": 161,
+   "lines": 8992
   }
  ]
 }
