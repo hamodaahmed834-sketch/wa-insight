@@ -2550,7 +2550,7 @@ globalThis.WA_PLAN_LEX = ["عشان", "حاجه", "معاك", "عليك", "بل�
     for (let i = 0; i < tokens.length; i++) {
       const bareRaw0 = tokens[i].replace(/[،,.؟?!؛:()\[\]]/g, "");
       // "عليّ" is "on me", not the name Ali
-      if (bareRaw0 === "عليّ" || bareRaw0 === "علي") { out.push(tokens[i]); continue; }
+      if (bareRaw0 === "عليّ" || bareRaw0 === "علي" || bareRaw0 === "على") { out.push(tokens[i]); continue; }
       const bareRaw = bareRaw0;
       const bare = normalize(bareRaw);
       if ((NAME_SET.has(bareRaw) || NAME_SET.has(bare)) && !allowed.has(bareRaw) && !allowed.has(bare)) {
@@ -4057,6 +4057,27 @@ globalThis.WA_PLAN_LEX = ["عشان", "حاجه", "معاك", "عليك", "بل�
     const n = /^\d+$/.test(word) ? Number(word) : NUM_WORDS[word];
     return typeof n === "number" ? n : null;
   }
+  // a scenario is built from parts, and the parts rotate: the same question never gets the same line twice
+  let SCEN_TURN = 0;
+  const S_WHO = [
+    [/(اختك|اخبك)/, "اختي"], [/(امك)/, "امي"], [/(مراتك|جوزتك)/, "مراتي"],
+    [/(بنتك)/, "بنتي"], [/(صاحبتك)/, "صاحبتي"], [/(خالتك)/, "خالتي"], [/(بنت الجيران)/, "بنت الجيران"]
+  ];
+  const S_DESC = ["الشرموطة", "العبيطة", "المجنونة", "المتناكة", "الحايبة", "الشرموطة الكلبة", "الوسخة"];
+  const S_STATE = ["هيجانة", "مولعة", "مش قادرة تستنى", "جسمها سايح", "غرقانة شهوة", "بتحرق من الهيجان"];
+  const S_MOTION = ["بتتنطط على زبري", "بتتلوّى تحت مني", "بتفتح رجليها", "بتزحف عليّ",
+                    "بتدعك كسها", "بتترعش من تحت", "بتشد في هدومها"];
+  const S_RESULT = ["وكسها بينقط", "وزبرك يشد", "وهتصرخ", "وهتتشنج", "وهتنزل بسرعة", "وكسها بيولّع"];
+  const S_ORDER = ["تعالى نيكها.", "دخّل زبرك فيها.", "ريح زبرك فيها.", "جيب لبنك فيها.", "افشخها نيك."];
+  function composeScenario(text, avoid) {
+    const t = normText(String(text || ""));
+    let who = "هي";
+    for (const [re, mine] of S_WHO) if (re.test(t)) { who = mine; break; }
+    const n = SCEN_TURN++;
+    const pick = (arr, k) => arr[(n * k + k) % arr.length];
+    return who + " " + pick(S_DESC, 3) + " هتبقى " + pick(S_STATE, 5) + " و" + pick(S_MOTION, 5)
+      + " من كتر هيجانها " + pick(S_RESULT, 7) + ". " + pick(S_ORDER, 7);
+  }
   const DUAL = { "يومين": 2, "اسبوعين": 2, "شهرين": 2, "سنتين": 2, "ساعتين": 2 };
   function timeMathRoute(text, now, avoid, hist) {
     const t = foldDigits(normText(String(text || "")));
@@ -4180,19 +4201,10 @@ globalThis.WA_PLAN_LEX = ["عشان", "حاجه", "معاك", "عليك", "بل�
     {
       const sexual = /(زبر|زبري|كس|كسي|كسها|طيز|طيزها|نيكني|نيك|متناك|شرموط|بزاز|لبن)/.test(t);
       const scenario = /^لو(\s|$)/.test(t) && /(هتعمل|هتعملي|هتعملوا|تعمل ايه|تعمل اي|هيحصل|هيحصلها)/.test(t);
-      if (sexual && scenario) {
-        const onMe = /(على زبري|علي زبري|على زبي|قعدت على|قعد على)/.test(t);
-        const wife = /(مراتك|جوزتك)/.test(t);
-        const sis = /(اختك|امك|بنتك)/.test(t);
-        let line;
-        if (wife) line = "هقولهالك قدامك، ومش هسيبها مني. تعالى نيكها.";
-        else if (sis) line = "هحطها تحت مني وأخش فيها وأخليها تتشنج. تعالى نيكها.";
-        else if (onMe) line = "هسندك على السرير وأخش فيك على الآخر. ريح زبرك في كسي.";
-        else line = "هفتح رجليك وأخش فيك كله، وأخليك تتشنج تحت مني. ريح زبرك في كسي.";
-        return { reply: fresh([line,
-                               "هدخل فيها على طول وأمشي بسرعة، وأسمعك بتتشنج. تعالى نيكها.",
-                               "هقلبها تحت مني لحد ما تنزل. دخّل زبرك فيها."], avoid),
-                 kind: "intent", type: "مداعبة", tone: "قريب", intent: "مداعبة جنسية", confidence: 1, trusted: 1 };
+      const kinHere2 = /(اختك|اخبك|امك|مراتك|بنتك|صاحبتك|خالتك|جوزتك|بنت الجيران)/.test(t);
+      if (scenario && (sexual || kinHere2)) {
+        return { reply: composeScenario(t, avoid), kind: "intent", type: "مداعبة", tone: "قريب",
+                 intent: "مداعبة جنسية", confidence: 1, trusted: 1, noPersonFlip: true };
       }
     }
     // 2y) a suggestion question gets a suggestion, not an opinion template
@@ -6686,7 +6698,7 @@ globalThis.WA_PLAN_LEX = ["عشان", "حاجه", "معاك", "عليك", "بل�
       ruled.reply = noPraiseForQuestion(ruled.reply, text);
     }
     if (ruled && ruled.reply && String(ruled.kind || "").indexOf("safe:") !== 0) {
-      ruled.reply = matchPerson(ruled.reply, text);
+      if (!ruled.noPersonFlip) ruled.reply = matchPerson(ruled.reply, text);
       const sensual = /مداعبة/.test(String(ruled.type || "") + " " + String(ruled.intent || ""));
       if (sensual) ruled.reply = ensureOrder(ruled.reply);
       if (wordRepeats(ruled.reply) && !sensual) ruled.reply = dedupeClauses(ruled.reply);
