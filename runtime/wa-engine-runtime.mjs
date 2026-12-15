@@ -2399,6 +2399,89 @@ export class Engine {
       if (/^خلاص$/.test(_ack)) { toneReported = "بارد"; toneGuarded = true; }
       else if (ACK_SET.has(_ack) && toneReported && toneReported !== "محايد") { toneReported = "محايد"; toneGuarded = true; }
     }
+    // ---- a light reproach is a complaint, not warmth -------------------------------------------------
+    // An expectation he stated and did not get met: «قلتلي هتتصل ومتصلتش» · «انا مستني من الصبح» · «مش
+    // طالب كتير» · «بتنسي اني موجود» · «بتهزر في وقت مش وقته». The words are mild and some of them are
+    // warm, so the engine read دافي or حزين; the unmet expectation is the complaint, and it reads متضايق.
+    // Narrow: the promise has to be his and the miss has to be named, or the line has to say the ask is
+    // small. A heart keeps it warm and a laugh keeps it playful.
+    {
+      const _rt = String(text || "");
+      const PROMISE = /(وعدتني|وعدتيني|قلتلي|قلت لي|اتفقنا|هتتصل|هتيجي|هتبعت)/;
+      const MISSED = /(ومجتش|ومتصلتش|ومردتش|ومنزلتش|ومفيش|ومش جاي|ومش رديت|مفيش حاجه وصلت)/;
+      const SMALL_ASK = /(مش طالب كتير|مش عايز كتير|مش طالب غير|طلب صغير|حاجه بسيطه|مش كتير عليك)/;
+      const NOTICED = /(بتنسي اني موجود|نسيت اني موجود|حاسس اني مش موجود|مش حاسس بيا|بتهزر في وقت مش وقته)/;
+      if ((PROMISE.test(_rt) && MISSED.test(_rt)) || SMALL_ASK.test(_rt) || NOTICED.test(_rt)) {
+        if (!/(😂|🤣|هههه)/.test(_rt) && !/(❤️|🥰|😍|🫂|💗)/.test(_rt)
+            && ["محايد", "دافي", "حزين", "مرح", "قلق", "بارد"].includes(toneReported)) {
+          toneReported = "متضايق";
+          _rule = "unmet_expectation";
+          trace.unshift({ word: null, function: null, is_act: false, polarity: -1, gloss: "",
+            effect: "وعد اتقال ومحصلش: ده عتاب، مش دفء ولا حزن" });
+        }
+      }
+    }
+    // ---- anger without a slur ------------------------------------------------------------------------
+    // His anger does not always carry a curse word: «متكلمنيش تاني» · «ده مش اول مره» · «كده انت تجاوزت» ·
+    // «حاسب على كلامك» · «زهقت من الاسلوب ده» · «بسكت وده مش معناه اني موافق». The engine read them محايد
+    // or متضايق because there is no insult to hang the act on. A negated imperative aimed at the listener
+    // plus a line that names the fault is anger, and it never overrides a laugh.
+    {
+      const _at = String(text || "");
+      const NEG_IMPERATIVE = /(?:^|[\s،.:؛!؟\n])(?:مت|ما|لا)\s*(?:تكلمنيش|تكلمني|تجيش|تيجي|تفتكرش|تفتكر|تعملش|تعمل|تحسب|تتكلم|تقولي|تقول)/;
+      const FAULT = /(مش اول مره|تجاوزت|حاسب علي كلامك|حاسب على كلامك|اسلوب مش بتاعنا|زهقت من|مش معناه اني موافق|وانت عملتها|مش بتاعنا|قله ذوق|قلة ذوق|بتعدي حدودك|كلامك مش مقبول|مش هقعد اشرح)/;
+      const _aw = _at.split(/[\s،.:؛!؟]+/).filter(Boolean);
+      const _latin = (_at.match(/[A-Za-z]/g) || []).length;
+      // a pasted block of code or a long paragraph is not a line he said to a person
+      if ((NEG_IMPERATIVE.test(_at) || FAULT.test(_at)) && !/(😂|🤣|😅|هههه|هزار|بهزر)/.test(_at)
+          && !/(❤️|🥰|😍|🫂)/.test(_at) && !/[؟?]/.test(_at)
+          && _aw.length <= 16 && _latin < _at.length * 0.15
+          && ["محايد", "متضايق", "دافي", "قلق", "حزين", "بارد"].includes(toneReported)) {
+        toneReported = "غاضب";
+        _rule = "anger_no_slur";
+        trace.unshift({ word: null, function: null, is_act: false, polarity: -1, gloss: "",
+          effect: "غضب من غير شتيمة: نهي موجّه للطرف التاني مع تسمية الغلط" });
+      }
+    }
+    // ---- a short closing is cold, not neutral --------------------------------------------------------
+    // «خلصنا» · «تمام كده» · «سيبها كده» · «مش هشرح» · «مش دلوقتي» · «انا قافل الموضوع» · «مش فارقه معايا»
+    // · «هشوف واقولك»: the words are calm, so the engine read them محايد or دافي. A line this short that
+    // only closes the door is withdrawal, and withdrawal reads بارد. It needs a closing phrase, not just
+    // brevity: a short «تمام» on its own stays where it is, and a question is never a closing.
+    {
+      const _wt = String(text || "");
+      const _words = _wt.split(/[\s،.:؛!؟]+/).filter(Boolean);
+      const CLOSING = /(خلصنا|تمام كده|سيبها كده|مش هشرح|مش دلوقتي|قافل الموضوع|مش فارقه|هشوف واقولك|مش عايز اتكلم|كلام كتير|خلاص كده|بلاش نتكلم|مفيش داعي)/;
+      if (CLOSING.test(_wt) && _words.length <= 6 && !/[؟?]/.test(_wt)
+          && !/(❤️|🥰|😍|🫂|💗|🌹|😂|🤣)/.test(_wt)
+          && ["محايد", "دافي", "مرح", "حزين"].includes(toneReported)) {
+        toneReported = "بارد";
+        _rule = "short_closing";
+        trace.unshift({ word: null, function: null, is_act: false, polarity: -1, gloss: "",
+          effect: "جملة قصيرة بتقفل الكلام: ده انسحاب وبرود مش حياد" });
+      }
+    }
+    // ---- praise that carries its own contradiction is sarcasm ---------------------------------------
+    // The compliment and the wound sit in the same line: «عظيم انك قلت لحد غيري الاول»، «حلو اوي انك وعدت
+    // ومجتش»، «انت مهتم اوي لدرجه انك مردتش». The praise word is real, so the engine read it دافي; the
+    // clause after «انك» / «بعد ما» is the fact that contradicts it, and that fact is what he means.
+    // Narrow on purpose: praise alone stays warm, and a heart keeps the line warm.
+    {
+      const _st = String(text || "");
+      const PRAISE_S = /(عظيم|حلو اوي|جميل|محترم|مهتم|ذكي|شكرا|تسلم|ما شاء الله|برافو)/;
+      // the praise has to be aimed at the listener, and the wound has to be a real negative fact
+      const AIMED_PRAISE = /(?:انك|انت|حضرتك|عليك|عليكي)/;
+      const WOUND = /(مجتش|مردتش|نسيت|سبتني|مطلبتش|مطلبتشها|غلط|غيري|حد تاني|بعد ما خلصت|بعد ما قلتلك|تفهم غلط|اللف والدوران|لوحدي)/;
+      const SEXUAL = /(كس|طيز|زب|بزاز|نيك|لحس|مص|خرم|شفايف|كلوت)/;
+      if (PRAISE_S.test(_st) && AIMED_PRAISE.test(_st) && WOUND.test(_st) && !SEXUAL.test(_st)
+          && !/(❤️|🥰|😍|🫂|💗|🌹)/.test(_st) && !/😂|🤣/.test(_st)
+          && ["دافي", "محايد", "مرح"].includes(toneReported)) {
+        toneReported = "متضايق";
+        _rule = "sarcasm_inline";
+        trace.unshift({ word: null, function: null, is_act: false, polarity: -1, gloss: "",
+          effect: "مدح في نفس السطر مع حقيقة بتناقضه: ده سخرية مش مدح" });
+      }
+    }
     // ---- praise that follows a hurt is sarcasm, not warmth -------------------------------------------
     // The words of a compliment are the same either way; what separates them is the line before it. When
     // the other side just apologised for the same fault, refused to make time, took a decision over him,
