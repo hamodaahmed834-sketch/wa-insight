@@ -5914,14 +5914,27 @@ async function downloadAllScenarios() {
     let done = 0;
     if (SCEN_PARTS.length) {
       const total = SCEN_PARTS.length;
+      const want = SCEN_PARTS.reduce((n, p) => n + p.count, 0);
       for (let i = 0; i < total; i++) {
         say(`جاري تجميع ${ar(total)} جزء… ${ar(i + 1)}/${ar(total)}`);
-        const data = await loadScenPart(i);
-        if (Array.isArray(data) && data.length) {
-          chunks.push(new Blob([data.map(scenAsText).join('\n\n') + '\n\n'], { type: 'text/plain;charset=utf-8' }));
-          done += data.length;
+        let data = await loadScenPart(i);
+        // one retry before giving up: a single dropped part used to make a short file with no warning
+        if (!Array.isArray(data) || data.length !== SCEN_PARTS[i].count) {
+          SCEN_PARTS[i].data = null;
+          data = await loadScenPart(i);
         }
+        if (!Array.isArray(data) || data.length !== SCEN_PARTS[i].count) {
+          const got = Array.isArray(data) ? data.length : 0;
+          say(`وقف التحميل: الجزء ${ar(i + 1)} من ${ar(total)} ناقص — وصل ${ar(got)} من ${ar(SCEN_PARTS[i].count)} سيناريو. جرّب تاني.`);
+          return;
+        }
+        chunks.push(new Blob([data.map(scenAsText).join('\n\n') + '\n\n'], { type: 'text/plain;charset=utf-8' }));
+        done += data.length;
         await new Promise((r) => setTimeout(r, 0));
+      }
+      if (done !== want) {
+        say(`وقف التحميل: الملف طلع ${ar(done)} سيناريو بدل ${ar(want)}. جرّب تاني.`);
+        return;
       }
     } else {
       say('جاري تجميع السيناريوهات…');
