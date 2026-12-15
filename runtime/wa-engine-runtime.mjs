@@ -2021,6 +2021,39 @@ export class Engine {
             choice = "متضايق"; _rule = "aimed_insult"; toneGuarded = true; shapeTone = true;
           }
         }
+        // ---- the insult family carries its own weight --------------------------------------------------
+        // «كسمك» · «متناك» · «انت متناك» · «يا بنت اللبوة» read محايد: the words exist in the layer but the
+        // composer never raised the act. The frame is what makes it an insult: the word alone, after
+        // «يا/انت/انتي/انتم», or in the «ابن/بنت/ولد + ال + شتيمة» shape. A praise word after the slur
+        // («كسم حلاوتك» · «كسم ضحكتك») is rude praise, not an insult, and stays warm.
+        {
+          const _ins = String(text || "");
+          const SLUR = "(?:كسمك|كسمكم|كسمكو|كس\\s+امك|متناك|متناكه|متناكة|منيك|شرموط|شرموطه|شرموطة|عرص|عرصه|عرصة|لبوة|لبوه|قحبة|قحبه|معرص|متناكتي)";
+          const SLUR_RE = new RegExp("(?:^|[\\s،.:؛!؟\\n])" + SLUR + "(?![\\u0621-\\u064A])");
+          const KIN_RE = /(?:^|[\s،.:؛!؟\n])(?:ابن|بنت|ولد|ابنة|إبن)\s+ال(?:كلب|حرام|لبوة|لبوه|قحبة|قحبه|شرموطة|شرموطه|عرص|خول|متناكة|متناك)(?![\u0621-\u064A])/;
+          const VOC_RE = new RegExp("(?:^|[\\s،.:؛!؟\\n])(?:يا|انت|انتي|أنت|أنتي|انتم|انتو)\\s+(?:ال)?" + SLUR + "(?![\\u0621-\\u064A])");
+          const PRAISE_AFTER = /(?:حلاوتك|حلاوت|ضحكتك|ضحكك|ضحك|جمالك|عيونك|شكلك|صوتك|كلامك|قلبك)/;
+          const LAUGH_IN = /(😂|🤣|😅|😆|ههه)/;
+          const AFF_IN = /(?:بس|لكن)\s+(?:بحبك|بموت\s+فيك|حبيبي|يا\s+حبيبي)/;
+          const _intoks = _ins.trim().split(/[\s،.:؛!؟\n]+/).filter(Boolean);
+          const FILL = new Set(["يا","انت","انتي","أنت","أنتي","انتم","انتو","بجد","والله","خالص","اوي","أوي","ده","دي","كله","يعني","بقى","بقي"]);
+          const BARE_RE = new RegExp("^" + SLUR + "$");
+          const bareSlur = _intoks.length <= 3 && _intoks.some((w) => BARE_RE.test(w)) && _intoks.every((w) => FILL.has(w) || BARE_RE.test(w));
+          // A slur quoted inside a story is not the message: «يقولي بس يبت يا بنت الكلب من هنا» is an anecdote.
+          const _insLen = _intoks.length;
+          const THREATISH = /(هفشخ|هكسر|هموت|هضرب|هقطع|هعلمك|هربيك|هخليك)/;
+          if ((KIN_RE.test(_ins) || VOC_RE.test(_ins) || bareSlur) && _insLen <= 10
+              && !PRAISE_AFTER.test(_ins) && !LAUGH_IN.test(_ins) && !AFF_IN.test(_ins)) {
+            // The act goes on whenever the frame is an insult — «بنت الكلب» read غاضب with no disrespect
+            // act, and the act is what the card is doing. The tone only moves when it was not already a
+            // negative feeling: «يا ابن الكلب» is غاضب and stays غاضب.
+            if (!acts.includes("disrespect")) acts = acts.concat(["disrespect"]);
+            if (!moveAct) { moveAct = "disrespect"; move = ACT_AR["disrespect"] || "عدم احترام"; }
+            if (["محايد", "دافي", "بارد", "مرح", "قلق", "حزين"].includes(choice)) {
+              choice = "متضايق"; _rule = "insult_family"; toneGuarded = true; shapeTone = true;
+            } else { _rule = _rule || "insult_act"; toneGuarded = true; }
+          }
+        }
         // ---- «مش بحبك» is not «بحبك» -------------------------------------------------------------------
         // 34 of 37 errors on the trainer's 13,8483-message run: the negation before «بحبك» disappeared and
         // the engine saw only the love word. A negation on the love verb flips it — بارد, or متضايق when the
