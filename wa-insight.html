@@ -5908,23 +5908,31 @@ async function downloadAllScenarios() {
   btn.disabled = true;
   const say = (t) => { if (prog) prog.textContent = t; };
   try {
-    const all = [];
+    // Every part becomes its own blob as soon as it is read, so the browser never holds one huge
+    // string in memory: at fifty thousand scenarios a single joined string kills the tab.
+    const chunks = [];
+    let done = 0;
     if (SCEN_PARTS.length) {
       const total = SCEN_PARTS.length;
       for (let i = 0; i < total; i++) {
         say(`جاري تجميع ${ar(total)} جزء… ${ar(i + 1)}/${ar(total)}`);
         const data = await loadScenPart(i);
-        if (Array.isArray(data)) all.push(...data);
+        if (Array.isArray(data) && data.length) {
+          chunks.push(new Blob([data.map(scenAsText).join('\n\n') + '\n\n'], { type: 'text/plain;charset=utf-8' }));
+          done += data.length;
+        }
         await new Promise((r) => setTimeout(r, 0));
       }
     } else {
       say('جاري تجميع السيناريوهات…');
       if (!SCEN_SINGLE.length) await loadScenariosWhole(scenPass);
-      all.push(...SCEN_SINGLE);
+      if (SCEN_SINGLE.length) {
+        chunks.push(new Blob([SCEN_SINGLE.map(scenAsText).join('\n\n') + '\n\n'], { type: 'text/plain;charset=utf-8' }));
+        done += SCEN_SINGLE.length;
+      }
     }
-    say(`بكتب الملف… ${ar(all.length)} سيناريو`);
-    const text = all.map(scenAsText).join('\n\n');
-    const blob = new Blob([text], { type: 'text/plain;charset=utf-8' });
+    say(`بكتب الملف… ${ar(done)} سيناريو`);
+    const blob = new Blob(chunks, { type: 'text/plain;charset=utf-8' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
     a.download = 'wa-insight-scenarios.txt';
@@ -5932,7 +5940,7 @@ async function downloadAllScenarios() {
     a.click();
     a.remove();
     setTimeout(() => URL.revokeObjectURL(a.href), 60000);
-    say(`تم — ${ar(all.length)} سيناريو في الملف`);
+    say(`تم — ${ar(done)} سيناريو في الملف`);
   } catch (e) {
     say('حصلت مشكلة في التجميع — جرّب تاني.');
   } finally {
