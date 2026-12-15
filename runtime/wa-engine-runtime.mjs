@@ -2275,6 +2275,52 @@ export class Engine {
             choice = "متضايق"; _rule = "accuse_canned"; toneGuarded = true; shapeTone = true;
           }
         }
+        // ---- irony inside a praise, and a threat whose action is a joke -------------------------------
+        // None of these shapes has a single row in the 4091 labelled rows (the only hit, «اكيد طبعا» on its
+        // own, stays محايد), so the hard suite is the only evidence they are judged on and I say so rather
+        // than call it a corpus win. Each needs its own structural half — an opener that overshoots, a
+        // threat whose action is care, or a joke that names its own undo — so a plain «انت محترف» or a plain
+        // «شكرا» never turns cold, and «هكسرك» never moves.
+        {
+          const _ir = String(text || "");
+          const WARMISH = ["دافي", "محايد", "مرح", "بارد"];
+          const IRONY = /(?:^|[\s،.:؛!؟\n])لا\s*بجد(?![\u0621-\u064A])|(?:اكيد|أكيد)\s*طبعا\s+\S|حضرتك[^.!؟\n]{0,20}مشغول|لا\s*خليك\s*انت\s*ال|مبسوط[^.!؟\n]{0,20}مصلحتي/;
+          const UNDERCUT = /(?:للأبد|للابد|علطول)\s*يعني|هزعل[^.!؟\n]{0,20}نص\s*ساعه/;
+          const CARE_THREAT = /(?:هجيلك|هبعتلك|هكلمك|هحكيلك|هجيبلك|هقعد)[^.!؟\n]{0,25}(?:جنبك|تنام|حكايه|حكاية|الفاتوره|الفاتورة|حسابك)/;
+          const DEPRIVE = /هحرمك\s*من/;
+          const INSIST = /(?:هبعتلك|هكلمك|هجيلك)[^.!؟\n]{0,30}(?:كل\s*(?:ساعه|ساعة)|ورا\s*بعض|لحد\s*ما\s*ترد)/;
+          const DOOR_JOKE = /هقفل\s+عليك\s+الباب/;
+          if (IRONY.test(_ir) && WARMISH.includes(choice)) {
+            choice = /مبسوط/.test(_ir) ? "متضايق" : "بارد";
+            _rule = "irony_praise"; toneGuarded = true; shapeTone = true;
+          } else if (UNDERCUT.test(_ir)) {
+            choice = "مرح"; _rule = "joke_undercut"; toneGuarded = true; shapeTone = true;
+          } else if (CARE_THREAT.test(_ir) && WARMISH.includes(choice)) {
+            choice = "دافي"; _rule = "care_threat"; toneGuarded = true; shapeTone = true;
+          } else if (DEPRIVE.test(_ir) && WARMISH.includes(choice)) {
+            choice = "مرح"; _rule = "joke_deprive"; toneGuarded = true; shapeTone = true;
+          } else if (DOOR_JOKE.test(_ir)) {
+            choice = "مرح"; _rule = "joke_door"; toneGuarded = true; shapeTone = true;
+          } else if (INSIST.test(_ir) && WARMISH.includes(choice)) {
+            choice = "قلق"; _rule = "insist_contact"; toneGuarded = true; shapeTone = true;
+          }
+        }
+        // ---- «معلش نسيت اني …» is a reproach, not an apology ------------------------------------------
+        // Real line (chat_nada_ayman_b, 12/3/2026): «ماشي معلش نسيت اني حد مش مهم» — said in a fight, right
+        // before «معلش آسفه». The sincere apology next to it is «اه معلش نسيت ثواني»: no «اني/انك» after it.
+        // So the clause that judges the self is the marker, not «معلش» and not «نسيت» alone. No row in the
+        // 4091 carries this shape, so the corpus number cannot judge it and I say so.
+        {
+          const _rp = String(text || "");
+          // «ثواني» carries «اني» inside it: the clause has to be its own word, or a sincere
+          // «اه معلش نسيت ثواني» turns cold.
+          const REPROACH = /(?:معلش|ماشي)[^.!؟\n]{0,25}نسيت[^.!؟\n]{0,15}(?:^|[\s،.:؛!؟\n])(?:اني|إني|انك|إنك)(?![\u0621-\u064A])/;
+          const SELF_JUDGE = /(?:مش\s*مهم|حد\s*مش|مفيش\s*حد|انا\s*ولا\s*حاجة)/;
+          if (REPROACH.test(_rp) && ["دافي", "محايد", "مرح", "بارد", "حزين"].includes(choice)) {
+            choice = SELF_JUDGE.test(_rp) ? "متضايق" : "بارد";
+            _rule = "reproach_forgot"; toneGuarded = true; shapeTone = true;
+          }
+        }
         // ---- why the reading came out the way it did ------------------------------------------------
         // A description of the signal that decided, never a decision: it is computed after the tone is
         // settled and nothing below reads it back. A single-word message shows only this line, so a fixed
