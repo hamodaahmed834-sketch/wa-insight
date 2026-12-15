@@ -2428,12 +2428,17 @@ export class Engine {
     // plus a line that names the fault is anger, and it never overrides a laugh.
     {
       const _at = String(text || "");
-      const NEG_IMPERATIVE = /(?:^|[\s،.:؛!؟\n])(?:مت|ما|لا)\s*(?:تكلمنيش|تكلمني|تجيش|تيجي|تفتكرش|تفتكر|تعملش|تعمل|تحسب|تتكلم|تقولي|تقول)/;
+      // «متـ…ش» is the negative imperative itself, whatever the verb: «متكلمنيش تاني» · «متجيبش سيرتي».
+      const NEG_IMPERATIVE = /(?:^|[\s،.:؛!؟\n])(?:مت|ما|لا)\S*ش(?:[\s،.:؛!؟\n]|$)/;
+      const NO_MORE = /(مش عايز اسمع|مش عايز اكمل|مش هطلب منك|مش هسكت|هتندم|خلصت الكلام معاك|كفايه كده|قفلت من الموضوع|مش هينفع تكمل|بتكلمني باسلوب)/;
       const FAULT = /(مش اول مره|تجاوزت|حاسب علي كلامك|حاسب على كلامك|اسلوب مش بتاعنا|زهقت من|مش معناه اني موافق|وانت عملتها|مش بتاعنا|قله ذوق|قلة ذوق|بتعدي حدودك|كلامك مش مقبول|مش هقعد اشرح)/;
       const _aw = _at.split(/[\s،.:؛!؟]+/).filter(Boolean);
       const _latin = (_at.match(/[A-Za-z]/g) || []).length;
       // a pasted block of code or a long paragraph is not a line he said to a person
-      if ((NEG_IMPERATIVE.test(_at) || FAULT.test(_at)) && !/(😂|🤣|😅|هههه|هزار|بهزر)/.test(_at)
+      // A negative imperative on its own is not anger: «بجد خلاص متتعبش نفسك» is warm and «متضحكيش
+      // والله طعمها حلو» is playful. It needs finality («تاني») or a named fault beside it.
+      const FINALITY = /(?:^|[\s،.:؛!؟\n])تاني(?![\u0621-\u064A])/;
+      if (((NEG_IMPERATIVE.test(_at) && (FINALITY.test(_at) || FAULT.test(_at))) || FAULT.test(_at) || NO_MORE.test(_at)) && !/(😂|🤣|😅|هههه|هزار|بهزر)/.test(_at)
           && !/(❤️|🥰|😍|🫂)/.test(_at) && !/[؟?]/.test(_at)
           && _aw.length <= 16 && _latin < _at.length * 0.15
           && ["محايد", "متضايق", "دافي", "قلق", "حزين", "بارد"].includes(toneReported)) {
@@ -2451,8 +2456,19 @@ export class Engine {
     {
       const _wt = String(text || "");
       const _words = _wt.split(/[\s،.:؛!؟]+/).filter(Boolean);
-      const CLOSING = /(خلصنا|تمام كده|سيبها كده|مش هشرح|مش دلوقتي|قافل الموضوع|مش فارقه|هشوف واقولك|مش عايز اتكلم|كلام كتير|خلاص كده|بلاش نتكلم|مفيش داعي)/;
-      if (CLOSING.test(_wt) && _words.length <= 6 && !/[؟?]/.test(_wt)
+      // The shape, not a list: a very short line whose whole content is a dismissal. «زي ما تحب» · «زي ما
+      // انت شايف» · «براحتك» · «مفيش حاجه» · «مش مهتم» · «بعدين نتكلم» · «ابعتلي وانا اشوف» · «انا مش هتكلم»
+      // all close a conversation without raising the voice, and all of them read محايد before this.
+      const CLOSING = /(خلصنا|تمام كده|سيبها كده|مش هشرح|مش دلوقتي|قافل|مش فارقه|هشوف|مش عايز اتكلم|مش هتكلم|كلام كتير|خلاص كده|بلاش نتكلم|مفيش داعي|مفيش حاجه|مش مهتم|زي ما تحب|زي ما انت شايف|براحتك|بعدين نتكلم|ابعتلي وانا|مش مهم)/;
+      // «مفيش حاجه» inside a longer line is content, not a closing: «مفيش حاجه اقل من 500» and «لي كده
+      // والله مفيش حاجه» are both something he means, not a door being shut. The dismissal has to be the
+      // whole line, or the line has to be a closing phrase with nothing added to it.
+      const _bare = _wt.replace(/[\s،.:؛!؟]+/g, ' ').trim();
+      const CLOSING_BARE = /^(مفيش حاجه|مش مهتم|زي ما تحب|زي ما انت شايف|براحتك|بعدين نتكلم|تمام كده|خلصنا|مش هشرح|مش دلوقتي)$/;
+      // The dismissal has to be the whole line. A closing word inside a sentence that also carries
+      // content is that content, not a door being shut.
+      const closingShape = CLOSING_BARE.test(_bare) || /^(?:تمام|ماشي|خلاص|طيب)\s+(?:كده|كدا|خلاص|تمام)$/.test(_bare);
+      if (closingShape && !/[؟?]/.test(_wt)
           && !/(❤️|🥰|😍|🫂|💗|🌹|😂|🤣)/.test(_wt)
           && ["محايد", "دافي", "مرح", "حزين"].includes(toneReported)) {
         toneReported = "بارد";
