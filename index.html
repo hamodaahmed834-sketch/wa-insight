@@ -122,7 +122,6 @@ a.ghost{background:var(--card2);color:var(--text);border:1px solid var(--line);p
   .crow .go{flex:none;padding:12px 18px}
   .typing-label{color:var(--muted);font-size:13px;margin-inline-end:8px}
   .stats{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:9px;margin-top:12px}
-  #dlCombined{display:none}
   @media (max-width:560px){
     header{padding:12px 14px 0}
     header h1{font-size:19px}
@@ -130,7 +129,6 @@ a.ghost{background:var(--card2);color:var(--text);border:1px solid var(--line);p
     #dlAgentRow{margin-top:8px;gap:6px;flex-wrap:wrap;align-items:center}
     #dlAgentRow .ghost{padding:7px 11px;font-size:12.5px}
     #dlAgentInfo,#dlModelInfo{display:none}
-    #dlCombined{display:inline;font-size:11.5px}
     .tabs{margin:9px 0 9px}
     #chatLog{padding-bottom:14px}
   }
@@ -141,7 +139,7 @@ a.ghost{background:var(--card2);color:var(--text);border:1px solid var(--line);p
   .hdline{display:flex;align-items:baseline;gap:8px;min-width:0}
   /* سطر إصدار واحد بس، تحت الأزرار، في النص */
   #dlAgentInfo,#dlModelInfo{display:none!important}
-  .verline{color:var(--muted);font-size:11.5px;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin:6px 0 0}
+  .verline{display:block;color:var(--muted);font-size:11.5px;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin:6px 0 0}
   #dlAgentRow{gap:6px;flex-wrap:nowrap;justify-content:center}
   @media (max-width:360px){ #dlAgentRow{flex-wrap:wrap} }
   body.chat-mode header{padding:7px 12px 6px}
