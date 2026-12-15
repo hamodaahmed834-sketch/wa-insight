@@ -1,7 +1,7 @@
 {
  "format": "wa-scen-index-1",
- "count": 2629,
- "lines": 76995,
+ "count": 3419,
+ "lines": 100725,
  "part_size": 50,
  "parts": [
   {
@@ -17,7 +17,7 @@
   {
    "file": "data/scen/part-03.enc.json",
    "count": 50,
-   "lines": 1335
+   "lines": 1365
   },
   {
    "file": "data/scen/part-04.enc.json",
@@ -262,12 +262,92 @@
   {
    "file": "data/scen/part-52.enc.json",
    "count": 50,
-   "lines": 1496
+   "lines": 1500
   },
   {
    "file": "data/scen/part-53.enc.json",
-   "count": 29,
-   "lines": 699
+   "count": 50,
+   "lines": 1500
+  },
+  {
+   "file": "data/scen/part-54.enc.json",
+   "count": 50,
+   "lines": 1500
+  },
+  {
+   "file": "data/scen/part-55.enc.json",
+   "count": 50,
+   "lines": 1500
+  },
+  {
+   "file": "data/scen/part-56.enc.json",
+   "count": 50,
+   "lines": 1500
+  },
+  {
+   "file": "data/scen/part-57.enc.json",
+   "count": 50,
+   "lines": 1500
+  },
+  {
+   "file": "data/scen/part-58.enc.json",
+   "count": 50,
+   "lines": 1500
+  },
+  {
+   "file": "data/scen/part-59.enc.json",
+   "count": 50,
+   "lines": 1500
+  },
+  {
+   "file": "data/scen/part-60.enc.json",
+   "count": 50,
+   "lines": 1500
+  },
+  {
+   "file": "data/scen/part-61.enc.json",
+   "count": 50,
+   "lines": 1500
+  },
+  {
+   "file": "data/scen/part-62.enc.json",
+   "count": 50,
+   "lines": 1500
+  },
+  {
+   "file": "data/scen/part-63.enc.json",
+   "count": 50,
+   "lines": 1500
+  },
+  {
+   "file": "data/scen/part-64.enc.json",
+   "count": 50,
+   "lines": 1500
+  },
+  {
+   "file": "data/scen/part-65.enc.json",
+   "count": 50,
+   "lines": 1500
+  },
+  {
+   "file": "data/scen/part-66.enc.json",
+   "count": 50,
+   "lines": 1500
+  },
+  {
+   "file": "data/scen/part-67.enc.json",
+   "count": 50,
+   "lines": 1500
+  },
+  {
+   "file": "data/scen/part-68.enc.json",
+   "count": 50,
+   "lines": 1488
+  },
+  {
+   "file": "data/scen/part-69.enc.json",
+   "count": 19,
+   "lines": 407
   }
  ]
 }
