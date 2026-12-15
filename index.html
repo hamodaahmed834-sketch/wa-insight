@@ -175,7 +175,7 @@ a.ghost{background:var(--card2);color:var(--text);border:1px solid var(--line);p
     <span class="note" id="dlAgentInfo">بجهّز النسخة…</span>
     <a class="ghost" id="dlAgentReadme" href="./downloads/wa-agent-1.1.0-README-ar.md" download="wa-agent-1.1.0-README-ar.md">README</a>
     <a class="ghost" id="dlModel" href="./models/wa-model.js" download>تحميل الموديل</a>
-    <a class="ghost" id="dlEngine" href="./downloads/wa-engine-v28-2026-12-15.zip" download="wa-engine-v28-2026-12-15.zip">المحرك v28</a>
+    <a class="ghost" id="dlEngine" href="./downloads/wa-engine-v28-2026-12-15.zip" download="wa-engine-v28-2026-12-15.zip">v28</a>
     <span class="note" id="dlModelInfo"></span>
   </div>
   <div class="verline" id="dlCombined"></div>
@@ -6954,7 +6954,7 @@ function refreshDlLine() {
     if (!v || !v.file) throw new Error('engine latest empty');
     btn.href = './downloads/' + v.file;
     btn.setAttribute('download', v.file);
-    btn.textContent = 'المحرك v' + v.version;
+    btn.textContent = 'v' + v.version;
     btn.title = ['v' + v.version, v.bytes ? (v.bytes / 1048576).toFixed(1) + ' ميجا' : '', v.md5 ? 'md5 ' + v.md5 : ''].filter(Boolean).join(' · ');
   } catch (e) {
     btn.textContent = 'المحرك مش متاح';
