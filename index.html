@@ -143,10 +143,10 @@ a.ghost{background:var(--card2);color:var(--text);border:1px solid var(--line);p
       </div>
       <div class="note" id="chatState" style="margin-top:9px">الموديل بيحمّل أول ما تفتح التاب.</div>
     </div>
-    <div class="card" id="trainCard">
+    <div class="card" id="statsCard">
       <h2>تفاصيل التدريب</h2>
-      <div class="note" id="trainNote">بقرأ الأرقام من agent-stats.json…</div>
-      <div class="stats" id="trainStats"></div>
+      <div class="note" id="statsNote">بقرأ الأرقام من agent-stats.json…</div>
+      <div class="stats" id="statsGrid"></div>
       <div class="row" style="margin:14px 0 0">
         <button class="go" id="dlAllChat" style="background:var(--card2);color:var(--text);border:1px solid var(--line)">تحميل كل السيناريوهات</button>
         <span class="note" id="dlProgChat">الملف الكامل بيتجمّع في المتصفح من الأجزاء المشفّرة.</span>
@@ -6717,28 +6717,31 @@ function fmtStat(v, field) {
   return esc(s);
 }
 async function loadTrainStats() {
-  const box = $('trainStats'), note = $('trainNote');
+  const box = $('statsGrid'), note = $('statsNote');
   if (!box || !note) return;
+  let raw = null, modelInfo = null;
   try {
-    const [r, modelInfo] = await Promise.all([
-      fetch('./agent-stats.json', { cache: 'no-store' }),
-      fetch('./models/latest.json', { cache: 'no-store' }).then((x) => (x.ok ? x.json() : null)).catch(() => null),
-    ]);
-    if (!r.ok) throw new Error('stats ' + r.status);
-    const raw = await r.json();
-    // نسخة الموديل وحجمه من models/latest.json لو الملف الإحصائي مش فيهم
-    const flat = Object.assign(modelInfo ? flattenStats({ modelBytes: modelInfo.bytes, version: modelInfo.version, date: modelInfo.date }, {}, 0) : {}, flattenStats(raw, {}, 0));
-    const rows = STAT_FIELDS.map((f) => {
-      const k = f.keys.map(normKey).find((x) => x in flat);
-      if (k === undefined) return '';
-      return `<div class="stat"><b>${fmtStat(flat[k], f)}</b><span>${f.label}</span></div>`;
-    }).join('');
-    box.innerHTML = rows || '<div class="note">الملف موجود بس مفيش أرقام أعرفها.</div>';
-    note.textContent = raw.updated ? 'آخر تحديث: ' + fmtStat(raw.updated, {}) : 'الأرقام دي متولّدة من خط التدريب والنشر.';
-  } catch (e) {
-    box.innerHTML = '';
-    note.textContent = 'أرقام التدريب لسه ما وصلتش — الملف agent-stats.json مش منشور.';
-  }
+    const r = await fetch('./agent-stats.json', { cache: 'no-store' });
+    if (r.ok) raw = await r.json();
+  } catch (e) {}
+  try {
+    const r = await fetch('./models/latest.json', { cache: 'no-store' });
+    if (r.ok) modelInfo = await r.json();
+  } catch (e) {}
+  // نسخة الموديل وحجمه من models/latest.json لو الملف الإحصائي مش فيهم
+  const flat = Object.assign(
+    modelInfo ? flattenStats({ modelBytes: modelInfo.bytes, version: modelInfo.version, date: modelInfo.date }, {}, 0) : {},
+    raw ? flattenStats(raw, {}, 0) : {},
+  );
+  const rows = STAT_FIELDS.map((f) => {
+    const k = f.keys.map(normKey).find((x) => x in flat);
+    if (k === undefined) return '';
+    return `<div class="stat"><b>${fmtStat(flat[k], f)}</b><span>${f.label}</span></div>`;
+  }).join('');
+  box.innerHTML = rows;
+  if (raw) note.textContent = raw.updated ? 'آخر تحديث: ' + fmtStat(raw.updated, {}) : 'الأرقام دي متولّدة من خط التدريب والنشر.';
+  else if (rows) note.textContent = 'أرقام المخزون لسه ما وصلتش (agent-stats.json مش منشور) — اللي فوق من ملف نسخة الموديل.';
+  else note.textContent = 'أرقام التدريب لسه ما وصلتش.';
 }
 
 // الشات هو التاب اللي الصفحة بتفتح عليه، فالموديل يبدأ يحمّل من أول فتحة
