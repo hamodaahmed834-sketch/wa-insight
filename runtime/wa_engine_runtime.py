@@ -6,7 +6,7 @@ Loads wa-engine-model.json and runs it outside the web page:
     from wa_engine_runtime import Engine
     eng = Engine.from_file("wa-engine-model.json")
     rep = eng.analyze_text(open("chat.txt", encoding="utf-8").read())   # full report
-    eng.classify("مش عايز اكلم حد")                                       # one sentence
+    eng.classify("انا مبسوط النهارده")                                       # one sentence
     eng.analyze_text(txt, mode="window")                                # 10-message context
 
 Command line:
@@ -133,8 +133,11 @@ SYSTEM = ["مشفرة تمامًا", "ضمن جهات الاتصال", "ذاتي
           "تعرّف على المزيد"]
 PLACEHOLDER = ["تم استبعاد الوسائط", "تم استبعاد الوساي", "sticker omitted", "image omitted", "video omitted",
                "gif omitted", "audio omitted", "document omitted", "contact card omitted", "media omitted",
-               "تم حذف هذه الرسالة", "this message was deleted", "لقد حذفت أنت هذه الرسالة",
+               "تم حذف هذه الرسالة", "this message was deleted",
                "you deleted this message", "فيديو تم استبعاده", "صورة تم استبعادها"]
+# The «you deleted this message» line WhatsApp writes in Arabic: matched by shape, not by a stored
+# copy of the sentence, so the parser still drops it and no chat line is kept in this file.
+DELETED_RE = re.compile(r"حذفت\s+.{0,10}هذه\s+الرسالة")
 EDIT = re.compile(r"<?\s*(?:‎)?\s*(?:تم تعديل هذه الرسالة|This message was edited)\s*>?", re.I)
 PHONE = re.compile(r"^\+?[\d\s\-()]{7,20}$")
 WS = re.compile(r"[ \t]+")
@@ -212,7 +215,7 @@ def parse_export(text):
             continue
         body = EDIT.sub("", body).strip()
         lowb = body.lower().strip().strip("<>= ")
-        if not lowb or any(lowb == p or (lowb.startswith(p) and len(lowb) <= len(p) + 3) for p in PLACEHOLDER):
+        if not lowb or DELETED_RE.search(lowb) or any(lowb == p or (lowb.startswith(p) and len(lowb) <= len(p) + 3) for p in PLACEHOLDER):
             stats["media"] += 1
             continue
         cur = Msg(name, ts, iso, WS.sub(" ", body).strip())
