@@ -1,7 +1,7 @@
 // Meaning from his own messages.
 //
 // The rule engine matches words, so it only knows the vocabulary it was given:
-// «وجعني» fires, «تعبني» does not, though they mean the same thing. This layer
+// «جملة دافي · بلا فعل» fires, «جملة محايد · بلا فعل» does not, though they mean the same thing. This layer
 // scores a message by how close its words sit to seed words in a vector space
 // learned from 88,364 messages of his corpus (PPMI + truncated SVD, 64 dims).
 //

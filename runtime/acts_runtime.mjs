@@ -209,9 +209,9 @@ export function composeActs(tokens, L, splitter = null) {
         trace[trace.length - 1].reciprocal = true;
       } else effect.push("متقابل بلا فعل قبله");
     } else if (L.actOfFunction[fn]) {
-      // «نداء» needs an actual address. The lexicon tags «صاحبي» as نداء because it is a word for a
-      // person, which put a vocative act on plain storytelling — «صاحبي قالي…»، «اخت صاحبي اتجوزت…».
-      // A vocative is real when it opens the message, follows «يا», or is the only thing said.
+      // «جملة محايد · بلا فعل» needs an actual address. The lexicon tags «جملة دافي · بلا فعل» as نداء because it is a word for a
+      // person, which put a vocative act on plain storytelling — «صاحبي قالي…»، «جملة محايد · بلا فعل».
+      // A vocative is real when it opens the message, follows «جملة دافي · بلا فعل (نداء)», or is the only thing said.
       const mapped = L.actOfFunction[fn];
       const prev = i > 0 ? (tokens[i - 1] || "") : "";
       const addressed = mapped !== "vocative" || ["يا", "ي"].includes(prev)
@@ -228,7 +228,7 @@ export function composeActs(tokens, L, splitter = null) {
       else if (i > 0 && functionOf(tokens[i - 1], L) === REQ) effect.push("unknown word, inferred inside a request");
       else effect.push("unknown word, no role inferred");
     }
-    // A polarity word consumes the pending negation: «مش عارف» is not a refusal, the negation
+    // A polarity word consumes the pending negation: «جملة محايد · بلا فعل (نفي)» is not a refusal, the negation
     // already landed on the word it flips. Without this the composer kept the negation pending and
     // turned the next continuation into a refusal the trainer never produced.
     const pol = (r && r.polarity) || 0;
@@ -251,8 +251,8 @@ const DENIAL_ONLY_RE = /(^|\s)(مش|ما|مب)\s+\S+/;
 const REQUEST_CONTEXT_RE = /(عايز|عاوز|هقدر|هينفع|ممكن|هسمح|مش عارف|مش فاضي)/;
 // A withdrawal is not a flat denial: a corpus sentence is a threat of silence and must keep its headline.
 const WITHDRAWAL_RE = /(هكلمك|هتكلم|هرد\s*عليك|هرجع|هسيب|هبعتلك|همشي|هختفي|هغيب)/;
-// A hedged need inside a request is not a refusal: «مش محتاج» in a polite loan request is the request
-// being softened, and «محتاج» alone marks the sentence as a request.
+// A hedged need inside a request is not a refusal: «جملة محايد · بلا فعل (نفي)» in a polite loan request is the request
+// being softened, and «جملة محايد · بلا فعل» alone marks the sentence as a request.
 const NEED_CONTEXT_RE = /(محتاج|محتاجه|محتاجة|ممكن|لو\s*سمحت|ياريت)/;
 function dropRefusalOnDenial(acts, text) {
   const t = text || "";
@@ -287,12 +287,12 @@ const SECOND_PERSON = new Set(["منك", "عليك", "عليكي", "ليك", "ل
 const COMPARATIVE = new Set(["احسن", "أحسن", "افضل", "أفضل", "اجمل", "أجمل", "ارخص", "اكتر", "أكتر"]);
 const REPLACE_NOUN = new Set(["واحده", "واحدة", "واحد", "حد", "بنت", "ست", "جوز", "عريس", "شخص", "ناس", "غير"]);
 const ALTERNATIVE = new Set(["غير", "غيرك", "بدالك", "بدال", "جديد", "جديدة"]);
-// «تاني» on its own means "again" («لو كلمتيه تاني هسيبك» is a threat, not a betrayal); it is an
-// alternative only when it qualifies a person noun: «واحدة تانية»، «حد تاني».
+// «جملة محايد · بلا فعل» on its own means "again" («جملة متضايق · تهديد» is a threat, not a betrayal); it is an
+// alternative only when it qualifies a person noun: «جملة محايد · بلا فعل»، «جملة محايد · بلا فعل».
 const PERSON_NOUNS = new Set(["واحده", "واحدة", "واحد", "حد", "بنت", "ست", "جوز", "عريس", "شخص"]);
 const RIVAL_WORDS = new Set(["غيرك", "بدالك", "بدال"]);
 const KNOWN_NOUNS = new Set([...PERSON_NOUNS, ...RIVAL_WORDS, ...COMPARATIVE, ...REPLACE_NOUN, ...ALTERNATIVE]);
-// A blind prefix strip eats the word itself («واحدة» starts with و), so a prefix comes off only when
+// A blind prefix strip eats the word itself («جملة محايد · بلا فعل» starts with و), so a prefix comes off only when
 // what is left is a word the tests know. This is the bug that broke the first attempt at this fix.
 function nounBare(tok) {
   if (KNOWN_NOUNS.has(tok)) return tok;
@@ -313,10 +313,10 @@ function futureForm(tok) {
   return probe;
 }
 
-// «انا هقتلك من الضحك يا وله 😂» is not a threat. A laughing marker in the words or an emoji in the
+// «جملة مرح · بلا فعل (نداء + إيموجي)» is not a threat. A laughing marker in the words or an emoji in the
 // message suppresses the threat and betrayal acts outright — the cheapest correct rule in the system.
 // Present-tense accusation: a betrayal said to someone's face has no future verb and no rival noun.
-// «بتخوني»، «بتكلمي حد تاني»، «بتكدبي عليا»، «انت مع مين»، «شفتك مع حد». The labeller's 120 rows are
+// «جملة متضايق · خيانة»، «جملة متضايق · خيانة»، «جملة متضايق · خيانة»، «جملة متضايق · سؤال (مخاطبة)»، «جملة بارد · خيانة». The labeller's 120 rows are
 // full of these and most are present tense, so the future-only detector missed the commonest form.
 const ACCUSE_RE = /(بتخون|بتكذب|بتكدب|بتكلمي?\s+(?:حد|واحد|بنت)|بتكلم\s+حد|مع\s+مين|شفتك\s+مع|بتضحكي?\s+عليا|خنتيني)/;
 // إهمال: neglect, the quiet grievance. Measured on the labeller's 120 accusation rows — 23 of 28 caught
@@ -326,17 +326,17 @@ const NEGLECT_RE = /(مش\s*مهتم|مو\s*مهتم|مبتهتم|بتطنش|س�
 const SELF_FLAT_RE = /(^|\s)انا\s*(مش|مو|مب)\s*مهتم/;
 
 // Betrayal in the past or present, which the future-only detector missed and which is the sentence class
-// he cares most about: «انا عجبتني وحده تاني غيرك» is attraction with a rival named, and it needs no
+// he cares most about: «جملة غاضب · خيانة» is attraction with a rival named, and it needs no
 // future verb. Same structural test as the future path, tense changed.
 const ATTRACT_VERB_RE = /(عجبتني|عجبنى|عجبنى|عاجبني|عاجبنى|عاجباني|حبيت|كلمت|كلمتها|شوفت|شفت|قابلت|اتكلمت|بتكلم|بشوف|بكلم)/;
 const RIVAL_RE = /(غيرك|غيرى|غيري|حد\s*تاني|حد\s*تانى|واحده\s*تاني|واحدة\s*تانية|واحد\s*تاني|وحده\s*تاني|بنت\s*تانية|شخص\s*تاني)/;
-// A question is not an accusation: «كلمت حد غيرك؟»، «بتكلم حد تاني؟». A wrong خيانة on a plain question
+// A question is not an accusation: «جملة بارد · بلا فعل (سؤال)»، «جملة متضايق · بلا فعل (سؤال)». A wrong خيانة on a plain question
 // is worse for him than a missed one, so the past/present path stands down on interrogatives.
 const INTERROGATIVE_RE = /[؟?]|(^|\s)(هل|مين|فين|امتى|إمتى|ليه|كام|ايه|إيه|ازاي|إزاي|مش\s*سامع)(\s|$)/;
 const NEG_BEFORE_RE = /(مش|ما|مب|عمري|عمرى)\s*(عجبتني|عاجبني|حبيت|كلمت|شوفت|شفت|قابلت|بتكلم|بكلم|بتشوف|بشوف|بتقابل|بكلم)/;
 
-// «عدم احترام» — he named it separately from betrayal: «خيانة وعدم احترام». A draft to be corrected by
-// labels; it should fire a little wide on the obvious cases rather than miss «بتتكلم معايا كده».
+// «عدم احترام» — he named it separately from betrayal: «جملة محايد · بلا فعل». A draft to be corrected by
+// labels; it should fire a little wide on the obvious cases rather than miss «جملة متضايق · عدم احترام».
 const DISRESPECT_RE = /(قلة\s*أدب|قلة\s*ادب|قليل\s*الأدب|قليل\s*الادب|مش\s*محترم|مش\s*محترمة|بتتكلم\s*معايا\s*كده|بتتكلمي\s*معايا\s*كده|قدام\s*الناس|مش\s*هسمحلك|تتهزق|اتكلم\s*عدل|اتكلمي\s*عدل|مش\s*متربي|مش\s*متربى|قليل\s*التربية|مش\s*متعلم\s*أصول|مش\s*متعلم\s*اصول|مش\s*اسلوب|مش\s*أسلوب|بالطريقة\s*دي|بالطريقة\s*دى|متتكلمش\s*معايا|متتكلميش\s*معايا)/;
 const JOKE_RE = /(من الضحك|هزار|بهزر|بهرز|بمزح|بمزاح|هضحك|😂|🤣|😹|😆)/;
 
@@ -361,8 +361,8 @@ export function detectProvocation(text) {
       effect: `خيانة: إعجاب أو تواصل مع حد تاني — «${v[0]}» + «${r[0]}»`,
       gloss: "فعل إعجاب أو تواصل في الماضي أو الحاضر ومعاه بديل صريح" }];
   }
-  // The same guard on the present-tense accusation path: «بتكلم حد تاني؟» is a question, and
-  // «مش بتكلم حد تاني» is a denial — neither is a betrayal.
+  // The same guard on the present-tense accusation path: «جملة متضايق · بلا فعل (سؤال)» is a question, and
+  // «جملة محايد · بلا فعل (نفي)» is a denial — neither is a betrayal.
   const DENIED_RE = /(مش|ما|مب|عمري|عمرى)\s*(بتكلم|بكلم|بتخون|بخون|كلمت|بتشوف|بشوف|شوفت|شفت)/;
   const acc = (INTERROGATIVE_RE.test(text || "") || DENIED_RE.test(text || ""))
     ? null : (text || "").match(ACCUSE_RE);
@@ -382,8 +382,8 @@ export function detectProvocation(text) {
     .concat(altPerson ? ["تانية"] : []);
 
   // A betrayal with no future verb at all: a comparison plus a replacement, aimed at him.
-  // «فيه حد أحسن منك»، «انا شفت واحدة أحسن منك». Guarded against the compliment form
-  // «انت أحسن من غيرك», where he is the subject of the comparison rather than the one it is
+  // «جملة متضايق · خيانة»، «جملة متضايق · خيانة». Guarded against the compliment form
+  // «جملة دافي · بلا فعل (مخاطبة)», where he is the subject of the comparison rather than the one it is
   // being made against.
   if (!futures.length) {
     const compliment = toks.some((t, i) => (t === "انت" || t === "انتي") && comparison.includes(toks[i + 1]));
@@ -401,7 +401,7 @@ export function detectProvocation(text) {
   const objectSuffix = futures.filter(([, t]) => t.length > 4 && OBJECT_SUFFIX.some((s) => t.endsWith(s)));
   const leaving = futures.filter(([, t]) => LEAVING.some((lv) => t.includes(lv)));
   const bareNeg = (t) => { let x = t; while (x.length > 2 && "وفب".includes(x[0]) && "مالب".includes(x[1])) x = x.slice(1); return x; };
-  // Only the first leaving verb decides: «هسيبك وامشي ومش هرجع» is a threat whose second clause is
+  // Only the first leaving verb decides: «جملة حزين · تهديد (نفي)» is a threat whose second clause is
   // negated, not a promise. The negation has to sit on the leaving verb the sentence leads with.
   let negatedLeaving = false;
   if (leaving.length) {
@@ -418,9 +418,9 @@ export function detectProvocation(text) {
   if (!replacement && !leaving.length) return [null, null];
 
   // Three moves, not two. A negated leaving verb is reassurance. A positive leaving with no
-  // alternative named is a threat («هسيبك»: a leaving intention and nothing else). A positive leaving
-  // with a replacement or a comparison is a betrayal («هروح أرتبط بواحدة أحسن منك»: the alternative
-  // exists and is being weighed against him). The owner drew that line himself — «ممكن خيانه مش تهديد»
+  // alternative named is a threat («جملة حزين · تهديد»: a leaving intention and nothing else). A positive leaving
+  // with a replacement or a comparison is a betrayal («جملة متضايق · خيانة»: the alternative
+  // exists and is being weighed against him). The owner drew that line himself — «جملة قلق · طلب (نفي)»
   // — and it is structural, not a judgement call: the trace already carries whether a replacement or
   // comparison is present. The strings are Arabic on purpose: the panel prints them verbatim.
   // Negation scope before the rival: a corpus sentence، a corpus sentence are promises, not betrayals.
@@ -451,7 +451,7 @@ export function detectProvocation(text) {
 }
 
 // A laughing marker removes the threat family wherever the act came from — the future detector or the
-// lexicon. «انا هقتلك من الضحك يا وله 😂» is a joke and the panel must not call it a threat.
+// lexicon. «جملة مرح · بلا فعل (نداء + إيموجي)» is a joke and the panel must not call it a threat.
 const JOKE_FILTER = /(من الضحك|هزار|بهزر|بهرز|بمزح|بمزاح|هضحك|😂|🤣|😹|😆)/;
 const THREAT_FAMILY = new Set(["threat", "betrayal", "provocation"]);
 
@@ -467,7 +467,7 @@ export function composeTextFull(text, L, tok, norm) {
 }
 
 // ---- negation scope over an evaluative adjective, mirrored from negation_scope.py --------------
-// «مش وحش» is a compliment. Narrow on purpose: a negator, then within two tokens an evaluative
+// «جملة محايد · بلا فعل (نفي)» is a compliment. Narrow on purpose: a negator, then within two tokens an evaluative
 // adjective, and only that adjective's polarity flips. The tone model cannot see polarity, so this
 // fixes what the engine says about the message, not the reading.
 const NS_NEGATORS = new Set(["مش", "ما", "مفيش", "مب", "بلاش", "ملوش", "مافيش"]);
@@ -514,7 +514,7 @@ export const ACT_AR = {
 export function arDigits(n) {
   return String(n).replace(/[0-9]/g, (d) => "٠١٢٣٤٥٦٧٨٩"[+d]);
 }
-// A greeting or vocative carries its warmth in the words themselves. «ازيك عامل ايه» has nothing
+// A greeting or vocative carries its warmth in the words themselves. «جملة دافي · سؤال» has nothing
 // after it to decide anything, so no act table may withhold its reading.
 const GREET_RE = /(ازيك|إزيك|ايزك|اهلا|أهلا|اهلاً|هلا|هاي|هالو|صباح الخير|صباح الفل|صباح النور|صباحو|مساء الخير|مساء الفل|مساء النور|السلام عليكم|سلام عليكم|وحشتني|وحشني|وحشتنى|عامل ايه|عامله ايه|عاملة ايه|اخبارك|أخبارك|ازاي حالك|إزاي حالك|نورت|منور)/;
 export function isGreeting(text) { return GREET_RE.test(String(text || "")); }

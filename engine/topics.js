@@ -2,9 +2,9 @@
 //
 // Retuned on 17 real exports / 110k messages. What changed and why:
 //   - kept the topics that actually fire on his chats;
-//   - added «حب ومودة», «ضحك وهزار» and «مكالمات وصوتيات», which recur heavily
+//   - added «جملة محايد · بلا فعل», «جملة مرح · بلا فعل» and «جملة محايد · بلا فعل», which recur heavily
 //     and were missing from the first draft;
-//   - narrowed «الجودة» to real quality words: «عيب» was matching «عيب عليك»;
+//   - narrowed «جملة محايد · بلا فعل» to real quality words: «جملة محايد · تحذير» was matching «جملة محايد · تحذير»;
 //   - disabled the business-only topics that never fired on personal chats
 //     (السفر، الضمان، السكن، الاتفاق، فلوس ودين) — kept here, marked off, so a
 //     business corpus can turn them back on instead of me deleting the work.

@@ -1,7 +1,7 @@
 // Context queue: consecutive messages in their real order, in windows of ~20,
-// never split across chats, nothing deduplicated. A repeated «ماشي» in another
-// conversation is a different datapoint, and «سيب» only means what it means after
-// «مش عايز».
+// never split across chats, nothing deduplicated. A repeated «جملة محايد · بلا فعل» in another
+// conversation is a different datapoint, and «جملة محايد · طلب» only means what it means after
+// «جملة متضايق · رفض (نفي)».
 //   node scripts/build-context-queue.mjs --dir /downloads --out /tmp/context_queue.jsonl
 import fs from 'node:fs';
 import crypto from 'node:crypto';
