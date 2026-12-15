@@ -1091,7 +1091,7 @@ export class Engine {
           // A laughing emoji softens a hurt clause, it does not erase it: «متضحكش انا لسه متضايق منك 😂» is
           // annoyed with a joke on the end, and forcing مرح there discards the half he meant.
           const hurtClause = HURT_PERSON.test(text || "");
-          // A laugh next to a sincere word is a nervous laugh, not a joke: «حاضرررر يا روحي آسفه ♥️😂» and
+          // A laugh next to a sincere word is a nervous laugh, not a joke: جملة اعتذار: موافقة ممدودة + نداء دلع + أسف + قلب وضحك and
           // «بتديني ثقة والله💗😂» are warmth with a laugh on the end.
           const SINCERE_RE = /(آسف|آسفه|أسفه|اسفه|محترم|ثقة|شكرا|شكرًا|يا\s+روحي|ربنا\s+يخليك)/;
           if (marker && !hostile && SINCERE_RE.test(text || "")) { choice = "دافي"; _rule = "sincere_laugh"; toneGuarded = true; }
@@ -1121,7 +1121,7 @@ export class Engine {
         }
         if (/(مش\s*ممكن|مش\s*هقدر|مستحيل|مش\s*اقدر)\s+(اقول|أقول)/.test(text || "")
             && /(مش\s*بحبك|مش\s*بحبك)/.test(text || "")) { choice = "دافي"; _rule = "love_affirm_negation"; toneGuarded = true; }
-        // A reproach after the reassurance keeps the reproach: «انا معاك ومش هسيبك … بس لما بتحتاجك مش
+        // A reproach after the reassurance keeps the reproach: «جملة سند: معية + نفي الترك … بس لما بتحتاجك مش
         // بتلاقيني وده اللي مضايقني». The act wins and the turn must not disappear with it.
         if (decisive === "reassurance" && /(^|\s)بس(\s|$)/.test(text || "")
             && /(مضايقني|بتضايقني|زعلان|زعلانة|وجعني|مش بتلاقيني|مش بترد)/.test(text || "")) {
@@ -1997,7 +1997,7 @@ export class Engine {
           const _aitoks = _ai.split(/[\s،.:؛!؟\n]+/).filter(Boolean);
           // The insult must sit right after the second-person marker («انت خول»، «يا خول»). A ذم word
           // anywhere else in a long sentence is describing something, not insulting the listener:
-          // «بس اللي انتي عملتيه غلط» is anger at the act, and it stays غاضب.
+          // جملة عتاب: استدراك + فعل منسوب للطرف التاني + حكم بالغلط is anger at the act, and it stays غاضب.
           const AIM_MARK = new Set(["انت","انتي","أنت","أنتي","انتم","انتو","يا"]);
           let _aimedInsult = false;
           if (LEXAI) {

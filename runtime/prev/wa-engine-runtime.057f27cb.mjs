@@ -862,7 +862,7 @@ export class Engine {
         }
         if (/(مش\s*ممكن|مش\s*هقدر|مستحيل|مش\s*اقدر)\s+(اقول|أقول)/.test(text || "")
             && /(مش\s*بحبك|مش\s*بحبك)/.test(text || "")) { choice = "دافي"; toneGuarded = true; }
-        // A reproach after the reassurance keeps the reproach: «انا معاك ومش هسيبك … بس لما بتحتاجك مش
+        // A reproach after the reassurance keeps the reproach: «جملة سند: معية + نفي الترك … بس لما بتحتاجك مش
         // بتلاقيني وده اللي مضايقني». The act wins and the turn must not disappear with it.
         if (decisive === "reassurance" && /(^|\s)بس(\s|$)/.test(text || "")
             && /(مضايقني|بتضايقني|زعلان|زعلانة|وجعني|مش بتلاقيني|مش بترد)/.test(text || "")) {
@@ -995,7 +995,7 @@ export class Engine {
           // whole point of the shape is that it needs a person and a predicate, not a word.
           const DEFECT_SHAPE = /(انت|انتي|انتم|شكلك|شكلها)\s+(\S+\s+){0,2}(حيوان|غبي|فاشل|حقير|تافه|رخيص|وسخ|قذر|ولا\s+حاجه|قليل|هايف|سافل)|قليل\s+(ال)?(اصل|ذوق|تربيه|نفس)|ابن\s+(ال)?(كلب|متناكه|صايعه)|شكلك\s+(رخيص|وحش|غبي)/;
           const EXIT_SHAPE = /(اخرج|اطلع|امشي|ماشي|سايب|سايبلك|سايبه|سايبهالك|خارج|طالع)\s*(من|عن|بره)?\s*(حياتي|البيت|الجروب|دنيتي|الدنيا)|(ملكش|مالكش|ملهمش|ملكمش)\s*(دعوه|دعوة|كلام)|متكلمنيش|متكلمني|(مش|ما)\s*(عايز|عاوز|عايزه|عاوزة)\s*(اكلمك|أكلمك|اتكلم|اشوفك)|(مش|ما)\s*(هكلمك|هتكلمك|هرد\s*عليك)|(ابعد|بعد)\s*عني|(بلاش|بطل)\s*(تكلمني|تتكلم|تكلمنيش|نتكلم|نتكلمش|الكلام|كلام)|(مش|ما)\s*(هكلم|هتكلم|هرد)\s*(حد|علي حد|انتي|انت|اي\s*حد)?\s*(تاني)?|(قافل|قافله|هقفل|قفلت)\s*(ال)?(كلام|موبايل|تليفون|معاك|معاكي|معاكم)/;
-          // A judgement about the relationship («بس مش مبرر»، «الكلام ده مش مظبوط»، «انت فاكرني الاول بس») is a
+          // A judgement about the relationship («بس مش مبرر»، جملة اعتراض: إشارة للكلام + نفي + صفة الصحة، جملة اتهام: فعل تذكير + ترتيب زمني + استدراك) is a
           // reading, not an empty sentence: 10 of the 14 corpus rows carrying it are gold متضايق.
           const JUDGE_SHAPE = /(مش\s*مبرر|مش\s*مظبوط|مش\s*حب\s*حقيقي|مش\s*هتفرق|مش\s*حصل\s*خير|فاكرني\s*الاول|بتدايق\s*منها)/;
           // Sadness turned on the self. Its tone is mixed in the corpus (7 حزين, 7 دافي, 4 مرح), so it gets no
