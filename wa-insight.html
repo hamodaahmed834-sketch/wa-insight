@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <title>محرك تحليل العلاقات — واتساب</title>
 <style>
   :root{
@@ -97,9 +97,11 @@ a.ghost{background:var(--card2);color:var(--text);border:1px solid var(--line);p
   .ex button{background:var(--card2);border:1px solid var(--line);color:var(--text);border-radius:999px;padding:7px 12px;font-size:12.5px;font-family:var(--f);cursor:pointer}
   .ex button:hover{border-color:var(--tint)}
   /* ---- تاب الشات واخد الصفحة: عمود واحد، الرسايل بتتمرّر، ومربع الكتابة ثابت تحت ---- */
-  body.chat-mode main{padding:0}
+  body.chat-mode{overflow:hidden;overscroll-behavior:none}
+  body.chat-mode main{padding:0;overflow:hidden}
   body.chat-mode #activity{display:none}
-  #panel-chat{display:flex;flex-direction:column;height:calc(100vh - var(--hdr,140px));height:calc(100dvh - var(--hdr,140px))}
+  /* --vvh بيتحدد من visualViewport: لما الكيبورد يفتح الصندوق بيقصر ومربع الكتابة يفضل فوقه */
+  #panel-chat{display:flex;flex-direction:column;height:calc(100vh - var(--hdr,140px));height:calc(var(--vvh,100dvh) - var(--hdr,140px))}
   /* التاب المخفي لازم يختفي فعلًا: قاعدة الـid بتغلب .hidden لو سيبتها كده */
   #panel-chat.hidden{display:none}
   .chat-wrap{display:flex;flex-direction:column;flex:1;min-height:0;width:100%;max-width:780px;margin:0 auto;padding:0 12px}
@@ -109,13 +111,14 @@ a.ghost{background:var(--card2);color:var(--text);border:1px solid var(--line);p
   .chat-stats summary .lbl{font-weight:600}
   .chat-stats summary .sum{color:var(--muted);font-size:12px}
   .chat-stats[open] summary{margin-bottom:2px}
-  #chatLog{flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:10px;padding:14px 2px 6px}
+  #chatLog{flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;display:flex;flex-direction:column;gap:10px;padding:14px 2px 6px}
   .chat-empty{margin:auto;text-align:center;max-width:430px;padding:24px 8px}
   .chat-empty h2{font-size:21px;margin:0 0 8px}
   .chat-empty .note{font-size:13.5px;line-height:1.6}
   .composer{border-top:1px solid var(--line);padding:10px 0 12px;background:var(--bg)}
   .crow{display:flex;gap:8px;align-items:center}
-  .crow input{flex:1;min-width:0}
+  .crow input{flex:1;min-width:0;font-size:16px}
+  input[type=text],input[type=password],textarea{font-size:16px}
   .crow .go{flex:none;padding:12px 18px}
   .typing-label{color:var(--muted);font-size:13px;margin-inline-end:8px}
   .stats{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:9px;margin-top:12px}
@@ -6656,8 +6659,20 @@ function measureHeader() {
 }
 function setChatMode(on) {
   document.body.classList.toggle('chat-mode', on);
-  if (on) measureHeader();
+  if (on) { measureHeader(); fitViewport(); }
 }
+
+// الكيبورد على الموبايل بيغيّر ارتفاع visualViewport: نربط ارتفاع الشات بيه بدل 100vh
+function fitViewport() {
+  const vv = window.visualViewport;
+  if (!vv) return;
+  document.documentElement.style.setProperty('--vvh', vv.height + 'px');
+}
+if (window.visualViewport) {
+  window.visualViewport.addEventListener('resize', fitViewport);
+  window.visualViewport.addEventListener('scroll', fitViewport);
+}
+fitViewport();
 window.addEventListener('resize', measureHeader);
 window.addEventListener('orientationchange', measureHeader);
 
@@ -6717,6 +6732,8 @@ const SOURCE_AR = { rule: 'إجابة مباشرة', intent: 'إجابة مبا�
 async function chatSay(raw) {
   const text = String(raw == null ? '' : raw).trim();
   if (!text) return;
+  // الإرسال ما ياخدش التركيز من الخانة: الكيبورد يفضل مفتوح
+  const hadFocus = document.activeElement === $('chatIn');
   $('chatIn').value = '';
   chatBubble('me', text);
   const bot = chatBubble('bot', '');
@@ -6767,7 +6784,7 @@ async function chatSay(raw) {
   bot.appendChild(meta);
   $('chatLog').scrollTop = $('chatLog').scrollHeight;
   $('chatState').textContent = 'الموديل جاهز — بيشتغل على جهازك.';
-  if (document.activeElement && document.activeElement.id !== 'chatIn') $('chatIn').focus();
+  if (hadFocus) { try { $('chatIn').focus({ preventScroll: true }); } catch (e) { $('chatIn').focus(); } }
 }
 
 function chatBoot() {
@@ -6778,6 +6795,12 @@ function chatBoot() {
     .catch((e) => { $('chatState').textContent = 'الموديل مش راضي يحمّل: ' + (e && e.message ? e.message : e); });
   loadTrainStats();
 }
+
+// زر الإرسال ما يخطفش التركيز من الخانة (mousedown بيمنع نقل الفوكس)
+(() => {
+  const b = $('chatSend');
+  if (b) b.addEventListener('mousedown', (ev) => ev.preventDefault());
+})();
 
 document.addEventListener('click', (ev) => {
   const b = ev.target;
