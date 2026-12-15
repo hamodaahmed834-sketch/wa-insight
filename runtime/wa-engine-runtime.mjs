@@ -2021,37 +2021,64 @@ export class Engine {
             choice = "متضايق"; _rule = "aimed_insult"; toneGuarded = true; shapeTone = true;
           }
         }
-        // ---- the insult family carries its own weight --------------------------------------------------
-        // «كسمك» · «متناك» · «انت متناك» · «يا بنت اللبوة» read محايد: the words exist in the layer but the
-        // composer never raised the act. The frame is what makes it an insult: the word alone, after
-        // «يا/انت/انتي/انتم», or in the «ابن/بنت/ولد + ال + شتيمة» shape. A praise word after the slur
-        // («كسم حلاوتك» · «كسم ضحكتك») is rude praise, not an insult, and stays warm.
+        // ---- explicit sexual talk with an affection mark is teasing, not a threat ----------------------
+        // «همسك طيزك وألحس خرمك لحد ما يومر من اللحس 🍆» read تهديد · متضايق because «همسك» tripped the
+        // threat shape, while the same register with a heart reads مرح. The mark is what separates them, and
+        // a hard verb of harm with no mark stays where it is.
+        {
+          const _sx = String(text || "");
+          const SEX_W = /(?:^|[\s،.:؛!؟\n])(?:كس|كسك|كسها|طيز|طيزك|خرم|خرمك|كلوت|كلوتك|زب|زبك|زبري|لحس|الحس|نيك|بزاز|بزازك|ورك|شفرات|فتحة|هيجان|ملبن|مبلول|غرقان)(?![\u0621-\u064A])/;
+          const AFF_MARK = /(?:😍|😘|❤️|♥️|🥰|💋|😂|🤣|🍆|💦|ههه)/;
+          const HARD_HARM = /(?:هقطعك|هزقك|هكسرك|هموتك|هقتلك|هضربك|هفشخك)/;
+          if (SEX_W.test(_sx) && AFF_MARK.test(_sx) && !HARD_HARM.test(_sx)) {
+            acts = acts.filter((a) => a !== "threat" && a !== "warning" && a !== "provocation" && a !== "disrespect");
+            moveAct = "flirt"; move = ACT_AR["flirt"] || "مداعبة";
+            if (["متضايق", "غاضب", "بارد", "حزين", "قلق"].includes(choice)) {
+              choice = "مرح"; _rule = "flirt_teasing"; toneGuarded = true; shapeTone = true;
+            }
+          }
+        }
+        // ---- the insult lexicon: directed slurs, banter, and the frames that tell them apart ----------
+        // The words come from the lexicon agent's file (255 writing variants, 66 directed entries, 4 banter
+        // entries, 7 that the text cannot separate). The frames are what make a slur an insult; a positive
+        // mark next to it («كسم حلاوتك») makes it praise, and an ambiguous one with no mark either way reads
+        // «مش واضح» instead of a guess.
         {
           const _ins = String(text || "");
-          const SLUR = "(?:كسمك|كسمكم|كسمكو|كس\\s+امك|متناك|متناكه|متناكة|منيك|شرموط|شرموطه|شرموطة|عرص|عرصه|عرصة|لبوة|لبوه|قحبة|قحبه|معرص|متناكتي)";
-          const SLUR_RE = new RegExp("(?:^|[\\s،.:؛!؟\\n])" + SLUR + "(?![\\u0621-\\u064A])");
-          const KIN_RE = /(?:^|[\s،.:؛!؟\n])(?:ابن|بنت|ولد|ابنة|إبن)\s+ال(?:كلب|حرام|لبوة|لبوه|قحبة|قحبه|شرموطة|شرموطه|عرص|خول|متناكة|متناك)(?![\u0621-\u064A])/;
-          const VOC_RE = new RegExp("(?:^|[\\s،.:؛!؟\\n])(?:يا|انت|انتي|أنت|أنتي|انتم|انتو)\\s+(?:ال)?" + SLUR + "(?![\\u0621-\\u064A])");
-          const PRAISE_AFTER = /(?:حلاوتك|حلاوت|ضحكتك|ضحكك|ضحك|جمالك|عيونك|شكلك|صوتك|كلامك|قلبك)/;
-          const LAUGH_IN = /(😂|🤣|😅|😆|ههه)/;
-          const AFF_IN = /(?:بس|لكن)\s+(?:بحبك|بموت\s+فيك|حبيبي|يا\s+حبيبي)/;
-          const _intoks = _ins.trim().split(/[\s،.:؛!؟\n]+/).filter(Boolean);
-          const FILL = new Set(["يا","انت","انتي","أنت","أنتي","انتم","انتو","بجد","والله","خالص","اوي","أوي","ده","دي","كله","يعني","بقى","بقي"]);
-          const BARE_RE = new RegExp("^" + SLUR + "$");
-          const bareSlur = _intoks.length <= 3 && _intoks.some((w) => BARE_RE.test(w)) && _intoks.every((w) => FILL.has(w) || BARE_RE.test(w));
-          // A slur quoted inside a story is not the message: «يقولي بس يبت يا بنت الكلب من هنا» is an anecdote.
-          const _insLen = _intoks.length;
-          const THREATISH = /(هفشخ|هكسر|هموت|هضرب|هقطع|هعلمك|هربيك|هخليك)/;
-          if ((KIN_RE.test(_ins) || VOC_RE.test(_ins) || bareSlur) && _insLen <= 10
-              && !PRAISE_AFTER.test(_ins) && !LAUGH_IN.test(_ins) && !AFF_IN.test(_ins)) {
-            // The act goes on whenever the frame is an insult — «بنت الكلب» read غاضب with no disrespect
-            // act, and the act is what the card is doing. The tone only moves when it was not already a
-            // negative feeling: «يا ابن الكلب» is غاضب and stays غاضب.
+          const _low = _ins.toLowerCase().replace(/\s+/g, " ");
+          const DIR_RE = /(?:^|[\s،.:؛!؟\n])(?:ال)?(?:kosom elly gabak|mesh metrabbee|2aleel el adab|inta wala haga|mesh mohtaram|كسم اللي جابك|2aleel el asl|ma testahalsh|يلعن دين أبوك|yel3an deenak|انت ولا حاجة|مش عارف أصلك|قليلين الأدب|yel3an abook|قليلة الأصل|2ellet adab|قليلة الأدب|kosom abook|متعرفش أصلك|ibn el kalb|من غير أصل|kos ekhtak|يلعن أبوكم|ابن الكلبة|قليل الأدب|ما تستاهلش|قليل الأصل|inta meen|مش تستاهل|مش متربية|يلعن دينك|sharmoota|يلعن أبوك|بنت الكلب|ابن الكلب|مش محترمة|انتي مين|مش محترم|مش متربي|khonfosa|كسم أبوك|kos omak|كسم ابوك|ma3tooh|متناكين|بلا أصل|حيوانات|كس أختك|kosomak|kosomko|انت مين|كس اختك|قلة أدب|شرموطة|متناكة|كسمكوا|قوادين|كس امك|عاهرات|معتوهة|mnayek|metnak|كس أمه|ba2ara|wadee3|zebala|mareed|حقيرين|كس امه|dayous|كس أمك|شراميط|kosmak|لبوات|2awad|خنافس|مريضة|labwa|وسخين|خولات|عرصات|ahTal|قوادة|خنفسة|وضيعة|2azer|na2es|3aher|ra3a3|متناك|منيّك|كسّمك|عاهرة|زبالة|غبيين|دياثة|شرموط|ahbal|كسمكم|زانية|ناقصة|2ahba|معتوه|كلاب|3ars|ناقص|عرصة|قحاب|قحبة|منيك|قذرة|كسمك|وضيع|ديوث|مسوخ|رعاع|لبوة|تيوس|عاهر|زاني|زناة|قواد|مريض|قذر|عرص|تفه|بقر)(?![\u0621-\u064A])/;
+          const SOFT_RE = /(?:^|[\s،.:؛!؟\n])(?:ال)?(?:khanzeer|magnoon|hayawan|hashara|rekhees|ha2eer|مجنونة|fashel|khawal|baheem|خنزيرة|3abeet|ghaby|weskh|gahsh|tafeh|فاشلة|خنزير|حقيرة|مجنون|حمارة|سافلة|عبيطة|maskh|3ayel|حيوان|رخيصة|dooda|حشرات|7omar|ديدان|بهيمة|دودة|قردة|safl|هبلة|رخيص|اهبل|اهطل|kalb|tees|غبية|أهطل|بهيم|خولة|عبيط|تافه|تافة|كلبة|هطلة|حشرة|أهبل|وسخة|2erd|حقير|حمار|جحشة|فاشل|بقرة|سافل|مسخ|قرد|وسخ|عيل|خول|جحش|تيس|كلب|غبي)(?![\u0621-\u064A])/;
+          const BAN_RE = /(?:^|[\s،.:؛!؟\n])(?:kosom dahkatak|kosom 7alawtak|kosom el da7k|كسم حلاوتك|كسم الضحك|كسم ضحكتك)(?![\u0621-\u064A])/;
+          const AMB_RE = /(?:^|[\s،.:؛!؟\n])(?:ya ibn el kalb|yel3an shaklak|kosom shaklak|inta magnoon|يا ابن الكلب|inta 3abeet|ya hayawan|انت مجنون|يلعن شكلك|كسم شكلك|يا حيوان|انت عبيط|ya kalb|يا كلب)(?![\u0621-\u064A])/;
+          // The frame needs the slur right where the marker points: «انتي تفكيرك بقا عبيط» is about his
+          // thinking, not an insult aimed at him.
+          const SL = "(?:ال)?(?:" + "kosom elly gabak|mesh metrabbee|2aleel el adab|inta wala haga|mesh mohtaram|\u0643\u0633\u0645 \u0627\u0644\u0644\u064a \u062c\u0627\u0628\u0643|2aleel el asl|ma testahalsh|\u064a\u0644\u0639\u0646 \u062f\u064a\u0646 \u0623\u0628\u0648\u0643|yel3an deenak|\u0627\u0646\u062a \u0648\u0644\u0627 \u062d\u0627\u062c\u0629|\u0645\u0634 \u0639\u0627\u0631\u0641 \u0623\u0635\u0644\u0643|\u0642\u0644\u064a\u0644\u064a\u0646 \u0627\u0644\u0623\u062f\u0628|yel3an abook|\u0642\u0644\u064a\u0644\u0629 \u0627\u0644\u0623\u0635\u0644|2ellet adab|\u0642\u0644\u064a\u0644\u0629 \u0627\u0644\u0623\u062f\u0628|kosom abook|\u0645\u062a\u0639\u0631\u0641\u0634 \u0623\u0635\u0644\u0643|ibn el kalb|\u0645\u0646 \u063a\u064a\u0631 \u0623\u0635\u0644|kos ekhtak|\u064a\u0644\u0639\u0646 \u0623\u0628\u0648\u0643\u0645|\u0627\u0628\u0646 \u0627\u0644\u0643\u0644\u0628\u0629|\u0642\u0644\u064a\u0644 \u0627\u0644\u0623\u062f\u0628|\u0645\u0627 \u062a\u0633\u062a\u0627\u0647\u0644\u0634|\u0642\u0644\u064a\u0644 \u0627\u0644\u0623\u0635\u0644|inta meen|\u0645\u0634 \u062a\u0633\u062a\u0627\u0647\u0644|\u0645\u0634 \u0645\u062a\u0631\u0628\u064a\u0629|\u064a\u0644\u0639\u0646 \u062f\u064a\u0646\u0643|sharmoota|\u064a\u0644\u0639\u0646 \u0623\u0628\u0648\u0643|\u0628\u0646\u062a \u0627\u0644\u0643\u0644\u0628|\u0627\u0628\u0646 \u0627\u0644\u0643\u0644\u0628|\u0645\u0634 \u0645\u062d\u062a\u0631\u0645\u0629|\u0627\u0646\u062a\u064a \u0645\u064a\u0646|khanzeer|\u0645\u0634 \u0645\u062d\u062a\u0631\u0645|\u0645\u0634 \u0645\u062a\u0631\u0628\u064a|khonfosa|\u0643\u0633\u0645 \u0623\u0628\u0648\u0643|kos omak|\u0643\u0633\u0645 \u0627\u0628\u0648\u0643|ma3tooh|\u0645\u062a\u0646\u0627\u0643\u064a\u0646|\u0628\u0644\u0627 \u0623\u0635\u0644|\u062d\u064a\u0648\u0627\u0646\u0627\u062a|\u0643\u0633 \u0623\u062e\u062a\u0643|magnoon|hayawan|kosomak|kosomko|hashara|rekhees|\u0627\u0646\u062a \u0645\u064a\u0646|\u0643\u0633 \u0627\u062e\u062a\u0643|\u0642\u0644\u0629 \u0623\u062f\u0628|\u0634\u0631\u0645\u0648\u0637\u0629|\u0645\u062a\u0646\u0627\u0643\u0629|\u0643\u0633\u0645\u0643\u0648\u0627|ha2eer|\u0642\u0648\u0627\u062f\u064a\u0646|\u0645\u062c\u0646\u0648\u0646\u0629|\u0643\u0633 \u0627\u0645\u0643|fashel|\u0639\u0627\u0647\u0631\u0627\u062a|khawal|\u0645\u0639\u062a\u0648\u0647\u0629|mnayek|metnak|\u0643\u0633 \u0623\u0645\u0647|ba2ara|wadee3|baheem|zebala|\u062e\u0646\u0632\u064a\u0631\u0629|mareed|\u062d\u0642\u064a\u0631\u064a\u0646|\u0643\u0633 \u0627\u0645\u0647|3abeet|dayous|\u0643\u0633 \u0623\u0645\u0643|\u0634\u0631\u0627\u0645\u064a\u0637|kosmak|ghaby|\u0644\u0628\u0648\u0627\u062a|2awad|\u062e\u0646\u0627\u0641\u0633|\u0645\u0631\u064a\u0636\u0629|weskh|labwa|\u0648\u0633\u062e\u064a\u0646|gahsh|tafeh|\u0641\u0627\u0634\u0644\u0629|\u062e\u0648\u0644\u0627\u062a|\u062e\u0646\u0632\u064a\u0631|\u062d\u0642\u064a\u0631\u0629|\u0639\u0631\u0635\u0627\u062a|ahTal|\u0642\u0648\u0627\u062f\u0629|\u062e\u0646\u0641\u0633\u0629|\u0645\u062c\u0646\u0648\u0646|\u062d\u0645\u0627\u0631\u0629|\u0648\u0636\u064a\u0639\u0629|2azer|\u0633\u0627\u0641\u0644\u0629|na2es|3aher|ra3a3|\u0639\u0628\u064a\u0637\u0629|\u0645\u062a\u0646\u0627\u0643|\u0645\u0646\u064a\u0651\u0643|\u0643\u0633\u0651\u0645\u0643|\u0639\u0627\u0647\u0631\u0629|maskh|3ayel|\u0632\u0628\u0627\u0644\u0629|\u062d\u064a\u0648\u0627\u0646|\u063a\u0628\u064a\u064a\u0646|\u062f\u064a\u0627\u062b\u0629|\u0634\u0631\u0645\u0648\u0637|\u0631\u062e\u064a\u0635\u0629|ahbal|dooda|\u0643\u0633\u0645\u0643\u0645|\u062d\u0634\u0631\u0627\u062a|7omar|\u0632\u0627\u0646\u064a\u0629|\u0646\u0627\u0642\u0635\u0629|\u062f\u064a\u062f\u0627\u0646|2ahba|\u0645\u0639\u062a\u0648\u0647|\u0628\u0647\u064a\u0645\u0629|\u062f\u0648\u062f\u0629|\u0643\u0644\u0627\u0628|\u0642\u0631\u062f\u0629|3ars|safl|\u0646\u0627\u0642\u0635|\u0647\u0628\u0644\u0629|\u0631\u062e\u064a\u0635|\u0627\u0647\u0628\u0644|\u0627\u0647\u0637\u0644|\u0639\u0631\u0635\u0629|\u0642\u062d\u0627\u0628|kalb|\u0642\u062d\u0628\u0629|tees|\u063a\u0628\u064a\u0629|\u0623\u0647\u0637\u0644|\u0645\u0646\u064a\u0643|\u0628\u0647\u064a\u0645|\u0642\u0630\u0631\u0629|\u0643\u0633\u0645\u0643|\u0648\u0636\u064a\u0639|\u062e\u0648\u0644\u0629|\u062f\u064a\u0648\u062b|\u0639\u0628\u064a\u0637|\u0645\u0633\u0648\u062e|\u0631\u0639\u0627\u0639|\u062a\u0627\u0641\u0647|\u062a\u0627\u0641\u0629|\u0644\u0628\u0648\u0629|\u0643\u0644\u0628\u0629|\u0647\u0637\u0644\u0629|\u062a\u064a\u0648\u0633|\u062d\u0634\u0631\u0629|\u0623\u0647\u0628\u0644|\u0639\u0627\u0647\u0631|\u0632\u0627\u0646\u064a|\u0648\u0633\u062e\u0629|\u0632\u0646\u0627\u0629|2erd|\u0642\u0648\u0627\u062f|\u0645\u0631\u064a\u0636|\u062d\u0642\u064a\u0631|\u062d\u0645\u0627\u0631|\u062c\u062d\u0634\u0629|\u0641\u0627\u0634\u0644|\u0628\u0642\u0631\u0629|\u0633\u0627\u0641\u0644|\u0642\u0630\u0631|\u0645\u0633\u062e|\u0642\u0631\u062f|\u0639\u0631\u0635|\u062a\u0641\u0647|\u0648\u0633\u062e|\u0639\u064a\u0644|\u062e\u0648\u0644|\u062c\u062d\u0634|\u062a\u064a\u0633|\u0643\u0644\u0628|\u0628\u0642\u0631|\u063a\u0628\u064a" + ")(?![\\u0621-\\u064A])";
+          const KIN = new RegExp("(?:^|[\\s،.:؛!؟\\n])(?:ابن|بنت|ولد|ابنة|إبن)\\s+ال(?:" + "\u0643\u0644\u0628|\u062d\u0631\u0627\u0645|\u0644\u0628\u0648\u0629|\u0644\u0628\u0648\u0647|\u0642\u062d\u0628\u0629|\u0642\u062d\u0628\u0647|\u0634\u0631\u0645\u0648\u0637\u0629|\u0634\u0631\u0645\u0648\u0637\u0647|\u0639\u0631\u0635|\u062e\u0648\u0644|\u0645\u062a\u0646\u0627\u0643\u0629|\u0645\u062a\u0646\u0627\u0643|\u0648\u0633\u062e\u0629|\u0648\u0633\u062e\u0647|\u0643\u0644\u0628\u0629" + ")(?![\\u0621-\\u064A])");
+          const VOC_YA = new RegExp("(?:^|[\\s،.:؛!؟\\n])يا\\s+" + SL);
+          const VOC_ENTA = new RegExp("(?:^|[\\s،.:؛!؟\\n])(?:انت|انتي|أنت|أنتي|انتم|انتو)\\s+" + SL);
+          const POS_MARK = /(?:حلاوتك|حلاوت|ضحكتك|ضحكك|الضحك|جمالك|عيونك|صوتك|كلامك|قلبك|جامد|عملتها\s+امتى|😂|🤣|😅|😆|ههه|🥰|❤️|🫂|💗|😍)/;
+          const HOSTILE_MARK = /(?:ابعد|متكلمنيش|مش\s+هكلمك|غوري|امشي|زعلت|وجعتني|هفشخ|هكسر|هموت|هضرب|انت\s+اللي|قلة\s+أدب|قلة\s+ادب|سلام)/;
+          const _toks = _low.split(/[\s،.:؛!؟\n]+/).filter(Boolean);
+          const dirHit = DIR_RE.test(_low), banHit = BAN_RE.test(_low), ambHit = AMB_RE.test(_low);
+          const softHit = SOFT_RE.test(_low);
+          const bare = _toks.length === 1 && dirHit;
+          // A soft word («عبيط» · «مجنون» · «كلب») is banter between friends on its own, so it only fires
+          // when a directive marker points at the listener.
+          const framedHard = dirHit && (KIN.test(_low) || VOC_YA.test(_low) || VOC_ENTA.test(_low) || bare);
+          const framedSoft = softHit && (KIN.test(_low) || VOC_YA.test(_low) || VOC_ENTA.test(_low));
+          const framed = framedHard || framedSoft;
+          const positive = POS_MARK.test(_low), hostile = HOSTILE_MARK.test(_low);
+          const _setInsult = (tone) => {
             if (!acts.includes("disrespect")) acts = acts.concat(["disrespect"]);
             if (!moveAct) { moveAct = "disrespect"; move = ACT_AR["disrespect"] || "عدم احترام"; }
             if (["محايد", "دافي", "بارد", "مرح", "قلق", "حزين"].includes(choice)) {
-              choice = "متضايق"; _rule = "insult_family"; toneGuarded = true; shapeTone = true;
+              choice = tone; _rule = "insult_lexicon"; toneGuarded = true; shapeTone = true;
             } else { _rule = _rule || "insult_act"; toneGuarded = true; }
+          };
+          if (!banHit && _toks.length <= 12 && !positive) {
+            if (framed) _setInsult("متضايق");
+            else if (ambHit && hostile) _setInsult("متضايق");
+
           }
         }
         // ---- «مش بحبك» is not «بحبك» -------------------------------------------------------------------

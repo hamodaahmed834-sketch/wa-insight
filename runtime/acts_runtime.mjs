@@ -509,6 +509,7 @@ export const ACT_AR = {
   surprise: "مفاجأة", reassurance: "طمأنة",
   expulsion: "طرد", warning: "تحذير", rule: "قاعدة", reminder: "تذكير", wish_harm: "تمني أذى",
   mediation: "تهدئة", reproach: "عتاب", complaint: "شكوى", waiting: "انتظار", thanks: "شكر", welcome: "ترحيب",
+  flirt: "مداعبة",
 };
 export function arDigits(n) {
   return String(n).replace(/[0-9]/g, (d) => "٠١٢٣٤٥٦٧٨٩"[+d]);
