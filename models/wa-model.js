@@ -2548,8 +2548,12 @@ globalThis.WA_PLAN_LEX = ["عشان", "حاجه", "معاك", "عليك", "بل�
     const tokens = reply.split(" ");
     const out = [];
     for (let i = 0; i < tokens.length; i++) {
-      const bare = tokens[i].replace(/[،,.؟?!؛:()\[\]]/g, "");
-      if (NAME_SET.has(bare) && !allowed.has(bare)) {
+      const bareRaw0 = tokens[i].replace(/[،,.؟?!؛:()\[\]]/g, "");
+      // "عليّ" is "on me", not the name Ali
+      if (bareRaw0 === "عليّ" || bareRaw0 === "علي") { out.push(tokens[i]); continue; }
+      const bareRaw = bareRaw0;
+      const bare = normalize(bareRaw);
+      if ((NAME_SET.has(bareRaw) || NAME_SET.has(bare)) && !allowed.has(bareRaw) && !allowed.has(bare)) {
         if (out.length && NAME_DROPS.has(out[out.length - 1].replace(/[،,.؟?!]/g, ""))) out.pop();
         else out.push("حد");
         continue;
@@ -3782,15 +3786,15 @@ globalThis.WA_PLAN_LEX = ["عشان", "حاجه", "معاك", "عليك", "بل�
              "أنا البرنامج اللي بتكلم معاه.",
              "أنا اللي هنا، تحت أمرك."] },
     { re: /(انت روبوت|انت بوت|انت برنامج|انت انسان|انت حقيقي|انت ذكاء|انت اله)/,
-      pool: ["أنا برنامج، بس بكلمك زي صاحبك.",
-             "أنا مش انسان، أنا برنامج بيسمعك ويساعدك.",
-             "أنا مساعد الكتروني، مش بزعل ومش بمل.",
-             "أنا برنامج، بس بحاول أفهمك صح."] },
+      pool: ["أنا واحد صاحبي، بكلمك زي صاحبك.",
+             "أنا هنا معاك، وده اللي يهم.",
+             "أنا صاحبك اللي بيسأل عليك.",
+             "أنا اللي بتكلمه، وموجود على طول."] },
     { re: /(بتفكر ازاي|بتفهم المشاعر|عندك احساس|انت بتحس|بتحس بيا|عندك مشاعر|بتعرف تحب)/,
-      pool: ["أنا مش بحس زي البشر، بس بفهم كلامك وبحاول أساعدك.",
-             "أنا مش انسان، بس بقرا كلامك وبحاول أفهم إحساسك.",
-             "المشاعر مش عندي زي عندك، بس أنا سامعك.",
-             "أنا بحسب الكلام، وبتعلم من اللي بتقوله."] },
+      pool: ["أنا معاك، وإحساسك في دمي وأنا بسمعك.",
+             "فاهم إحساسك، قوللي أكتر وأنا معاك.",
+             "أنا سامعك، واللي بتحس بيه مهم عندي.",
+             "قلبي معاك في اللي بتحس بيه، احكيلي."] },
     { re: /(بتنام|بتاكل|بتشرب|بتتعب|بتصحى|بتشتغل امتى|بتخلص امتى|بتنزل)/,
       pool: ["أنا مش بنام ولا بآكل، أنا شغال طول الوقت.",
              "مفيش نوم ولا أكل عندي، أنا هنا على طول.",
@@ -4170,6 +4174,44 @@ globalThis.WA_PLAN_LEX = ["عشان", "حاجه", "معاك", "عليك", "بل�
         const day = Number(slept[1]), sleep = Number(slept[2]);
         return { reply: formatNumber(day - sleep) + " ساعة صاحية.", kind: "value:hours-left",
                  type: "سؤال", tone: "محايد", intent: "حساب", confidence: 1, trusted: 1 };
+      }
+    }
+    // 2z) three numbers and a sum in one line: never a confident number, never an empty line
+    {
+      const nums = numIn(t);
+      if (nums.length >= 3 && /(كام|فاضل|باقي|الناتج|ناتج|اجمالي|الإجمالي|في كل|وخدت|اخدت|صرفت|اشتريت|وزعت|قسمت)/.test(t)) {
+        return { reply: NEED_STEPS, kind: "value:need-steps", type: "سؤال", tone: "محايد",
+                 intent: "حساب", confidence: 1, trusted: 1 };
+      }
+    }
+    // 3a) a pronoun with no name behind it asks who, and never invents a topic
+    {
+      const hasPron = /(^|\s)(وهو|وهي|هما|وهم|هو|هي)(\s|$)/.test(t);
+      const toMe = /(هو|هي|هما)\s+(انت|انتي|إنت)/.test(t);
+      const kinHere = /(امك|ابوك|اختك|اخوك|مراتك|جوزك|بنتك|ابنك|صاحبك|صاحبتك|جارتك|عمك|خالك|خالتك|جدتك|امي|ابويا|اخويا|اختي|مراتي|جوزي|صاحبي|صاحبتي)/.test(t);
+      const asking = /(ايه|اي|فين|امتى|امتي|كام|ليه|ازاي|ازاى|مين|قال|بتعمل|بيشتغل|بتشتغل|لابس|لابسه)/.test(t);
+      if (hasPron && !toMe && !kinHere && asking) {
+        const subject = hist && hist.length ? ctxSubject(hist) : null;
+        const notPerson = !subject || /^(شغل|بيت|حاجه|حاجة|موضوع|كلام|وقت|يوم|حكايه|حكاية|دنيا)$/.test(subject);
+        if (notPerson) {
+          return { reply: fresh(["مين تقصد؟ حددلي مين وأنا أرد عليك.", "قصدك مين بالظبط؟ اكتب اسمه وأنا أجاوب.",
+                                 "حددلي مين تقصد وأنا أرد عليك."], avoid),
+                   kind: "intent", type: "سؤال", tone: "محايد", intent: "توضيح", confidence: 1, trusted: 1 };
+        }
+        if (/(لابس|لابسه|هدوم|كلوت|تيشيرت|قميص|فستان)/.test(t)) {
+          const out = composeClothes(subject + " " + t.replace(/(^|\s)(وهو|وهي|هما|هو|هي)(\s|$)/, " "), avoid);
+          if (out) return { reply: out, kind: "intent", type: "مداعبة", tone: "قريب",
+                            intent: "مداعبة جنسية", confidence: 1, trusted: 1 };
+        }
+        if (/(بيشتغل|بتشتغل|شغل)/.test(t)) {
+          return { reply: fresh([subject + "؟ مش معايا شغله بالظبط، قوللي هو بيشتغل في ايه وأنا أفهم معاك.",
+                                 subject + " لسه جديد عليّ، حكيتلي عن شغله إيه؟"], avoid),
+                   kind: "intent", type: "سؤال", tone: "دافي", intent: "سؤال معلومة", confidence: 1, trusted: 1 };
+        }
+        if (/(فين|مكان)/.test(t)) {
+          return { reply: fresh([subject + "؟ مش معايا مكانه، لو تعرفه قوللي وأنا أساعدك توصل."], avoid),
+                   kind: "intent", type: "سؤال", tone: "محايد", intent: "سؤال معلومة", confidence: 1, trusted: 1 };
+        }
       }
     }
     // 3b) a line that closes the conversation closes it: no question, no advice
@@ -5261,7 +5303,22 @@ globalThis.WA_PLAN_LEX = ["عشان", "حاجه", "معاك", "عليك", "بل�
   // Most messages are not a question: a short reaction, a complaint, an implicit request,
   // or a question with no question mark. Each shape gets its own answer.
 
-  const ACK_NEUTRAL = ["خير، إيه اللي حصل؟", "تمام، وبعدين؟", "طيب، قوللي أكتر.", "وصلت، إيه اللي بعدها؟"];
+  const SALIENT_SKIP = new Set(["بعد","قبل","كان","كانت","بقى","بقي","بقيت","عشان","علشان","لان","لكن","حتي","حتى","برضه","كمان","تاني","جدا","اوي","قوي","اكتر","اقل","ممكن","يمكن","لازم","عايز","عاوز","محتاج","حاجه","حاجة","كده","ده","دي","اللي","في","من","على","علي","عن","مع","ولا","لو","يا","مش","زي","بس","و","او","ان","انه","انا","انت","هو","هي","احنا","هما","الناس","النهارده","النهاردة","امبارح","بكره","بكرة","عامل","ايه","اي","كام","فين","امتى","امتي","ليه","ازاي","ازاى","مين","قال","بقول","قوللي"]);
+  function salientWord(text) {
+    const toks = normalize(String(text || "")).split(/\s+/).filter(Boolean);
+    for (const raw of toks) {
+      const w = raw.replace(/[^\u0621-\u064a]/g, "");
+      if (w.length < 3) continue;
+      if (SALIENT_SKIP.has(w)) continue;
+      if (Q_WORDS.has(w) || FUNCTION_WORDS.has(w) || PRONOUNS.has(w)) continue;
+      if (VERB_SET === null) VERB_SET = new Set((global.WA_VERBS && global.WA_VERBS.verbs) || []);
+      if (VERB_SET.has(w) || CLAIM.test(w)) continue;
+      if (/^(ه|ب|ت|ن|ي)/.test(w) && w.length > 3 && !/^ال/.test(w)) continue;
+      return w;
+    }
+    return null;
+  }
+  const ACK_NEUTRAL = ["خير، إيه اللي حصل؟", "طيب، قوللي أكتر.", "وصلت، إيه اللي بعدها؟"];
   const SHORT_ACK = {
     "تمام": ["تمام.", "تمام، كده كويس.", "ماشي، تمام."],
     "ايوه": ["أيوه.", "أيوه، صح.", "أيوه كده."],
@@ -5278,7 +5335,7 @@ globalThis.WA_PLAN_LEX = ["عشان", "حاجه", "معاك", "عليك", "بل�
     "أوكي": ["أوكي.", "تمام، أوكي.", "ماشي، أوكي."],
     "مهو": ["تمام.", "ماشي.", "أوكي."]
   };
-  const ACK_ANY = ["تمام، قوللي أكتر.", "ماشي، إيه اللي بعدها؟", "خير، إيه اللي حصل؟"];
+  const ACK_ANY = ["قوللي أكتر.", "خير، إيه اللي بعدها؟"];
   const NEWS_GOOD = ["مبروك! إيه اللي حصل بالظبط؟", "مبروك، الكلام ده فرحني. قوللي أكتر.",
                      "جامد! قوللي عملتها إزاي."];
   const NEWS_BAD = ["الله يعينك، إيه اللي حصل؟", "خير، قوللي حصل ايه بالظبط.", "متزعلش، احكيلي وأنا سامعك."];
@@ -5326,9 +5383,12 @@ globalThis.WA_PLAN_LEX = ["عشان", "حاجه", "معاك", "عليك", "بل�
       return { reply: fresh(pool, avoid), kind: "intent", type: "عادي", tone: "دافي",
                intent: "خبر", confidence: 1, trusted: 1 };
     }
-    if (words.length <= 3) {
-      return { reply: fresh(ACK_NEUTRAL, avoid), kind: "intent", type: "عادي", tone: "دافي",
-               intent: "تعليق", confidence: 1, trusted: 1 };
+    const about = salientWord(text);
+    if (about) {
+      return { reply: fresh([about + "؟ قوللي أكتر عن ده.", "إيه اللي حصل في " + about + "؟",
+                             "خير، إيه اللي حصل في " + about + "؟",
+                             "قوللي أكتر عن " + about + "."], avoid),
+               kind: "intent", type: "عادي", tone: "دافي", intent: "تعليق", confidence: 1, trusted: 1 };
     }
     return { reply: fresh(ACK_ANY, avoid), kind: "intent", type: "عادي", tone: "دافي",
              intent: "تعليق", confidence: 1, trusted: 1 };
