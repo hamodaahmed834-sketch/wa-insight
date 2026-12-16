@@ -1,7 +1,7 @@
 {
  "format": "wa-scen-index-1",
- "count": 397144,
- "lines": 21182364,
+ "count": 397184,
+ "lines": 21184644,
  "part_size": 300,
  "parts": [
   {
@@ -6621,8 +6621,8 @@
   },
   {
    "file": "data/scen/part-1324.enc.json",
-   "count": 244,
-   "lines": 6360
+   "count": 284,
+   "lines": 8640
   }
  ]
 }
