@@ -6835,7 +6835,7 @@ async function chatSay(raw) {
   meta.innerHTML = chips;
   bot.appendChild(meta);
   $('chatLog').scrollTop = $('chatLog').scrollHeight;
-  $('chatState').textContent = 'الموديل قيد التحديث';
+  $('chatState').textContent = 'الموديل جاهز — بيشتغل على جهازك.';
   if (hadFocus) { try { $('chatInput').focus({ preventScroll: true }); } catch (e) { $('chatInput').focus(); } }
 }
 
@@ -6846,7 +6846,7 @@ function chatBoot() {
   if (chatBooted) return;
   chatBooted = true;
   $('chatState').textContent = 'بحمّل الموديل…';
-  waLoad().then(() => { $('chatState').textContent = 'الموديل قيد التحديث'; })
+  waLoad().then(() => { $('chatState').textContent = 'الموديل جاهز — بيشتغل على جهازك.'; })
     .catch((e) => {
       const msg = 'الموديل مش راضي يحمّل: ' + (e && e.message ? e.message : e);
       $('chatState').textContent = msg;
