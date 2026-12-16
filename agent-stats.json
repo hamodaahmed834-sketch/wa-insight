@@ -1,16 +1,16 @@
 {
- "scenarios": 396054,
- "lines": 21137439,
- "words": 271410813,
+ "scenarios": 396094,
+ "lines": 21139719,
+ "words": 271437191,
  "unique_words": 4335,
  "parts": 1321,
- "duplicate_lines": 1775450,
+ "duplicate_lines": 1775502,
  "top_line_repeat": 1263,
  "by_prefix": {
   "E-": 290358,
   "AH-": 63339,
+  "W2-": 18860,
   "B03-": 18859,
-  "W2-": 18820,
   "G-": 566,
   "B02-": 446,
   "B15-": 446,
@@ -36,6 +36,6 @@
   "B21-": 22,
   "B22-": 19
  },
- "updated_at": "2026-12-16T02:29:01Z",
- "commit": "aeb7850"
+ "updated_at": "2026-12-16T02:30:00Z",
+ "commit": "15351d8"
 }
