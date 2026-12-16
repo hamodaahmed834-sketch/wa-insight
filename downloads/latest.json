@@ -1,7 +1,9 @@
 {
- "file": "wa-agent-1.4.98.js",
- "version": "1.4.98",
+ "file": "wa-agent.js",
+ "version": "قيد التحديث",
  "date": "2026-12-16",
- "bytes": 3289801,
- "md5": "c64c14e2b740b8463099a815e54139cf"
+ "bytes": 1109,
+ "md5": "4822e0fbe402f4833e7df36e439cbf25",
+ "withdrawn": true,
+ "note": "The trained agent was withdrawn from this site on 2026-12-16. This file is a placeholder that never generates a reply."
 }
