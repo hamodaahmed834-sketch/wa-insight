@@ -6931,11 +6931,11 @@ async function loadTrainStats() {
   if (!box || !note) return;
   let raw = null, modelInfo = null;
   try {
-    const r = await fetch('./agent-stats.json', { cache: 'no-store' });
+    const r = await fetch('./agent-stats.json?t=' + Date.now(), { cache: 'no-store' });
     if (r.ok) raw = await r.json();
   } catch (e) {}
   try {
-    const r = await fetch('./models/latest.json', { cache: 'no-store' });
+    const r = await fetch('./models/latest.json?t=' + Date.now(), { cache: 'no-store' });
     if (r.ok) modelInfo = await r.json();
   } catch (e) {}
   // نسخة الموديل وحجمه من models/latest.json لو الملف الإحصائي مش فيهم
@@ -6972,6 +6972,20 @@ function refreshDlLine() {
   ].filter(Boolean).join(' · ');
   el.textContent = line;
 }
+
+// سطر النسختين بيتحدّث لوحده: التاب المفتوح بيلقط أي نشر جديد من غير hard refresh
+(function pollVersions() {
+  Promise.all([
+    fetch('./models/latest.json?t=' + Date.now(), { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).catch(() => null),
+    fetch('./downloads/latest.json?t=' + Date.now(), { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).catch(() => null),
+  ]).then(([m, a]) => {
+    let changed = false;
+    if (m && m.version && m.version !== window.__dlModelVersion) { window.__dlModelVersion = m.version; changed = true; }
+    if (a && a.version && a.version !== window.__dlAgentVersion) { window.__dlAgentVersion = a.version; changed = true; }
+    if (changed && typeof refreshDlLine === 'function') refreshDlLine();
+  }).catch(() => {});
+  setTimeout(pollVersions, 60000);
+})();
 
 // ---- زرار التحديث: reload حقيقي بكسر الكاش (بارامتر جديد كل مرة) ----
 (() => {
