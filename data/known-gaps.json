@@ -1,0 +1,14 @@
+{
+ "format": "wa-known-gaps-1",
+ "recorded_at": "2026-12-16",
+ "source": "ids absent from the master corpus; agreed with Ahmed as accepted and NOT to be chased",
+ "accepted_missing_total": 721,
+ "blocks": [
+  {"prefix": "W2", "from": 3241, "to": 3360, "missing": 120},
+  {"prefix": "W2", "from": 7521, "to": 7620, "missing": 100},
+  {"prefix": "B03", "from": 5401, "to": 5701, "missing": 301}
+ ],
+ "scattered_singles": {"B03": 148, "E": 42, "note": "single-id gaps inside numbering, accepted"},
+ "baseline_counts": {"scenarios": 386428, "lines": 20753444, "parts": 1289},
+ "rule": "any gap NOT listed here is a real problem and must be reported"
+}
