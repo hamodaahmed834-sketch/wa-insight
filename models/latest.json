@@ -1,9 +1,7 @@
 {
- "file": "wa-model.js",
- "version": "قيد التحديث",
+ "file": "wa-model-1.5.75.js",
+ "version": "1.5.75",
  "date": "2026-12-16",
- "bytes": 1200,
- "md5": "99f21e90cded7cd385b3fb9c71caa520",
- "withdrawn": true,
- "note": "The trained model was withdrawn from this site on 2026-12-16. This file is a placeholder that never generates a reply."
+ "bytes": 5094087,
+ "md5": "0d9a5d46c66d953b7ec87ca4a3ae82d0"
 }
